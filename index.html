@@ -6,38 +6,38 @@
   <meta name="theme-color" content="#090e1c" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Son İstasyon v30.1 — Sabit Aksiyon Butonları, Modern Mağaza &amp; 11 Kent İmparatorluğu</title>
+  <title>Şehir Patronu — 3D İstasyon, Ticaret &amp; Holding Simülasyonu</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./assets/app-icon.png" type="image/png" />
   <link rel="apple-touch-icon" href="./assets/app-icon.png" />
-  <link rel="stylesheet" href="./style.css?v=30.1" />
+  <link rel="stylesheet" href="./style.css?v=31.0" />
 </head>
 <body>
   <main class="phone-stage">
     <div id="toastBanner" class="toast-banner hidden">Bilgi</div>
 
-    <!-- YENİ NESİL SİNEMATİK AÇILIŞ EKRANI (v17.0) -->
+    <!-- YENİ NESİL SİNEMATİK AÇILIŞ EKRANI (v31.0 — ŞEHİR PATRONU) -->
     <section id="startScreen" class="start-screen">
       <div class="splash-top">
-        <div class="splash-eyebrow">✦ OTOYOL HOLDİNG İMPARATORLUĞU ✦</div>
-        <h1 class="splash-logo">SON İSTASYON</h1>
-        <p class="splash-tagline">16 Arazi • 1+10 Şehir • Tren &amp; Holding İmparatorluğu</p>
+        <div class="splash-eyebrow">✦ 3D İŞLETME, ŞEHİR &amp; HOLDİNG SİMÜLASYONU ✦</div>
+        <h1 class="splash-logo">ŞEHİR PATRONU</h1>
+        <p class="splash-tagline">Küçük İstasyondan 16 Arazi ve 11 Şehre Hükmet!</p>
       </div>
 
       <div class="splash-spacer"></div>
 
       <div class="splash-bottom">
         <div class="splash-chips">
-          <span class="splash-chip">🏙️ 16 Arazi &amp; 4 Bölge</span>
-          <span class="splash-chip">🌍 1+10 Şehir Haritası</span>
-          <span class="splash-chip">🚄 Tren &amp; Kruvaziyer</span>
+          <span class="splash-chip">⛽ Gerçekçi 3D İşletme</span>
+          <span class="splash-chip">🏙️ 16 Arazi &amp; 11 Şehir</span>
+          <span class="splash-chip">🏆 Holding &amp; Belediye</span>
         </div>
 
         <button id="startGameBtn" class="splash-cta-primary">
           ▶ OYUNA BAŞLA
         </button>
 
-        <div class="splash-meta">v30.1 Sabit Butonlar, Mobil Mağaza &amp; 11 Kent • Dijitesla Studio</div>
+        <div class="splash-meta">v31.0 Şehir Patronu • Dijitesla Studio</div>
       </div>
     </section>
 
@@ -60,13 +60,14 @@
       </div>
     </header>
 
-    <!-- HIZLI DURUM & SES AÇILIR PANELİ (EKRANI KALABALIKLAŞTIRMAZ!) -->
+    <!-- HIZLI DURUM, PİYASA & SES AÇILIR PANELİ -->
     <div id="quickSettingsPopover" class="quick-popover hidden">
       <div class="qp-metrics">
         <div class="qp-stat"><span>🛢️ Yakıt</span><strong><span id="fuelStockText">1200</span>L</strong></div>
         <div class="qp-stat"><span>⭐ İtibar</span><strong><span id="repText">50</span></strong></div>
         <div class="qp-stat"><span>🛡️ Güvenlik</span><strong><span id="secText">65</span></strong></div>
       </div>
+      <div id="qpMarketStrip" class="qp-market-strip">⛽ Borsa Akaryakıt: <strong>44,50 ₺/L</strong> • Normal Talep</div>
       <div class="qp-actions">
         <button id="musicBtn" class="qp-btn" title="Sakin Müzik">🔕 Müzik</button>
         <button id="muteBtn" class="qp-btn" title="Ses Efektleri">🔊 Sesler</button>
@@ -185,25 +186,31 @@
       </div>
     </section>
 
-    <!-- MODERN YÜZEN ALT KONTROL KAPSÜLÜ -->
+    <!-- ARAZİYE GÖRE AKILLI DEĞİŞEN 3'LÜ ALT KONTROL ÇUBUĞU (v31.0) -->
     <footer class="bottom-dock">
-      <button id="btnCallTanker" class="dock-btn">
-        <span class="dock-emoji">🚛</span>
-        <span class="dock-title">Tanker</span>
-        <span id="tankerCostSub" class="dock-sub">Depo Dolu ✓</span>
-      </button>
+      <div class="dock-context-bar">
+        <span id="dockLandBadge" class="dock-land-badge">⛽ 1. ARAZİ • İSTASYON YÖNETİMİ</span>
+        <span id="dockLandHint" class="dock-land-hint">Arsa değiştikçe butonlar güncellenir</span>
+      </div>
+      <div class="dock-btn-row">
+        <button id="btnCallTanker" class="dock-btn">
+          <span id="dock1Emoji" class="dock-emoji">🚛</span>
+          <span id="dock1Title" class="dock-title">Tanker</span>
+          <span id="tankerCostSub" class="dock-sub">Depo Dolu ✓</span>
+        </button>
 
-      <button id="btnOpenUpgrades" class="dock-btn">
-        <span class="dock-emoji">🏗️</span>
-        <span class="dock-title">İstasyon</span>
-        <span id="stationLvlSub" class="dock-sub">Sv.1</span>
-      </button>
+        <button id="btnOpenUpgrades" class="dock-btn">
+          <span id="dock2Emoji" class="dock-emoji">🏗️</span>
+          <span id="dock2Title" class="dock-title">İstasyon</span>
+          <span id="stationLvlSub" class="dock-sub">Sv.1</span>
+        </button>
 
-      <button id="btnOpenStaff" class="dock-btn">
-        <span class="dock-emoji">👷</span>
-        <span class="dock-title">Ekip &amp; Müdür</span>
-        <span id="staffCountSub" class="dock-sub">0/12</span>
-      </button>
+        <button id="btnOpenStaff" class="dock-btn">
+          <span id="dock3Emoji" class="dock-emoji">👷</span>
+          <span id="dock3Title" class="dock-title">Ekip &amp; Müdür</span>
+          <span id="staffCountSub" class="dock-sub">0/12</span>
+        </button>
+      </div>
     </footer>
 
     <!-- MODAL 1: İSTASYON GELİŞTİRMELERİ -->
@@ -298,7 +305,7 @@
     <div id="phoneModal" class="overlay-modal hidden">
       <div class="modal-box phone-bezel">
         <div class="phone-status-bar">
-          <span>📶 5G • SonOS</span>
+          <span>📶 5G • PatronOS</span>
           <span style="color:#fde047;">📱 PATRON TELEFONU</span>
           <span>🔋 96%</span>
         </div>
@@ -440,9 +447,9 @@
         </div>
         <div class="pill-tabs-scroll">
           <button class="metro28-tab-btn pill-tab active" data-mtab="mayor">🏛️ Başkanlık</button>
-          <button class="metro28-tab-btn pill-tab" data-mtab="transit">🚄 Ulaşım &amp; Zincir</button>
-          <button class="metro28-tab-btn pill-tab" data-mtab="market">🚗 Oto Pazar &amp; Kasa</button>
-          <button class="metro28-tab-btn pill-tab" data-mtab="rivals">📰 Rakip &amp; Müdür</button>
+          <button class="metro28-tab-btn pill-tab" data-mtab="transit">🚄 Ulaşım</button>
+          <button class="metro28-tab-btn pill-tab" data-mtab="market">🚗 Oto Pazarı</button>
+          <button class="metro28-tab-btn pill-tab" data-mtab="rivals">📰 Rakip &amp; Ekip</button>
           <button class="metro28-tab-btn pill-tab" data-mtab="trophies">🏆 Kupa &amp; Kayıt</button>
         </div>
         <div id="metropolisBody"></div>
@@ -450,46 +457,48 @@
       </div>
     </div>
 
-    <!-- MODAL 16: 🧭 TÜM MENÜLER & ADIM ADIM ŞEHİR REHBERİ ÇEKMECESİ -->
+    <!-- MODAL 16: 🧭 TÜM MENÜLER — NEREDE NE VAR REHBERİ (v31.0 SADE & ANLAŞILIR) -->
     <div id="quickMenuModal" class="overlay-modal hidden">
       <div class="modal-box" style="border-color:#38bdf8;">
         <div class="modal-header">
-          <h2>🧭 Şehir Yönetim Rehberi</h2>
+          <h2>🧭 Tüm Menüler • Nerede Ne Var?</h2>
           <span id="quickMenuStepBadge" class="shift-pill" style="color:#86efac;">Aşama 1</span>
         </div>
-        <p id="quickMenuProgressHint" style="font-size:12px; color:#cbd5e1; margin-bottom:10px;">
-          İstediğin yönetim ekranına aşağıdaki büyük kartlardan tek dokunuşla ulaşabilirsin:
+        <p id="quickMenuProgressHint" style="font-size:12px; color:#cbd5e1; margin-bottom:6px;">
+          Aradığın her ekrana tek dokunuşla geç; aşağıdaki 3 buton ise bulunduğun arsaya göre otomatik değişir:
         </p>
         <div class="quick-menu-grid">
-          <button id="openPhoneBtn" class="qmenu-card qm-cyan">
-            <span class="fab-ico">📱</span>
-            <strong class="fab-lbl">Telefon</strong>
-            <small>Borsa, YolGram &amp; Servet</small>
-          </button>
-          <button id="openCityBtn" class="qmenu-card qm-green">
-            <span class="fab-ico">🏡</span>
-            <strong class="fab-lbl">Şahsi Yaşam</strong>
-            <small>Maaş, Emlak &amp; Galeri</small>
-          </button>
-          <button id="commandV23Btn" class="qmenu-card qm-red">
-            <span class="fab-ico">⚡</span>
-            <strong class="fab-lbl">Komuta &amp; Marka</strong>
-            <small>Yakıt Fiyatı, İhale &amp; Moral</small>
-          </button>
-          <button id="cityDistrictBtn" class="qmenu-card qm-blue">
-            <span class="fab-ico">⚓</span>
-            <strong class="fab-lbl">Liman, SK &amp; Taksi</strong>
-            <small>Malikane, Futbol &amp; İhracat</small>
-          </button>
-          <button id="quickOpenWorldBtn" class="qmenu-card qm-gold">
-            <span class="fab-ico">🌍</span>
-            <strong class="fab-lbl">16 Arazi &amp; 11 Şehir</strong>
-            <small>Bölgeler ve Ülke Haritası</small>
-          </button>
+          <div class="qmenu-section-hdr">⚡ GÜNLÜK İŞLETME &amp; FİNANS</div>
           <button id="reportBtn" class="qmenu-card qm-slate">
             <span class="fab-ico">📊</span>
             <strong class="fab-lbl">Günlük Bilanço</strong>
-            <small>Gelir, Gider &amp; Net Kâr</small>
+            <small>Gelir, vergi, elektrik, maaş ve net kâr</small>
+          </button>
+          <button id="commandV23Btn" class="qmenu-card qm-red">
+            <span class="fab-ico">⚡</span>
+            <strong class="fab-lbl">Fiyat, Marka &amp; İhale</strong>
+            <small>Yakıt fiyatı, tabela adı, ekip morali</small>
+          </button>
+          <button id="openPhoneBtn" class="qmenu-card qm-cyan">
+            <span class="fab-ico">📱</span>
+            <strong class="fab-lbl">Patron Telefonu</strong>
+            <small>Canlı Borsa, YolGram, Müdür &amp; Servet</small>
+          </button>
+          <button id="openCityBtn" class="qmenu-card qm-green">
+            <span class="fab-ico">🏡</span>
+            <strong class="fab-lbl">Şahsi Yaşamım</strong>
+            <small>Şahsi maaş, telefon, ev &amp; otomobil</small>
+          </button>
+          <div class="qmenu-section-hdr">🏙️ BÜYÜK ŞEHİR &amp; HARİTA</div>
+          <button id="quickOpenWorldBtn" class="qmenu-card qm-gold">
+            <span class="fab-ico">🌍</span>
+            <strong class="fab-lbl">16 Arazi &amp; 11 Şehir</strong>
+            <small>Tüm arsalar, bölgeler ve şehir haritası</small>
+          </button>
+          <button id="cityDistrictBtn" class="qmenu-card qm-blue">
+            <span class="fab-ico">⚓</span>
+            <strong class="fab-lbl">Malikane, Liman &amp; SK</strong>
+            <small>Tepe evi, ihracat gemisi, taksi &amp; futbol</small>
           </button>
         </div>
         <button id="closeQuickMenuBtn" class="primary-btn" style="margin-top:12px;">Haritaya Dön</button>
@@ -504,11 +513,11 @@
           <span id="realCitySeasonBadge" class="shift-pill" style="color:#fde047;">🌸 İlkbahar</span>
         </div>
         <div class="pill-tabs-scroll">
-          <button class="rc29-tab-btn pill-tab active" data-rctab="bazaar">🏪 Çarşı &amp; Reyon</button>
-          <button class="rc29-tab-btn pill-tab" data-rctab="builder">🏗️ Yap-Sat &amp; Sanayi</button>
+          <button class="rc29-tab-btn pill-tab active" data-rctab="bazaar">🏪 Çarşı</button>
+          <button class="rc29-tab-btn pill-tab" data-rctab="builder">🏗️ Yap-Sat</button>
           <button class="rc29-tab-btn pill-tab" data-rctab="coast">🏖️ Sahil &amp; Uçuş</button>
           <button class="rc29-tab-btn pill-tab" data-rctab="civic">🏛️ Belediye &amp; Halk</button>
-          <button class="rc29-tab-btn pill-tab" data-rctab="corp">👔 Banka, TV &amp; Yarış</button>
+          <button class="rc29-tab-btn pill-tab" data-rctab="corp">👔 Banka &amp; Yarış</button>
         </div>
         <div id="realCityBody"></div>
         <button id="closeRealCityBtn" class="primary-btn" style="margin-top:10px;">Haritaya Dön</button>
@@ -516,20 +525,20 @@
     </div>
   </main>
 
-  <script src="./lib/three.min.js?v=30.0"></script>
-  <script src="./audio.js?v=30.0"></script>
-  <script src="./visuals.js?v=30.0"></script>
-  <script src="./map_renderer.js?v=30.0"></script>
-  <script src="./story_events.js?v=30.0"></script>
-  <script src="./land3.js?v=30.0"></script>
-  <script src="./lands_4_10.js?v=30.0"></script>
-  <script src="./holding_v16.js?v=30.0"></script>
-  <script src="./mechanics_v23.js?v=30.0"></script>
-  <script src="./city_v24.js?v=30.0"></script>
-  <script src="./metropolis_v28.js?v=30.0"></script>
-  <script src="./realcity_v29.js?v=30.0"></script>
-  <script src="./empire.js?v=30.0"></script>
-  <script src="./engine3d.js?v=30.0"></script>
-  <script src="./game.js?v=30.0"></script>
+  <script src="./lib/three.min.js?v=31.0"></script>
+  <script src="./audio.js?v=31.0"></script>
+  <script src="./visuals.js?v=31.0"></script>
+  <script src="./map_renderer.js?v=31.0"></script>
+  <script src="./story_events.js?v=31.0"></script>
+  <script src="./land3.js?v=31.0"></script>
+  <script src="./lands_4_10.js?v=31.0"></script>
+  <script src="./holding_v16.js?v=31.0"></script>
+  <script src="./mechanics_v23.js?v=31.0"></script>
+  <script src="./city_v24.js?v=31.0"></script>
+  <script src="./metropolis_v28.js?v=31.0"></script>
+  <script src="./realcity_v29.js?v=31.0"></script>
+  <script src="./empire.js?v=31.0"></script>
+  <script src="./engine3d.js?v=31.0"></script>
+  <script src="./game.js?v=31.0"></script>
 </body>
 </html>

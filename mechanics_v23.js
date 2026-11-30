@@ -207,7 +207,7 @@ window.MechanicsV23 = (function () {
 
   function createDefaultV23() {
     return {
-      brandName: "SON İSTASYON",
+      brandName: "ŞEHİR PATRONU",
       neonTheme: "amber",
       fuelPolicy: "normal",
       morale: 100,
@@ -225,7 +225,8 @@ window.MechanicsV23 = (function () {
     const def = createDefaultV23();
     if (!saved) return def;
     const out = Object.assign({}, def, saved);
-    out.brandName = sanitizeBrandName(out.brandName || "SON İSTASYON");
+    const rawBrand = sanitizeBrandName(out.brandName || "ŞEHİR PATRONU");
+    out.brandName = rawBrand === "SON İSTASYON" ? "ŞEHİR PATRONU" : rawBrand;
     if (!NEON_THEMES[out.neonTheme]) out.neonTheme = "amber";
     if (!FUEL_POLICIES[out.fuelPolicy]) out.fuelPolicy = "normal";
     out.morale = Math.max(35, Math.min(150, Number.isFinite(out.morale) ? out.morale : 100));
@@ -245,13 +246,13 @@ window.MechanicsV23 = (function () {
       .replace(/[<>"'`]/g, "")
       .slice(0, 14)
       .toLocaleUpperCase("tr-TR");
-    return clean || "SON İSTASYON";
+    return clean || "ŞEHİR PATRONU";
   }
 
   function getBrandShort(data) {
     const v23 = ensureV23(data);
-    const full = v23.brandName || "SON İSTASYON";
-    const firstWord = full.split(/\s+/)[0] || "SON";
+    const full = v23.brandName || "ŞEHİR PATRONU";
+    const firstWord = full.split(/\s+/)[0] || "PATRON";
     return firstWord.slice(0, 10);
   }
 
@@ -272,7 +273,7 @@ window.MechanicsV23 = (function () {
     document.documentElement.style.setProperty("--brand-glow", theme.glow);
 
     const splashLogo = document.querySelector(".splash-logo");
-    if (splashLogo) splashLogo.textContent = v23.brandName || "SON İSTASYON";
+    if (splashLogo) splashLogo.textContent = v23.brandName || "ŞEHİR PATRONU";
   }
 
   // =========================================================================
@@ -932,7 +933,7 @@ window.MechanicsV23 = (function () {
     const v23 = ensureV23(data);
     const customPlate = data.empire && data.empire.v16 && data.empire.v16.customPlate;
     return {
-      brandName: v23.brandName || "SON İSTASYON",
+      brandName: v23.brandName || "ŞEHİR PATRONU",
       brandShort: getBrandShort(data),
       neonHex: getNeonTheme(data).hex,
       neonGlow: getNeonTheme(data).glow,

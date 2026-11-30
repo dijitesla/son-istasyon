@@ -204,13 +204,13 @@ html, body {
 
 .ribbon-arrow, .ribbon-map-btn {
   flex-shrink: 0;
-  width: 30px;
-  height: 30px;
+  width: 33px;
+  height: 34px;
   border-radius: 10px;
   border: 1.5px solid rgba(100, 116, 139, 0.45);
-  background: rgba(30, 41, 59, 0.92);
+  background: rgba(30, 41, 59, 0.94);
   color: #e2e8f0;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 900;
   display: flex;
   align-items: center;
@@ -221,14 +221,14 @@ html, body {
 .ribbon-map-btn {
   background: linear-gradient(180deg, #581c87, #3b0764);
   border-color: rgba(192, 132, 252, 0.7);
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .land-ribbon-track {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   overflow-x: auto;
   scroll-behavior: smooth;
   scrollbar-width: none;
@@ -242,7 +242,7 @@ html, body {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  height: 30px;
+  height: 34px;
   padding: 0 10px;
   border-radius: 999px;
   background: rgba(30, 41, 59, 0.85);
@@ -564,29 +564,35 @@ html, body {
 
 .manager-alert-bar.hidden { display: none; }
 
+/* v31.0 — TELEFONDA %100 ULAŞILABİLİR SARILAN SEKMELER (KENARDA KAYBOLAN SEKME YOK!) */
 .subtab-row {
   display: flex !important;
-  align-items: center;
-  gap: 6px;
-  overflow-x: auto;
-  flex-wrap: nowrap;
-  padding: 2px 1px 7px;
-  margin-bottom: 10px;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
+  flex-wrap: wrap !important;
+  align-items: stretch;
+  gap: 5px;
+  overflow: visible !important;
+  padding: 4px 0 6px;
+  margin-bottom: 8px;
 }
-.subtab-row::-webkit-scrollbar { display: none; }
 
 .city-tab-btn, .phone-nav-btn, .hub-tab-btn, .metro28-tab-btn {
-  flex: 0 0 auto;
+  flex: 1 1 calc(25% - 6px);
+  min-width: 78px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
   background: #141d2f;
   color: #cbd5e1;
   border: 1.5px solid #334155;
-  border-radius: 999px;
-  padding: 8px 13px;
-  font-size: 12px;
+  border-radius: 11px;
+  padding: 6px 6px;
+  font-size: 11.3px;
   font-weight: 900;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
   transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
 }
@@ -831,23 +837,62 @@ html, body {
 }
 .cam-ctrl-btn:active { transform: scale(0.92); }
 
-/* MODERN YÜZEN ALT KONTROL KAPSÜLÜ */
+/* v31.0 — ARAZİYE GÖRE AKILLI DEĞİŞEN ALT KONTROL ÇUBUĞU */
 .bottom-dock {
-  background: linear-gradient(180deg, #070c18 0%, #050912 100%);
-  border-top: 1px solid rgba(148, 163, 184, 0.16);
-  padding: 7px 10px calc(env(safe-area-inset-bottom, 6px) + 8px);
+  background: linear-gradient(180deg, #0b1120 0%, #070b14 100%);
+  border-top: 1.5px solid rgba(212, 168, 83, 0.34);
+  padding: 5px 9px calc(env(safe-area-inset-bottom, 6px) + 7px);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  z-index: 18;
+  transition: border-color 0.2s ease;
+}
+.bottom-dock[data-land-accent="land2"] { border-top-color: rgba(56, 189, 248, 0.65); }
+.bottom-dock[data-land-accent="land3"] { border-top-color: rgba(192, 132, 252, 0.68); }
+.bottom-dock[data-land-accent="extra"] { border-top-color: rgba(34, 197, 94, 0.65); }
+.bottom-dock[data-land-accent="mansion"] { border-top-color: rgba(250, 204, 21, 0.72); }
+.bottom-dock[data-land-accent="port"] { border-top-color: rgba(14, 165, 233, 0.72); }
+
+.dock-context-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 3px;
+}
+
+.dock-land-badge {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.35px;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dock-land-hint {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dock-btn-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  z-index: 18;
+  gap: 7px;
 }
 
 .dock-btn {
   position: relative;
-  background: linear-gradient(180deg, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.98));
-  border: 1.5px solid rgba(100, 116, 139, 0.42);
-  border-radius: 15px;
-  padding: 8px 6px;
+  background: linear-gradient(180deg, rgba(26, 36, 54, 0.96), rgba(14, 21, 36, 0.99));
+  border: 1.5px solid rgba(100, 116, 139, 0.44);
+  border-radius: 13px;
+  padding: 7px 5px;
   color: #fff;
   cursor: pointer;
   display: flex;
@@ -855,8 +900,9 @@ html, body {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.4);
-  transition: transform 0.12s ease;
+  min-width: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 10px rgba(0, 0, 0, 0.42);
+  transition: transform 0.12s ease, border-color 0.2s ease;
 }
 
 .dock-btn:active {
@@ -2130,28 +2176,32 @@ html, body {
 }
 
 .pill-tabs-scroll {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding: 2px 2px 8px;
-  margin-bottom: 8px;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-.pill-tabs-scroll::-webkit-scrollbar {
-  display: none;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 5px;
+  overflow: visible !important;
+  padding: 6px 12px 7px;
+  margin-bottom: 0;
 }
 
 .pill-tab {
-  flex: 0 0 auto;
+  flex: 1 1 calc(33.3% - 6px);
+  min-width: 92px;
+  min-height: 35px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
   background: #141d2f;
   border: 1.5px solid #334155;
-  border-radius: 999px;
-  padding: 8px 13px;
+  border-radius: 11px;
+  padding: 6px 7px;
   color: #cbd5e1;
-  font-size: 12.5px;
+  font-size: 11.2px;
   font-weight: 900;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
   transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
 }
@@ -2168,6 +2218,29 @@ html, body {
   grid-template-columns: 1fr 1fr;
   gap: 9px;
 }
+
+.qmenu-section-hdr {
+  grid-column: 1 / -1;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  color: #93c5fd;
+  padding: 4px 2px 1px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.qp-market-strip {
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(212, 168, 83, 0.35);
+  border-radius: 9px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #e2e8f0;
+  text-align: center;
+}
+.qp-market-strip strong { color: #fde047; }
 
 .qmenu-card {
   display: flex;

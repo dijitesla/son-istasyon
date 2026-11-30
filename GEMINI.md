@@ -147,6 +147,12 @@
 
     - **Sabit Alt Butonlar (`v30.1`):** Tüm uzun pencerelerde (`İstasyon`, `Ekip`, `Gün Sonu Raporu — Güne Başla ➔`, `Holding`, `Belediye`, `Ticaret`, `Telefon`, `Şehir`, `AVM`, `16 Arazi`) `.modal-box` gerçek 3 parçalı esnek (flex) yapıya alındı; yalnızca orta liste kaydırılır, üst başlık/bakiye/sekmeler ve alttaki **`Haritaya Dön` / `GÜN X'E BAŞLA ➔`** butonları %100 sabit kalır.
 
+  - **v31.0 — "Şehir Patronu" Yeni İsim, Araziye Göre Değişen Alt Menü, Sarılan Sekmeler & Gerçekçi 3D/Ekonomi (`index.html`, `style.css`, `game.js`, `engine3d.js`, `empire.js`, `land3.js`, `mechanics_v23.js`, `manifest.json`):**
+    - **Yeni Oyun Adı (`Şehir Patronu`):** Google Play / App Store'da kolay bulunan ve benzersiz olan **Şehir Patronu** adına geçildi (açılış ekranı, `PatronOS`, `manifest.json`, varsayılan tabela ve Android APK adı güncellendi; `SAVE_KEY = "son_istasyon_v12_pro"` korundu).
+    - **Araziye Göre Akıllı Değişen 3'lü Alt Menü:** 1. arazide *Tanker / İstasyon / Ekip*, 2. arazide *Otopark / AVM & Kule / Kira & Bilanço*, 3. arazide *Lunapark / Tır & Rafineri / Tatil Köyü*, 4–16. arazilerde *Tesisi Yönet / Arsa Ekibi / Tüm Arsalar* (veya *Arsayı Al*), Tepe'de *Malikane / Garajım / Şahsi Yaşam*, Liman'da *Liman / Taksi Filosu / Futbol Kulübü* olarak üstündeki arazi rozetiyle birlikte anında güncellenir.
+    - **Telefonda %100 Ulaşılabilir Sekmeler & Sade Rehber:** Tüm `.subtab-row` ve `.pill-tabs-scroll` sekmeleri kenarda kaybolmayacak şekilde çok satırlı sarılan hap ızgarasına çevrildi; `🧭 Tüm Menüler • Nerede Ne Var?` ekranı gruplu ve açıklayıcı hale getirildi.
+    - **Gerçekçi 3D & Ekonomi:** Canlı 24 saatlik saat (`☀️ G1 • 09:30`), gün boyu gökyüzünde hareket eden gerçek güneş açısı & `1536px` gölgeler, doğal kömür asfalt + beton bordür + çayır tonları, günlük dalgalanan motorin borsa fiyatı (`42-48 ₺/L`) ve gün sonu %8 Kurumsal KDV/Stopaj dökümü eklendi.
+
 ## 📌 Diğer Bilgisayardaki Asistana Devir Notu (28 Kasım — v29.0 Son Durum)
 - **Mevcut Sürüm:** **v29.0** — 16 Arazi, 1+10 Kilitli Çevre Şehir, Mevcut Başkan Ekrem Çetin -> Adım Adım Seçim sistemi, ferah 4'lü menü tasarımı ve 34 yeni gerçek şehir sistemi tamamlandı; 5 senaryolu tam simülasyon testinden (`TEST 1..5`) **0 hata** ile geçti.
 - **Bu Oturumda Tamamlanan Büyük Dönüşüm (v22.0 -> v25.0):**

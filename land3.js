@@ -1161,6 +1161,7 @@ window.Land3System = (function () {
     updateLand3,
     renderLand3,
     handleLand3Click,
+    openLand3Modal,
     get3DState() {
       return {
         bgCars,

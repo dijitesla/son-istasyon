@@ -515,34 +515,35 @@ window.Engine3D = (function () {
     if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
     if (THREE.ACESFilmicToneMapping) {
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.2;
+      renderer.toneMappingExposure = 1.12;
     }
 
     scene = new THREE.Scene();
-    scene.background = new THREE.Color("#1d3557");
-    fog = new THREE.FogExp2("#1d3557", 0.00078);
+    scene.background = new THREE.Color("#6b9ac4");
+    fog = new THREE.FogExp2("#6b9ac4", 0.00058);
     scene.fog = fog;
 
     // DAR FOV (28°) + GENİŞ GÖRÜŞ MESAFESİ (980) = KUZEY MALİKANE + 10 ARAZİ + GÜNEY DENİZ TEK EKRANDA NET!
     camera = new THREE.PerspectiveCamera(28, 1, 1, 980);
 
-    // 3 Noktalı Stüdyo Işıklandırması (Optimize 1024px Keskin Odaklı Gölge = Yüksek FPS + Net Detay!)
-    hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x334155, 1.1);
+    // 3 Noktalı Gerçekçi Güneş & Atmosfer Işıklandırması (1536px Keskin Gölge + 60 FPS!)
+    hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3f4756, 1.05);
     scene.add(hemiLight);
 
-    sunLight = new THREE.DirectionalLight(0xfff5dc, 1.48);
+    sunLight = new THREE.DirectionalLight(0xfff5e4, 1.52);
     sunLight.position.set(LAND_LAYOUT.station.ox + 42, 68, LAND_LAYOUT.station.oz + 34);
     sunLight.castShadow = true;
-    sunLight.shadow.mapSize.width = 1024;
-    sunLight.shadow.mapSize.height = 1024;
+    sunLight.shadow.mapSize.width = 1536;
+    sunLight.shadow.mapSize.height = 1536;
     sunLight.shadow.camera.near = 18;
-    sunLight.shadow.camera.far = 210;
-    const sc = 54;
+    sunLight.shadow.camera.far = 220;
+    const sc = 56;
     sunLight.shadow.camera.left = -sc;
     sunLight.shadow.camera.right = sc;
     sunLight.shadow.camera.top = sc;
     sunLight.shadow.camera.bottom = -sc;
-    sunLight.shadow.bias = -0.0005;
+    sunLight.shadow.bias = -0.0004;
+    sunLight.shadow.normalBias = 0.04;
     scene.add(sunLight);
     scene.add(sunLight.target);
 
@@ -983,25 +984,33 @@ window.Engine3D = (function () {
   function buildUnifiedWorldBase() {
     const group = worldBaseGroup;
     roadMaterials = [];
-    // Geniş Zümrüt Çim Arazi (Tüm 16 araziyi + ufku sarar; 4 Mevsime göre renk değiştirir!)
-    const grassTex = createNoiseTexture("#226038", "rgba(74,222,128,0.06)", "rgba(15,40,22,0.08)", 52, 34, "world_grass_2x5");
-    mainTerrainMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.92, metalness: 0.05 });
+    // Doğal Gerçekçi Çayır & Toprak Zemin (4 Mevsime göre renk değiştirir!)
+    const grassTex = createNoiseTexture("#3a5933", "rgba(180,205,130,0.06)", "rgba(25,38,18,0.1)", 52, 34, "world_grass_2x5");
+    mainTerrainMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95, metalness: 0.02 });
     const terrain = new THREE.Mesh(new THREE.PlaneGeometry(780, 520), mainTerrainMat);
     terrain.rotation.x = -Math.PI / 2;
     terrain.position.y = -0.1;
     terrain.receiveShadow = true;
     group.add(terrain);
 
-    // İki Kesintisiz Ana Bulvar (Kuzey Otoyolu z=-63 & Orta Şehir Bulvarı z=+9) + Güney Çevre Yolu z=+73
-    const roadTex = createNoiseTexture("#232d3f", "rgba(255,255,255,0.07)", "rgba(0,0,0,0.22)", 56, 2, "world_blvd_asphalt");
-    const mainRoadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.86, metalness: 0.12 });
+    // İki Kesintisiz Ana Bulvar (Gerçekçi Mat Kömür Asfalt & Beton Kaldırım Bordürleri!)
+    const roadTex = createNoiseTexture("#2b2f36", "rgba(255,255,255,0.06)", "rgba(0,0,0,0.24)", 56, 2, "world_blvd_asphalt");
+    const mainRoadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.91, metalness: 0.05 });
     roadMaterials.push(mainRoadMat);
-    const dashMat = getMat("#f8fafc", { rough: 0.45, shadow: false });
+    const dashMat = getMat("#e5e7eb", { rough: 0.55, shadow: false });
+    const curbMat = getMat("#9ca3af", { rough: 0.85, shadow: false });
     [-63, 9].forEach((rz) => {
       const road = new THREE.Mesh(getBoxGeo(456, 0.18, 7.8), mainRoadMat);
       road.position.set(0, -0.02, rz);
       road.receiveShadow = true;
       group.add(road);
+
+      // Gerçekçi beton yol bordürleri
+      const curbN = new THREE.Mesh(getBoxGeo(456, 0.22, 0.32), curbMat);
+      curbN.position.set(0, 0.04, rz - 4.05);
+      const curbS = new THREE.Mesh(getBoxGeo(456, 0.22, 0.32), curbMat);
+      curbS.position.set(0, 0.04, rz + 4.05);
+      group.add(curbN, curbS);
 
       for (let dx = -216; dx <= 216; dx += 6.0) {
         const dash = new THREE.Mesh(getBoxGeo(2.8, 0.04, 0.24), dashMat);
@@ -1029,9 +1038,9 @@ window.Engine3D = (function () {
     southRoad.position.set(0, -0.03, 73.5);
     group.add(southRoad);
 
-    // 8 Dikey Bağlantı Caddesi (Batı & Doğu Yeni Bölge Kanatları Dahil!)
-    const aveTex = createNoiseTexture("#273246", "rgba(255,255,255,0.06)", "rgba(0,0,0,0.18)", 2, 22, "world_ave_asphalt");
-    const aveRoadMat = new THREE.MeshStandardMaterial({ map: aveTex, roughness: 0.86, metalness: 0.12 });
+    // 8 Dikey Bağlantı Caddesi (Doğal Mat Asfalt)
+    const aveTex = createNoiseTexture("#30343c", "rgba(255,255,255,0.05)", "rgba(0,0,0,0.22)", 2, 22, "world_ave_asphalt");
+    const aveRoadMat = new THREE.MeshStandardMaterial({ map: aveTex, roughness: 0.9, metalness: 0.06 });
     roadMaterials.push(aveRoadMat);
     [-196, -140, -84, -28, 28, 84, 140, 196].forEach((ax) => {
       const ave = new THREE.Mesh(getBoxGeo(5.4, 0.15, 139), aveRoadMat);
@@ -1403,7 +1412,7 @@ window.Engine3D = (function () {
 
     // Otoyol Girişi Işıklı 3D Yakıt Fiyat Totemi (Canlı Fiyat + Özel Marka Adı!)
     const M23 = window.MechanicsV23;
-    const brandFull = M23 ? M23.ensureV23(data).brandName : "SON İSTASYON";
+    const brandFull = M23 ? M23.ensureV23(data).brandName : "ŞEHİR PATRONU";
     const neonObj = M23 ? M23.getNeonTheme(data) : { hex: "#facc15", glow: "#fde047", dark: "#991b1b" };
 
     const totemGroup = new THREE.Group();
@@ -3251,22 +3260,22 @@ window.Engine3D = (function () {
       }
     }
 
-    // Dinamik Gökyüzü, Gün Batımı, Gece Yıldızları & Gerçekçi Işıklandırma!
+    // v31.0 — Doğal Gerçekçi Gökyüzü, Altın Gün Batımı & Canlı Hareketli Güneş Işığı!
     const n = phase.night;
-    const sunset = Math.max(0, 1 - Math.abs(n - 0.42) * 3.2);
+    const sunset = Math.max(0, 1 - Math.abs(n - 0.45) * 2.9);
     const skyCol = new THREE.Color().setRGB(
-      0.08 + (1 - n) * 0.35 + sunset * 0.24,
-      0.13 + (1 - n) * 0.49 + sunset * 0.1,
-      0.26 + (1 - n) * 0.6 - sunset * 0.06
+      0.05 + (1 - n) * 0.42 + sunset * 0.34,
+      0.08 + (1 - n) * 0.56 + sunset * 0.14,
+      0.16 + (1 - n) * 0.68 - sunset * 0.08
     );
     scene.background.copy(skyCol);
     fog.color.copy(skyCol);
-    sunLight.intensity = 0.68 + (1 - n) * 1.04;
-    hemiLight.intensity = 0.6 + (1 - n) * 0.64;
-    sunLight.color.setHex(n > 0.62 ? 0x93c5fd : sunset > 0.25 ? 0xfdba74 : 0xfff8e7);
+    sunLight.intensity = 0.52 + (1 - n) * 1.15;
+    hemiLight.intensity = 0.48 + (1 - n) * 0.68;
+    sunLight.color.setHex(n > 0.68 ? 0x94b8e8 : sunset > 0.22 ? 0xfdba74 : 0xfff7ea);
     if (rimLight) {
-      rimLight.intensity = 0.26 + sunset * 0.44 + (1 - n) * 0.18;
-      rimLight.color.setHex(n > 0.6 ? 0x38bdf8 : sunset > 0.25 ? 0xfb923c : 0xfde68a);
+      rimLight.intensity = 0.22 + sunset * 0.48 + (1 - n) * 0.16;
+      rimLight.color.setHex(n > 0.65 ? 0x60a5fa : sunset > 0.22 ? 0xfb923c : 0xfef3c7);
     }
     if (starFieldMesh && starFieldMat) {
       starFieldMesh.visible = n > 0.32;
@@ -3316,8 +3325,13 @@ window.Engine3D = (function () {
     camera.updateMatrixWorld();
 
     // Güneş Gölgesi Kamerayı Takip Eder
+    const sunArc = typeof phase.sunArc === "number" ? phase.sunArc : 0.35;
+    const sunAngle = (sunArc - 0.5) * Math.PI * 0.82;
+    const sunX = curLookAt.x + Math.sin(sunAngle) * 58;
+    const sunY = Math.max(26, 36 + Math.cos(sunAngle) * 42);
+    const sunZ = curLookAt.z + 28 + Math.cos(sunAngle) * 14;
     sunLight.target.position.set(curLookAt.x, 0, curLookAt.z);
-    sunLight.position.set(curLookAt.x + 38, 64, curLookAt.z + 30);
+    sunLight.position.set(sunX, sunY, sunZ);
     sunLight.target.updateMatrixWorld();
 
     const isSkyOverview = elevIdx === 2 || camZoom > 1.75;

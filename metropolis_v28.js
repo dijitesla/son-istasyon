@@ -479,7 +479,7 @@ window.MetropolisV28 = (function () {
   function onRivalPlotConquered(data, landDef) {
     const v28 = ensureV28(data);
     v28.rivalPlotsConquered = (v28.rivalPlotsConquered || 0) + 1;
-    const brand = (data.empire && data.empire.v23 && data.empire.v23.brandName) || "SON İSTASYON";
+    const brand = (data.empire && data.empire.v23 && data.empire.v23.brandName) || "ŞEHİR PATRONU";
     addHeadline(v28, `📰 FLAŞ: ${brand} Holding, ${landDef.rivalBoss}'in ${landDef.num}. Arazisini satın alarak rakibini geriletti!`);
     syncCityUnlocks(data);
   }
@@ -1064,7 +1064,7 @@ window.MetropolisV28 = (function () {
       });
     }
 
-    const brand = (data.empire && data.empire.v23 && data.empire.v23.brandName) || "SON İSTASYON";
+    const brand = (data.empire && data.empire.v23 && data.empire.v23.brandName) || "ŞEHİR PATRONU";
     const syn = calcSupplyChainSynergies(data);
 
     // SEKME 1: 🚄 ULAŞIM, MOTOKURYE, BAYİLİK & ÜRETİM ZİNCİRİ (#1, #2, #6, #14)

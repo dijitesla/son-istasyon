@@ -2232,6 +2232,7 @@ window.EmpireSystem = (function () {
     updateEmpire,
     renderLand2,
     handleLand2Click,
+    openLand2Modal,
     setCityTab(tab) { if (tab) currentCityTab = tab; },
     setPhoneApp(app) { currentPhoneApp = app; },
     renderCityModal,

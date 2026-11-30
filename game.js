@@ -391,6 +391,15 @@
     btnOpenUpgrades: document.getElementById("btnOpenUpgrades"),
     btnOpenStaff: document.getElementById("btnOpenStaff"),
     staffCountSub: document.getElementById("staffCountSub"),
+    dockLandBadge: document.getElementById("dockLandBadge"),
+    dockLandHint: document.getElementById("dockLandHint"),
+    dock1Emoji: document.getElementById("dock1Emoji"),
+    dock1Title: document.getElementById("dock1Title"),
+    dock2Emoji: document.getElementById("dock2Emoji"),
+    dock2Title: document.getElementById("dock2Title"),
+    dock3Emoji: document.getElementById("dock3Emoji"),
+    dock3Title: document.getElementById("dock3Title"),
+    qpMarketStrip: document.getElementById("qpMarketStrip"),
 
     upgradesModal: document.getElementById("upgradesModal"),
     upCashText: document.getElementById("upCashText"),
@@ -564,7 +573,7 @@
   let evSpawnCooldown = 3.0;
   let scaleSpawnCooldown = 4.0;
 
-  let shiftClock = Math.random() * 0.2;
+  let shiftClock = 0.14; // 09:20 Sabah güneşli başlangıç (gerçekçi 24 saat döngüsü!)
   let vipRushTimer = 0;
   let policePatrolTimer = 0;
   let slowTrafficTimer = 0;
@@ -590,10 +599,63 @@
   }
 
   function getShiftPhase() {
-    if (shiftClock < 0.4) return { name: "Gece", icon: "🌙", night: 1.0, tint: "rgba(4, 10, 26, 0.12)", speedMult: 1.0 };
-    if (shiftClock < 0.56) return { name: "Şafak", icon: "🌅", night: 0.42, tint: "rgba(251, 146, 60, 0.09)", speedMult: 1.1 };
-    if (shiftClock < 0.84) return { name: "Gündüz", icon: "☀️", night: 0.0, tint: "rgba(186, 230, 253, 0.08)", speedMult: 1.24 };
-    return { name: "Akşam", icon: "🌆", night: 0.65, tint: "rgba(139, 92, 246, 0.1)", speedMult: 1.1 };
+    const hourFloat = (6 + shiftClock * 24) % 24;
+    const hh = Math.floor(hourFloat);
+    const mm = Math.floor((hourFloat - hh) * 12) * 5;
+    const clockStr = `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+
+    let night = 0;
+    if (hourFloat >= 7.5 && hourFloat <= 17.5) {
+      night = 0;
+    } else if (hourFloat > 17.5 && hourFloat < 20.5) {
+      const t = (hourFloat - 17.5) / 3.0;
+      night = 0.5 - 0.5 * Math.cos(t * Math.PI);
+    } else if (hourFloat >= 20.5 || hourFloat <= 4.8) {
+      night = 1;
+    } else {
+      const t = (hourFloat - 4.8) / 2.7;
+      night = 0.5 + 0.5 * Math.cos(t * Math.PI);
+    }
+
+    const sunArc = Math.max(0, Math.min(1, (hourFloat - 6) / 14));
+    const isRush = (hourFloat >= 8 && hourFloat <= 10.5) || (hourFloat >= 17.5 && hourFloat <= 20.5);
+    let name = "Gündüz";
+    let icon = "☀️";
+    let tint = "rgba(186, 230, 253, 0.05)";
+    if (hourFloat >= 5 && hourFloat < 8) {
+      name = "Sabah";
+      icon = "🌅";
+      tint = "rgba(251, 146, 60, 0.07)";
+    } else if (hourFloat >= 17.5 && hourFloat < 20.5) {
+      name = "Akşam";
+      icon = "🌆";
+      tint = "rgba(234, 88, 12, 0.09)";
+    } else if (night > 0.72) {
+      name = "Gece";
+      icon = "🌙";
+      tint = "rgba(6, 12, 28, 0.12)";
+    }
+
+    return {
+      name,
+      icon,
+      night,
+      hourFloat,
+      clockStr,
+      sunArc,
+      isRush,
+      tint,
+      speedMult: isRush ? 1.25 : night > 0.72 ? 0.96 : 1.12
+    };
+  }
+
+  function getRealisticFuelMarket() {
+    const day = data.dayNumber || 1;
+    const wave = Math.sin(day * 1.37) * 0.55 + Math.cos(day * 0.63) * 0.45;
+    const literPrice = +(44.6 + wave * 2.8).toFixed(2);
+    const wholesaleMult = +(1 + wave * 0.1).toFixed(3);
+    const trend = wave > 0.25 ? "📈 Yükselişte" : wave < -0.25 ? "📉 Fırsat Günü" : "⚖️ Dengeli";
+    return { literPrice, wholesaleMult, trend };
   }
 
   function pickRestaurantDish() {
@@ -611,7 +673,8 @@
     const missing = maxFuelCapacity() - data.fuelStock;
     if (missing < 80) return 0;
     if (hasFreeRefinery()) return 0; // 3. Arazi Rafinerisi tanker ikmalini %100 BEDAVA yapar!
-    let cost = Math.max(45, Math.round(missing * 0.065));
+    const mkt = getRealisticFuelMarket();
+    let cost = Math.max(45, Math.round(missing * 0.065 * mkt.wholesaleMult));
     if (data.tankerDiscount) cost = Math.max(25, Math.round(cost * 0.6));
     return cost;
   }
@@ -713,7 +776,12 @@
     if (el.secText.parentElement) el.secText.parentElement.classList.toggle("low", data.security < 35);
 
     const ph = getShiftPhase();
-    el.shiftBadgeText.textContent = `${ph.icon} G${data.dayNumber}`;
+    el.shiftBadgeText.textContent = `${ph.icon} G${data.dayNumber} • ${ph.clockStr}`;
+    if (el.qpMarketStrip) {
+      const mkt = getRealisticFuelMarket();
+      const rushTag = ph.isRush ? "🔥 Yoğun Saat" : mkt.trend;
+      el.qpMarketStrip.innerHTML = `⛽ Motorin: <strong>${mkt.literPrice.toFixed(2).replace(".", ",")} ₺/L</strong> • ${rushTag}`;
+    }
 
     const activeMsgs = [];
     let isDanger = false;
@@ -762,23 +830,8 @@
       el.activeEffectBar.classList.add("hidden");
     }
 
-    const missingFuel = maxFuelCapacity() - data.fuelStock;
-    const tCost = tankerRefillCost();
-    el.tankerCostSub.textContent =
-      missingFuel < 80
-        ? "Depo Dolu ✓"
-        : hasFreeRefinery()
-        ? "0₺ Rafineri!"
-        : `Doldur (${tCost}₺)`;
-    el.btnCallTanker.classList.toggle("fuel-low", data.fuelStock < maxFuelCapacity() * 0.18);
+    updateContextualBottomDock();
     updateOnboardingGuide();
-
-    const staffKeys = ["ali", "murat", "hasan", "zeynep", "mehmet", "kerem", "selin", "osman", "kadir", "cemil"];
-    const hiredCount =
-      staffKeys.reduce((acc, k) => acc + (data.staff[k] > 0 ? 1 : 0), 0) +
-      (data.dumanHired ? 1 : 0) +
-      (data.empire.managerHired ? 1 : 0);
-    el.staffCountSub.textContent = `${hiredCount}/12 Ekip`;
 
     el.personalCashTop.textContent = formatCompactMoney(data.empire.personalCash || 0);
 
@@ -1111,7 +1164,275 @@
     updateHUD();
   }
 
-  el.btnCallTanker.addEventListener("click", () => callFuelTanker(false));
+  // =========================================================================
+  // v31.0 — ARAZİYE GÖRE AKILLI DEĞİŞEN 3'LÜ ALT MENÜ (BAĞLAMSAL KONTROL!)
+  // =========================================================================
+  function getDockConfigForActiveLand() {
+    if (activeLand === "station") {
+      const missingFuel = maxFuelCapacity() - data.fuelStock;
+      const tCost = tankerRefillCost();
+      const fuelSub =
+        missingFuel < 80
+          ? "Depo Dolu ✓"
+          : hasFreeRefinery()
+          ? "0₺ Rafineri!"
+          : `Doldur (${formatCompactMoney(tCost)}₺)`;
+      const staffKeys = ["ali", "murat", "hasan", "zeynep", "mehmet", "kerem", "selin", "osman", "kadir", "cemil"];
+      const hiredCount =
+        staffKeys.reduce((acc, k) => acc + (data.staff[k] > 0 ? 1 : 0), 0) +
+        (data.dumanHired ? 1 : 0) +
+        (data.empire.managerHired ? 1 : 0);
+      return {
+        badge: "⛽ 1. ARAZİ • İSTASYON",
+        hint: "Yakıt, tesis ve ekip yönetimi",
+        accent: "station",
+        slot1: { emoji: "🚛", title: "Tanker", sub: fuelSub, warn: data.fuelStock < maxFuelCapacity() * 0.18 },
+        slot2: { emoji: "🏗️", title: "İstasyon", sub: `Sv.${stationLevel()}` },
+        slot3: { emoji: "👷", title: "Ekip & Müdür", sub: `${hiredCount}/12 Ekip` }
+      };
+    }
+
+    if (activeLand === "land2") {
+      if (!data.empire.land2Owned) {
+        return {
+          badge: "🏬 2. ARAZİ • SATILIK ARSA",
+          hint: "Otopark & Grand AVM kurabilirsin",
+          accent: "land2",
+          slot1: { emoji: "🔑", title: "Tapuyu Al", sub: `${formatCompactMoney(EMP.LAND2_COST)} ₺` },
+          slot2: { emoji: "🌍", title: "16 Arazi", sub: "Harita & Fiyat" },
+          slot3: { emoji: "⛽", title: "1. İstasyon", sub: "İstasyona Dön" }
+        };
+      }
+      const rentedCnt = EMP.MALL_SHOPS.filter((s) => data.empire.mallShops[s.key] && data.empire.mallShops[s.key].rented).length;
+      return {
+        badge: "🏬 2. ARAZİ • OTOPARK & AVM",
+        hint: "2. arazi tesislerini doğrudan yönet",
+        accent: "land2",
+        slot1: { emoji: "🅿️", title: "Otopark", sub: data.empire.parkingUnlocked ? `Sv.${data.empire.parkingCapLvl || 1} Kapasite` : "İnşa Et" },
+        slot2: { emoji: "🏬", title: "AVM & Kule", sub: data.empire.mallUnlocked ? `${rentedCnt}/${EMP.MALL_SHOPS.length} Dükkan` : "İnşa Et" },
+        slot3: { emoji: "📊", title: "Kira & Bilanço", sub: "Günlük Gelir" }
+      };
+    }
+
+    if (activeLand === "land3" && L3) {
+      const l3 = data.empire.land3;
+      if (!l3 || !l3.owned) {
+        return {
+          badge: "🎡 3. ARAZİ • SATILIK ARSA",
+          hint: "Lunapark, Tır Filosu & Tatil Köyü",
+          accent: "land3",
+          slot1: { emoji: "🔑", title: "Tapuyu Al", sub: `${formatCompactMoney(L3.LAND3_COST)} ₺` },
+          slot2: { emoji: "🌍", title: "16 Arazi", sub: "Harita & Fiyat" },
+          slot3: { emoji: "⛽", title: "1. İstasyon", sub: "İstasyona Dön" }
+        };
+      }
+      return {
+        badge: "🎡 3. ARAZİ • LUNAPARK & FİLO",
+        hint: "Go-Kart, Rafineri ve Tatil Köyü",
+        accent: "land3",
+        slot1: { emoji: "🏎️", title: "Lunapark", sub: l3.themeUnlocked ? `Go-Kart Sv.${l3.themeLvl || 1}` : "İnşa Et" },
+        slot2: { emoji: "🚛", title: "Tır & Rafineri", sub: `${l3.fleetCount || 0}/10 Tır` },
+        slot3: { emoji: "🏖️", title: "Tatil Köyü", sub: l3.resortUnlocked ? "Bungalovlar" : "İnşa Et" }
+      };
+    }
+
+    if (activeLand === "mansion") {
+      const carCnt = Object.keys(data.empire.cars || {}).filter((k) => data.empire.cars[k]).length;
+      return {
+        badge: "🏡 MALİKANE TEPESİ",
+        hint: "Patron yaşamı, malikane ve garaj",
+        accent: "mansion",
+        slot1: { emoji: "🏡", title: "Malikane", sub: "Havuz & Davet" },
+        slot2: { emoji: "🏎️", title: "Garajım", sub: `${carCnt} Araç` },
+        slot3: { emoji: "💼", title: "Şahsi Yaşam", sub: "Maaş & Emlak" }
+      };
+    }
+
+    if (activeLand === "port") {
+      const portUnlocked = !!(data.empire.v24 && data.empire.v24.port && data.empire.v24.port.unlocked);
+      return {
+        badge: "⚓ DENİZ LİMANI & BÖLGE",
+        hint: "İhracat gemileri, taksi ve kulüp",
+        accent: "port",
+        slot1: { emoji: "⚓", title: "Liman", sub: portUnlocked ? "Gemi & İhracat" : "Kilidi Aç" },
+        slot2: { emoji: "🚕", title: "Taksi Filosu", sub: "Şehir Hattı" },
+        slot3: { emoji: "⚽", title: "Futbol Kulübü", sub: "Maç & Stadyum" }
+      };
+    }
+
+    if (activeLand.startsWith("land") && XL) {
+      const lDef = XL.getLandDef(activeLand);
+      const st = data.empire.extraLands && data.empire.extraLands[activeLand];
+      const num = lDef ? lDef.num : activeLand.replace("land", "");
+      if (!st || !st.owned) {
+        return {
+          badge: `🏞️ ${num}. ARAZİ • ${lDef && lDef.rivalBoss ? "RAKİP ARSA" : "SATILIK"}`,
+          hint: lDef ? lDef.name : "Yeni yatırım arsası",
+          accent: "extra",
+          slot1: { emoji: "🔑", title: "Arsayı Al", sub: lDef ? `${formatCompactMoney(lDef.cost)} ₺` : "Satın Al" },
+          slot2: { emoji: "🌍", title: "16 Arazi", sub: "Bölge Haritası" },
+          slot3: { emoji: "⛽", title: "1. İstasyon", sub: "İstasyona Dön" }
+        };
+      }
+      const pDef = st.projectKey ? XL.getProjectDef(st.projectKey) : null;
+      if (!pDef) {
+        return {
+          badge: `🏗️ ${num}. ARAZİ • PROJE BEKLİYOR`,
+          hint: "15 farklı 3D işletmeden birini kur",
+          accent: "extra",
+          slot1: { emoji: "🏗️", title: "Proje Seç", sub: "15 Yapı Tipi" },
+          slot2: { emoji: "🌍", title: "16 Arazi", sub: "Diğer Arsalar" },
+          slot3: { emoji: "📊", title: "Bilanço", sub: "Gelir Dökümü" }
+        };
+      }
+      const hasAuto = !!(st.staff && (st.staff.manager || (st.staff.clerk && st.staff.cleaner)));
+      return {
+        badge: `${pDef.emoji} ${num}. ARAZİ • ${pDef.name.toLocaleUpperCase("tr-TR")}`,
+        hint: `Seviye ${st.level || 1} işletme yönetimi`,
+        accent: "extra",
+        slot1: { emoji: pDef.emoji, title: "Tesisi Yönet", sub: `Sv.${st.level || 1} Yükselt` },
+        slot2: { emoji: "👷", title: "Arsa Ekibi", sub: hasAuto ? "Otopilot ✓" : "Eleman Al" },
+        slot3: { emoji: "🌍", title: "Tüm Arsalar", sub: `${num}/16 Harita` }
+      };
+    }
+
+    return {
+      badge: "⛽ 1. ARAZİ • İSTASYON",
+      hint: "Yakıt, tesis ve ekip yönetimi",
+      accent: "station",
+      slot1: { emoji: "🚛", title: "Tanker", sub: "Depo" },
+      slot2: { emoji: "🏗️", title: "İstasyon", sub: `Sv.${stationLevel()}` },
+      slot3: { emoji: "👷", title: "Ekip & Müdür", sub: "Ekip" }
+    };
+  }
+
+  function updateContextualBottomDock() {
+    const cfg = getDockConfigForActiveLand();
+    if (el.dockLandBadge) el.dockLandBadge.textContent = cfg.badge;
+    if (el.dockLandHint) el.dockLandHint.textContent = cfg.hint;
+    const footerEl = el.btnCallTanker && el.btnCallTanker.closest(".bottom-dock");
+    if (footerEl) footerEl.dataset.landAccent = cfg.accent || "station";
+
+    if (el.dock1Emoji) el.dock1Emoji.textContent = cfg.slot1.emoji;
+    if (el.dock1Title) el.dock1Title.textContent = cfg.slot1.title;
+    if (el.tankerCostSub) el.tankerCostSub.textContent = cfg.slot1.sub;
+    el.btnCallTanker.classList.toggle("fuel-low", !!cfg.slot1.warn);
+
+    if (el.dock2Emoji) el.dock2Emoji.textContent = cfg.slot2.emoji;
+    if (el.dock2Title) el.dock2Title.textContent = cfg.slot2.title;
+    if (el.stationLvlSub) el.stationLvlSub.textContent = cfg.slot2.sub;
+
+    if (el.dock3Emoji) el.dock3Emoji.textContent = cfg.slot3.emoji;
+    if (el.dock3Title) el.dock3Title.textContent = cfg.slot3.title;
+    if (el.staffCountSub) el.staffCountSub.textContent = cfg.slot3.sub;
+  }
+
+  function openLandsDirQuick() {
+    sfx.tap();
+    if (XL) XL.renderLandsDirectory(data, activeLand, (selected) => switchLand(selected), empireHelpers);
+    el.landsDirectoryModal.classList.remove("hidden");
+  }
+
+  function handleContextualDockClick(slotNum) {
+    if (activeLand === "station") {
+      if (slotNum === 1) callFuelTanker(false);
+      else if (slotNum === 2) openUpgradesModal();
+      else openStaffModal();
+      return;
+    }
+
+    if (activeLand === "land2") {
+      if (!data.empire.land2Owned) {
+        if (slotNum === 1) EMP.handleLand2Click({ x: 300, y: 260 }, data, empireHelpers);
+        else if (slotNum === 2) openLandsDirQuick();
+        else switchLand("station");
+      } else {
+        sfx.tap();
+        const st2 = EMP.get3DState ? EMP.get3DState() : null;
+        if (slotNum === 1) {
+          if (!data.empire.parkingUnlocked) EMP.handleLand2Click({ x: 200, y: 180 }, data, empireHelpers);
+          else EMP.openLand2Modal("parking", data, empireHelpers);
+        } else if (slotNum === 2) {
+          if (!data.empire.mallUnlocked && st2 && st2.MALL_BOX) EMP.handleLand2Click({ x: st2.MALL_BOX.x + 12, y: st2.MALL_BOX.y + 12 }, data, empireHelpers);
+          else EMP.openLand2Modal("mall", data, empireHelpers);
+        } else {
+          openDayReport(false);
+        }
+      }
+      return;
+    }
+
+    if (activeLand === "land3" && L3) {
+      const l3 = data.empire.land3;
+      if (!l3 || !l3.owned) {
+        if (slotNum === 1) L3.handleLand3Click({ x: 300, y: 260 }, data, empireHelpers);
+        else if (slotNum === 2) openLandsDirQuick();
+        else switchLand("station");
+      } else {
+        sfx.tap();
+        const st3 = L3.get3DState ? L3.get3DState() : null;
+        if (slotNum === 1) {
+          if (!l3.themeUnlocked && st3 && st3.THEME_BOX) L3.handleLand3Click({ x: st3.THEME_BOX.x + 10, y: st3.THEME_BOX.y + 10 }, data, empireHelpers);
+          else L3.openLand3Modal("theme", data, empireHelpers);
+        } else if (slotNum === 2) {
+          L3.openLand3Modal("fleet", data, empireHelpers);
+        } else {
+          if (!l3.resortUnlocked && st3 && st3.RESORT_BOX) L3.handleLand3Click({ x: st3.RESORT_BOX.x + 10, y: st3.RESORT_BOX.y + 10 }, data, empireHelpers);
+          else L3.openLand3Modal("resort", data, empireHelpers);
+        }
+      }
+      return;
+    }
+
+    if (activeLand === "mansion") {
+      sfx.tap();
+      if (slotNum === 1 && C24) {
+        C24.openDistrictModal("mansion", data, v24Helpers);
+      } else if (slotNum === 2) {
+        EMP.setCityTab("cars");
+        EMP.renderCityModal(data, empireHelpers);
+        el.cityModal.classList.remove("hidden");
+      } else {
+        EMP.setCityTab("salary");
+        EMP.renderCityModal(data, empireHelpers);
+        el.cityModal.classList.remove("hidden");
+      }
+      return;
+    }
+
+    if (activeLand === "port") {
+      sfx.tap();
+      if (C24) {
+        if (slotNum === 1) C24.openDistrictModal("port", data, v24Helpers);
+        else if (slotNum === 2) C24.openDistrictModal("taxi", data, v24Helpers);
+        else C24.openDistrictModal("club", data, v24Helpers);
+      }
+      return;
+    }
+
+    if (activeLand.startsWith("land") && XL) {
+      const st = data.empire.extraLands && data.empire.extraLands[activeLand];
+      if (!st || !st.owned) {
+        if (slotNum === 1) XL.openExtraLandModal(activeLand, data, empireHelpers);
+        else if (slotNum === 2) openLandsDirQuick();
+        else switchLand("station");
+      } else if (!st.projectKey) {
+        if (slotNum === 1) XL.openExtraLandModal(activeLand, data, empireHelpers);
+        else if (slotNum === 2) openLandsDirQuick();
+        else openDayReport(false);
+      } else {
+        if (slotNum === 1 || slotNum === 2) XL.openExtraLandModal(activeLand, data, empireHelpers);
+        else openLandsDirQuick();
+      }
+      return;
+    }
+
+    if (slotNum === 1) callFuelTanker(false);
+    else if (slotNum === 2) openUpgradesModal();
+    else openStaffModal();
+  }
+
+  el.btnCallTanker.addEventListener("click", () => handleContextualDockClick(1));
 
   // =========================================================================
   // GÜN SONU & CANLI KÂR / ZARAR RAPORU
@@ -1250,7 +1571,13 @@
       el.repModalBadge.textContent = "Anlık Döküm";
       el.closeDayReportBtn.textContent = "HARİTAYA DÖN ➔";
     }
-    const totalCost = d.tankerCost + wages.total + utility + d.eventLoss + loanPayAmt;
+    const preTaxCost = d.tankerCost + wages.total + utility + d.eventLoss + loanPayAmt;
+    const preTaxNet = totalRev - preTaxCost;
+    const corpTax = preTaxNet > 800 ? Math.round((preTaxNet - 800) * 0.08) : 0;
+    if (isDayEnd && corpTax > 0) {
+      data.cash = Math.max(0, data.cash - corpTax);
+    }
+    const totalCost = preTaxCost + corpTax;
     const net = totalRev - totalCost;
 
     // AVM Dükkanlarının Tek Tek Kira Dökümü
@@ -1336,14 +1663,15 @@
 
       <!-- GİDERLER -->
       <div class="rep-section">
-        <h4>📉 ŞİRKET GİDERLERİ (-${Math.round(totalCost)} ₺)</h4>
-        <div class="rep-row"><span>🚛 Tanker Yakıt Alımı${hasFreeRefinery() ? " (Rafineri Bedava!)" : ""}</span><span class="val-neg">-${Math.round(d.tankerCost)} ₺</span></div>
-        <div class="rep-row"><span>⚡ Elektrik &amp; Tesis Gideri${data.solarInstalled ? " (Güneş %45 İnd.)" : ""}</span><span class="val-neg">-${utility} ₺</span></div>
-        ${loanPayAmt > 0 ? `<div class="rep-row"><span>🏦 Kurumsal Banka Kredi Taksiti</span><span class="val-neg">-${Math.round(loanPayAmt)} ₺</span></div>` : ""}
-        <div class="rep-row"><span>❌ Olay / Ceza Kayıpları</span><span class="val-neg">-${Math.round(d.eventLoss)} ₺</span></div>
+        <h4>📉 ŞİRKET GİDERLERİ (-${Math.round(totalCost).toLocaleString("tr-TR")} ₺)</h4>
+        <div class="rep-row"><span>🚛 Tanker Yakıt Alımı${hasFreeRefinery() ? " (Rafineri Bedava!)" : ""}</span><span class="val-neg">-${Math.round(d.tankerCost).toLocaleString("tr-TR")} ₺</span></div>
+        <div class="rep-row"><span>⚡ Elektrik &amp; Tesis Gideri${data.solarInstalled ? " (Güneş %45 İnd.)" : ""}</span><span class="val-neg">-${Math.round(utility).toLocaleString("tr-TR")} ₺</span></div>
+        ${corpTax > 0 ? `<div class="rep-row"><span>🏛️ Kurumsal KDV &amp; Maliye Stopajı (%8)</span><span class="val-neg">-${corpTax.toLocaleString("tr-TR")} ₺</span></div>` : ""}
+        ${loanPayAmt > 0 ? `<div class="rep-row"><span>🏦 Kurumsal Banka Kredi Taksiti</span><span class="val-neg">-${Math.round(loanPayAmt).toLocaleString("tr-TR")} ₺</span></div>` : ""}
+        <div class="rep-row"><span>❌ Olay / Ceza Kayıpları</span><span class="val-neg">-${Math.round(d.eventLoss).toLocaleString("tr-TR")} ₺</span></div>
         <div class="rep-row" style="margin-top:4px; border-top:1px solid #334155; padding-top:5px;">
           <span><strong>👷 Eleman &amp; Müdür Maaşları (${isDayEnd ? "Ödendi" : "Gün Sonu"})</strong></span>
-          <span class="val-neg">-${wages.total} ₺</span>
+          <span class="val-neg">-${Math.round(wages.total).toLocaleString("tr-TR")} ₺</span>
         </div>
         ${wageLines}
       </div>
@@ -4107,9 +4435,9 @@
     });
   });
 
-  el.btnOpenUpgrades.addEventListener("click", openUpgradesModal);
+  el.btnOpenUpgrades.addEventListener("click", () => handleContextualDockClick(2));
   el.closeUpgradesBtn.addEventListener("click", () => el.upgradesModal.classList.add("hidden"));
-  el.btnOpenStaff.addEventListener("click", openStaffModal);
+  el.btnOpenStaff.addEventListener("click", () => handleContextualDockClick(3));
   el.closeStaffBtn.addEventListener("click", () => el.staffModal.classList.add("hidden"));
 
   // =========================================================================
