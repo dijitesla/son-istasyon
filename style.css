@@ -686,8 +686,8 @@ html, body {
 }
 
 .phone-app-screen {
-  min-height: 290px;
-  max-height: 56dvh;
+  min-height: 240px;
+  max-height: none;
   overflow-y: auto;
 }
 
@@ -946,56 +946,47 @@ html, body {
 
 .overlay-modal.hidden { display: none; }
 
+/* v30.1 — TAM SABİT ÜST BAŞLIK + KAYDIRILAN ORTA ALAN + TAM SABİT ALT BUTON (HARİTAYA DÖN / GÜNE BAŞLA!) */
 .modal-box {
   position: relative;
   width: 100%;
   max-width: 430px;
-  max-height: 90dvh;
-  overflow-y: auto;
-  overflow-x: hidden;
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: linear-gradient(180deg, rgba(18, 27, 46, 0.99) 0%, rgba(9, 14, 26, 0.99) 100%);
   border: 2px solid var(--amber);
   border-radius: 20px;
-  padding: 0 13px 13px;
+  padding: 0;
   box-shadow: 0 16px 42px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.1);
   animation: modalPop 0.16s ease-out;
+}
+
+.modal-box.modal-scroll-all {
+  display: block;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 14px;
   scrollbar-width: thin;
   scrollbar-color: #334155 transparent;
 }
 
-.modal-box::-webkit-scrollbar,
-.phone-app-screen::-webkit-scrollbar {
-  width: 5px;
-}
-.modal-box::-webkit-scrollbar-track,
-.phone-app-screen::-webkit-scrollbar-track {
-  background: transparent;
-}
-.modal-box::-webkit-scrollbar-thumb,
-.phone-app-screen::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.55);
-  border-radius: 999px;
-}
-.modal-box::-webkit-scrollbar-thumb:hover,
-.phone-app-screen::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.8);
-}
-
-/* YAPIŞKAN ÜST BAŞLIK — KAYDIRIRKEN PARA & BAŞLIK HEP GÖRÜNÜR, HİÇ TAŞMAZ! */
+/* SABİT ÜST BAŞLIK — ASLA KAYBOLMAZ! */
 .modal-header {
-  position: sticky;
-  top: 0;
-  z-index: 8;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin: 0 -13px 10px;
-  padding: 13px 13px 10px;
-  background: linear-gradient(180deg, rgba(17, 26, 46, 0.99) 0%, rgba(14, 21, 38, 0.96) 100%);
+  margin: 0;
+  padding: 13px 14px 10px;
+  background: linear-gradient(180deg, rgba(17, 26, 46, 0.99) 0%, rgba(13, 20, 36, 0.98) 100%);
   border-bottom: 1px solid rgba(148, 163, 184, 0.18);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+}
+
+.modal-box.modal-scroll-all .modal-header {
+  margin: -14px -14px 12px;
 }
 
 .modal-header h2 {
@@ -1020,13 +1011,119 @@ html, body {
   padding: 4px 10px;
 }
 
-/* YAPIŞKAN ALT KAPATMA BUTONU — UZUN MENÜDE EN ALTA İNMEDEN TEK DOKUNUŞLA KAPAT! */
-.modal-box > .primary-btn:last-child {
-  position: sticky;
-  bottom: 10px;
-  z-index: 8;
-  margin-top: 12px !important;
-  box-shadow: 0 14px 0 14px rgba(9, 14, 26, 0.99), 0 -10px 18px rgba(9, 14, 26, 0.94), 0 4px 0 #060911;
+/* SABİT SEKMELER & TELEFON ÜST ÇUBUĞU */
+.modal-box > .phone-status-bar {
+  flex-shrink: 0;
+  padding: 11px 14px 8px;
+  margin-bottom: 0;
+}
+
+.modal-box > .subtab-row,
+.modal-box > .pill-tabs-scroll {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 8px 13px 8px;
+  background: rgba(11, 18, 34, 0.96);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.modal-box > #quickMenuProgressHint {
+  flex-shrink: 0;
+  padding: 8px 14px 2px;
+  margin-bottom: 2px !important;
+}
+
+/* YALNIZCA ORTA İÇERİK KAYDIRILIR — ÜST VE ALT BUTONLAR HEP SABİT KALIR! */
+#upgradesList,
+#staffList,
+#dayReportContent,
+#cityModalBody,
+#phoneAppScreen,
+#land2ModalBody,
+#land3ModalBody,
+#landsDirectoryList,
+#holdingHubBody,
+#commandV23Body,
+#cityDistrictBody,
+#metropolisBody,
+#realCityBody,
+#quickMenuModal .quick-menu-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 10px 13px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #334155 transparent;
+}
+
+#upgradesList::-webkit-scrollbar,
+#staffList::-webkit-scrollbar,
+#dayReportContent::-webkit-scrollbar,
+#cityModalBody::-webkit-scrollbar,
+#phoneAppScreen::-webkit-scrollbar,
+#land2ModalBody::-webkit-scrollbar,
+#land3ModalBody::-webkit-scrollbar,
+#landsDirectoryList::-webkit-scrollbar,
+#holdingHubBody::-webkit-scrollbar,
+#commandV23Body::-webkit-scrollbar,
+#cityDistrictBody::-webkit-scrollbar,
+#metropolisBody::-webkit-scrollbar,
+#realCityBody::-webkit-scrollbar,
+.modal-box::-webkit-scrollbar {
+  width: 5px;
+}
+#upgradesList::-webkit-scrollbar-thumb,
+#staffList::-webkit-scrollbar-thumb,
+#dayReportContent::-webkit-scrollbar-thumb,
+#cityModalBody::-webkit-scrollbar-thumb,
+#phoneAppScreen::-webkit-scrollbar-thumb,
+#land2ModalBody::-webkit-scrollbar-thumb,
+#land3ModalBody::-webkit-scrollbar-thumb,
+#landsDirectoryList::-webkit-scrollbar-thumb,
+#holdingHubBody::-webkit-scrollbar-thumb,
+#commandV23Body::-webkit-scrollbar-thumb,
+#cityDistrictBody::-webkit-scrollbar-thumb,
+#metropolisBody::-webkit-scrollbar-thumb,
+#realCityBody::-webkit-scrollbar-thumb,
+.modal-box::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.55);
+  border-radius: 999px;
+}
+
+/* %100 SABİT ALT BUTON (HARİTAYA DÖN / YENİ GÜNE BAŞLA / TELEFONU KAPAT) — KAYDIRMA GEREKTİRMEZ! */
+.modal-box:not(.modal-scroll-all) > .primary-btn:last-child {
+  flex-shrink: 0;
+  width: calc(100% - 26px);
+  margin: 0 13px 12px !important;
+  padding: 12px 14px;
+  font-size: 15px;
+  box-shadow: 0 4px 0 #060911;
+}
+
+.modal-box:not(.modal-scroll-all)::after {
+  content: "";
+  display: none;
+}
+
+/* Alt buton üstüne ince ayırt edici gölge şeridi */
+#upgradesList,
+#staffList,
+#dayReportContent,
+#cityModalBody,
+#phoneAppScreen,
+#land2ModalBody,
+#land3ModalBody,
+#landsDirectoryList,
+#holdingHubBody,
+#commandV23Body,
+#cityDistrictBody,
+#metropolisBody,
+#realCityBody,
+#quickMenuModal .quick-menu-grid {
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  margin-bottom: 10px;
 }
 
 /* v30.0 — YENİ NESİL FERAH SATIN ALMA & YÜKSELTME KARTLARI (SIFIR TAŞMA, ÇOK KULLANIŞLI!) */

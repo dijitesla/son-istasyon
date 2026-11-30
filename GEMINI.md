@@ -145,6 +145,8 @@
     - **Yeni Kategorili İstasyon & Ekip Mağazaları:** `🏗️ Tesis & Geliştirmeler` ekranı 5 kategori sekmesine (`⭐ Önerilen`, `⛽ Yakıt`, `🏪 Tesis`, `🔧 Servis`, `⚡ Altyapı`), `👷 Ekip & Müdür` ekranı 4 sekmesine (`🌟 Tümü`, `⛽ Saha`, `🏪 Tesis`, `👔 Yönetim`) ayrıldı; üst özet şeridi, seviye ilerleme çubuğu, kazanç/maaş rozetleri ve **yeşil (alınabilir) / gri (eksik bakiye) / yeşil onay (maksimum)** renk kodlaması eklendi.
     - **HUD & Alt Çubuk Sığdırma:** Üst para rozetleri, sağdaki `Ticaret` butonu, alt kontrol çubuğu, gün sonu bilanço satırları ve 15 yapı seçim kartları dar mobil ekranlara taşmadan oturacak şekilde optimize edildi.
 
+    - **Sabit Alt Butonlar (`v30.1`):** Tüm uzun pencerelerde (`İstasyon`, `Ekip`, `Gün Sonu Raporu — Güne Başla ➔`, `Holding`, `Belediye`, `Ticaret`, `Telefon`, `Şehir`, `AVM`, `16 Arazi`) `.modal-box` gerçek 3 parçalı esnek (flex) yapıya alındı; yalnızca orta liste kaydırılır, üst başlık/bakiye/sekmeler ve alttaki **`Haritaya Dön` / `GÜN X'E BAŞLA ➔`** butonları %100 sabit kalır.
+
 ## 📌 Diğer Bilgisayardaki Asistana Devir Notu (28 Kasım — v29.0 Son Durum)
 - **Mevcut Sürüm:** **v29.0** — 16 Arazi, 1+10 Kilitli Çevre Şehir, Mevcut Başkan Ekrem Çetin -> Adım Adım Seçim sistemi, ferah 4'lü menü tasarımı ve 34 yeni gerçek şehir sistemi tamamlandı; 5 senaryolu tam simülasyon testinden (`TEST 1..5`) **0 hata** ile geçti.
 - **Bu Oturumda Tamamlanan Büyük Dönüşüm (v22.0 -> v25.0):**
