@@ -801,12 +801,12 @@ window.HoldingV16 = (function () {
               .map((c) => {
                 const isBought = row.acquired || (row.st.companies && row.st.companies[c.id]);
                 return `
-                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#090d1a; border:1px solid ${isBought ? "#22c55e" : "#334155"}; border-radius:9px; padding:7px 9px; margin-top:6px;">
-                    <div style="flex:1;">
-                      <div style="font-size:12.5px; font-weight:900; color:${isBought ? "#86efac" : "#f8fafc"};">${c.emoji} ${c.name}</div>
-                      <div style="font-size:11px; color:#94a3b8;">Pasif Gelir: <strong style="color:#4ade80;">+${c.cycleIncome} ₺</strong> / döngü</div>
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:#090d1a; border:1px solid ${isBought ? "#22c55e" : "#334155"}; border-radius:10px; padding:8px 10px; margin-top:6px;">
+                    <div style="flex:1; min-width:0;">
+                      <div style="font-size:12.5px; font-weight:900; color:${isBought ? "#86efac" : "#f8fafc"}; overflow-wrap:break-word;">${c.emoji} ${c.name}</div>
+                      <div style="font-size:11px; color:#94a3b8;">Pasif Gelir: <strong style="color:#4ade80;">+${c.cycleIncome.toLocaleString("tr-TR")} ₺</strong> / döngü</div>
                     </div>
-                    <button class="up-buy-btn rival-comp-btn" data-rkey="${row.key}" data-cid="${c.id}" style="padding:6px 9px; font-size:11.5px;" ${isBought ? "disabled" : ""}>
+                    <button class="up-buy-btn rival-comp-btn" data-rkey="${row.key}" data-cid="${c.id}" style="padding:6px 10px; font-size:11.5px; min-height:32px; white-space:nowrap;" ${isBought ? "disabled" : ""}>
                       ${isBought ? "BİZİM ✓" : `Al ${Math.round(c.price / 1000)}B₺`}
                     </button>
                   </div>
@@ -822,19 +822,17 @@ window.HoldingV16 = (function () {
           }
 
           html += `
-            <div class="upgrade-card" style="flex-direction:column; align-items:stretch; border-color:${row.acquired ? "#22c55e" : isOpen ? "#38bdf8" : "#334155"};">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                <div class="up-info">
-                  <h3>#${idx + 1} ${row.emoji} ${row.name} ${row.acquired ? "👑" : ""}</h3>
-                  <p>Patron: ${row.boss} • Kalan Değer: ${row.value.toLocaleString("tr-TR")} ₺<br/>
-                  <span style="color:${row.ownedCount > 0 ? "#4ade80" : "#cbd5e1"}; font-weight:800;">
-                    🏢 Şirketleri: ${row.ownedCount}/${row.totalCount} Bizde ${row.ownedIncome > 0 ? `(+${row.ownedIncome}₺ pasif gelir!)` : ""}
-                  </span></p>
-                </div>
-                <button class="up-buy-btn rival-toggle-btn" data-rkey="${row.key}" style="padding:7px 10px; font-size:12px;">
-                  ${isOpen ? "Gizle ▲" : row.acquired ? "BİZİM ✓" : `Şirketler (${row.totalCount}) ▼`}
-                </button>
+            <div class="upgrade-card" style="border-color:${row.acquired ? "#22c55e" : isOpen ? "#38bdf8" : "#334155"};">
+              <div class="up-info">
+                <h3>#${idx + 1} ${row.emoji} ${row.name} ${row.acquired ? "👑" : ""}</h3>
+                <p>Patron: <strong>${row.boss}</strong> • Kalan Değer: ${row.value.toLocaleString("tr-TR")} ₺<br/>
+                <span style="color:${row.ownedCount > 0 ? "#4ade80" : "#cbd5e1"}; font-weight:800;">
+                  🏢 Şirketleri: ${row.ownedCount}/${row.totalCount} Bizde ${row.ownedIncome > 0 ? `(+${row.ownedIncome.toLocaleString("tr-TR")}₺ pasif gelir!)` : ""}
+                </span></p>
               </div>
+              <button class="up-buy-btn rival-toggle-btn" data-rkey="${row.key}">
+                ${isOpen ? "Şirketleri Gizle ▲" : row.acquired ? "✓ TAMAMI BİZDE" : `🏢 Alt Şirketleri Gör (${row.totalCount}) ▼`}
+              </button>
               ${subHtml}
             </div>
           `;

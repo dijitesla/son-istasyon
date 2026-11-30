@@ -1305,19 +1305,21 @@ window.ExtraLandsSystem = (function () {
           <button class="city-tab-btn proj-cat-btn ${activeProjFilter === "prestige" ? "active" : ""}" data-pcat="prestige">🎓 Prestij</button>
         </div>
       `;
+      const totalBudget = Math.floor((data.cash || 0) + ((data.empire && data.empire.personalCash) || 0));
       filtered.forEach((p) => {
         const buildPrice = Math.round(p.buildCost * lDef.mult * discMult);
         const estPay = Math.round(p.basePay * lDef.mult);
+        const canAfford = totalBudget >= buildPrice;
         html += `
-          <div class="mall-shop-card" style="border-color:${p.accent};">
+          <div class="mall-shop-card ${canAfford ? "rented" : ""}" style="border-color:${canAfford ? "#22c55e" : p.accent};">
             <div class="shop-top-row">
               <div class="shop-title">${p.emoji} ${p.name}</div>
-              <span class="shop-status-tag tag-sale">+${estPay} ₺ / işlem</span>
+              <span class="shop-status-tag tag-sale">+${estPay.toLocaleString("tr-TR")} ₺</span>
             </div>
-            <div style="font-size:12.5px; color:#cbd5e1;">${p.desc}</div>
+            <div style="font-size:12.5px; color:#cbd5e1; line-height:1.38;">${p.desc}</div>
             <div class="shop-btn-row">
-              <button class="shop-action-btn buy-deed pick-proj-btn" data-proj="${p.key}">
-                🏗️ ${p.name} Kur — ${buildPrice.toLocaleString("tr-TR")} ₺
+              <button class="shop-action-btn ${canAfford ? "rent-fixed" : "buy-deed"} pick-proj-btn" data-proj="${p.key}">
+                ${canAfford ? "✅" : "🏗️"} ${p.name} Kur • ${buildPrice.toLocaleString("tr-TR")} ₺
               </button>
             </div>
           </div>

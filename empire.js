@@ -1355,7 +1355,7 @@ window.EmpireSystem = (function () {
     const cashEl = document.getElementById("land2CompanyCash");
     const body = document.getElementById("land2ModalBody");
     if (!body || !titleEl) return;
-    if (cashEl) cashEl.textContent = Math.round(data.cash);
+    if (cashEl) cashEl.textContent = Math.round(data.cash).toLocaleString("tr-TR");
 
     // 1. ÜCRETLİ OTOPARK YÖNETİM VE BÜYÜTME EKRANI
     if (activeLand2ModalMode === "parking") {

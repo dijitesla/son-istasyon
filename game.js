@@ -3105,195 +3105,282 @@
   });
 
   // =========================================================================
-  // TESİS GELİŞTİRME VE 11 KİŞİLİK EKİP MENÜLERİ
+  // v30.0 — YENİ NESİL KATEGORİLİ TESİS GELİŞTİRME & EKİP MAĞAZALARI
   // =========================================================================
-  function openUpgradesModal() {
-    sfx.tap();
-    el.upCashText.textContent = Math.round(data.cash);
+  let activeUpgradeCat = "recommended";
+  let activeStaffCat = "all";
+
+  function openUpgradesModal(keepCat = false) {
+    if (!keepCat) sfx.tap();
+    const totalBudget = Math.floor((data.cash || 0) + ((data.empire && data.empire.personalCash) || 0));
+    el.upCashText.textContent = formatCompactMoney(data.cash);
     el.upgradesList.innerHTML = "";
 
     const nextPump = data.pumpsUnlocked < PUMPS.length ? PUMPS[data.pumpsUnlocked] : null;
 
     const items = [
       {
-        title: `⛽ Yeni Pompa Adası Kur (${data.pumpsUnlocked}/9)`,
-        desc: nextPump ? `Sıradaki: ${nextPump.label}${nextPump.isVip ? " (VIP!)" : ""}. 5. ve 9. pompalar VIP'tir!` : "9 pompanın tamamı (2 VIP dahil) aktif!",
+        cat: "fuel", icon: "⛽",
+        title: "Yakıt Pompası Adaları",
+        lvl: data.pumpsUnlocked, max: PUMPS.length, unlocked: true,
+        benefit: nextPump ? (nextPump.isVip ? "🌟 VIP Pompa" : "+1 Pompa") : "9/9 Aktif",
+        desc: nextPump ? `Sıradaki: ${nextPump.label}${nextPump.isVip ? " (VIP yüksek bahşiş!)" : ""}. Aynı anda daha çok araç dolar.` : "9 pompanın tamamı (2 VIP dahil) aktif!",
         done: data.pumpsUnlocked >= PUMPS.length,
         cost: nextPump ? nextPump.unlockCost : 0,
         buy: () => (data.pumpsUnlocked += 1)
       },
       {
-        title: `⚡ Pompa Kalitesi & Hızı (Sv.${data.pumpSpeedLvl}/10)`,
-        desc: "Dolum hızını ve araç başı net yakıt kârını (+7 ₺) artırır.",
+        cat: "fuel", icon: "⚡",
+        title: "Pompa Hızı & Kalitesi",
+        lvl: data.pumpSpeedLvl, max: 10, unlocked: true,
+        benefit: "+7 ₺ / araç",
+        desc: "Dolum hızını ve araç başı net yakıt kârını kalıcı artırır.",
         done: data.pumpSpeedLvl >= 10,
         cost: Math.round(240 * Math.pow(1.52, data.pumpSpeedLvl - 1)),
         buy: () => (data.pumpSpeedLvl += 1)
       },
       {
-        title: data.lpgUnlocked ? `🔵 LPG / Otogaz Sistemi (Sv.${data.lpgLvl}/6)` : "🔵 LPG / Otogaz Adası & Basınçlı Tank Kur",
-        desc: data.lpgUnlocked ? "LPG satış gelirini araç başı +14 ₺ artırır." : "Taksilere ve LPG'li araçlara yüksek kârlı otogaz satışı başlatır!",
-        done: data.lpgUnlocked && data.lpgLvl >= 6,
-        cost: data.lpgUnlocked ? Math.round(520 * Math.pow(1.55, data.lpgLvl - 1)) : LPG_POS.unlockCost,
-        buy: () => {
-          if (!data.lpgUnlocked) data.lpgUnlocked = true;
-          else data.lpgLvl += 1;
-        }
-      },
-      {
-        title: data.towUnlocked ? `🚜 7/24 Oto Çekici Kurtarıcı (Sv.${data.towLvl}/6)` : "🚜 7/24 Sarı Oto Çekici (Kurtarıcı) Al",
-        desc: data.towUnlocked ? "Çekici kurtarma ücretini +34 ₺ artırır!" : "Otoyolda kalan araçları sırtına yükleyip Tamirhanene getirir — çifte kazanç!",
-        done: data.towUnlocked && data.towLvl >= 6,
-        cost: data.towUnlocked ? Math.round(820 * Math.pow(1.55, data.towLvl - 1)) : TOW_POS.unlockCost,
-        buy: () => {
-          if (!data.towUnlocked) {
-            data.towUnlocked = true;
-            towMissionCooldown = 2.0;
-          } else data.towLvl += 1;
-        }
-      },
-      {
-        title: data.busBakeryUnlocked ? `🚌 Otobüs Peronu & 🥖 Taş Fırın (Sv.${data.busBakeryLvl}/6)` : "🚌 Şehirlerarası Otobüs Peronu & 🥖 Taş Fırın Kur",
-        desc: data.busBakeryUnlocked ? "Otobüs mola ve sıcak fırın gelirini +30 ₺ artırır!" : "Yolcu otobüsleri yanaşır; sıcak simit/fırın, market ve restoran dolup taşar!",
-        done: data.busBakeryUnlocked && data.busBakeryLvl >= 6,
-        cost: data.busBakeryUnlocked ? Math.round(680 * Math.pow(1.55, data.busBakeryLvl - 1)) : BUS_BAY_POS.unlockCost,
-        buy: () => {
-          if (!data.busBakeryUnlocked) {
-            data.busBakeryUnlocked = true;
-            busCooldown = 2.5;
-          } else data.busBakeryLvl += 1;
-        }
-      },
-      {
-        title: data.evUnlocked ? `⚡ EV Süper Şarj Geliştir (Sv.${data.evLvl}/6)` : "⚡ Elektrikli Araç Hızlı Şarj Kur",
-        desc: data.evUnlocked ? "EV şarj gelirini +22 ₺ artırır (Güneş paneli +%25 kâr verir!)." : "Yakıt harcamadan elektrikli lüks araçları şarj eder!",
-        done: data.evUnlocked && data.evLvl >= 6,
-        cost: data.evUnlocked ? Math.round(580 * Math.pow(1.55, data.evLvl - 1)) : EV_POS.unlockCost,
-        buy: () => {
-          if (!data.evUnlocked) data.evUnlocked = true;
-          else data.evLvl += 1;
-        }
-      },
-      {
-        title: data.restaurantUnlocked ? `🍽️ Yol Restoranı Mutfağı (Sv.${data.restaurantLvl}/6)` : "🍽️ 10 Çeşit Yemekli Yol Restoranı Kur",
-        desc: data.restaurantUnlocked ? "10 çeşit yemeğin fiyatını +%20 artırır!" : "Müşterilerin 10 farklı yemek yiyip ödediği restoranı açar!",
-        done: data.restaurantUnlocked && data.restaurantLvl >= 6,
-        cost: data.restaurantUnlocked ? Math.round(680 * Math.pow(1.55, data.restaurantLvl - 1)) : RESTAURANT_POS.unlockCost,
-        buy: () => {
-          if (!data.restaurantUnlocked) data.restaurantUnlocked = true;
-          else data.restaurantLvl += 1;
-        }
-      },
-      {
-        title: data.motelUnlocked ? `🏨 Mini Motel Odaları (Sv.${data.motelLvl}/6)` : "🏨 Yol Üstü Mini Motel İnşa Et",
-        desc: data.motelUnlocked ? `Oda kirasını +32 ₺ ve oda kapasitesini artırır (Şu an: ${maxMotelRooms()} oda).` : "Yorgun yolcuların oda tutup yüksek kira ödediği moteli kurar!",
-        done: data.motelUnlocked && data.motelLvl >= 6,
-        cost: data.motelUnlocked ? Math.round(920 * Math.pow(1.55, data.motelLvl - 1)) : MOTEL_POS.unlockCost,
-        buy: () => {
-          if (!data.motelUnlocked) data.motelUnlocked = true;
-          else data.motelLvl += 1;
-        }
-      },
-      {
-        title: data.scaleUnlocked ? `🚛 Tır Kantarı Geliştir (Sv.${data.scaleLvl}/6)` : "🚛 Tır Kantar & Dinlenme Parkı Kur",
-        desc: data.scaleUnlocked ? "Tır tartım ve park gelirini +35 ₺ artırır!" : "Dev uzun yol tırlarına tartım ve park hizmeti verir!",
-        done: data.scaleUnlocked && data.scaleLvl >= 6,
-        cost: data.scaleUnlocked ? Math.round(1050 * Math.pow(1.55, data.scaleLvl - 1)) : SCALE_POS.unlockCost,
-        buy: () => {
-          if (!data.scaleUnlocked) data.scaleUnlocked = true;
-          else data.scaleLvl += 1;
-        }
-      },
-      {
-        title: `🛢️ Yeraltı Yakıt Tankı (Sv.${data.tankLevel}/8)`,
-        desc: `Kapasiteyi +900L büyütür (Şu an: ${maxFuelCapacity()}L) ve depoyu bedava fuller!`,
+        cat: "fuel", icon: "🛢️",
+        title: "Yeraltı Yakıt Tankı",
+        lvl: data.tankLevel, max: 8, unlocked: true,
+        benefit: "+900L + Bedava Dolum",
+        desc: `Depo kapasitesini büyütür (Şu an: ${maxFuelCapacity().toLocaleString("tr-TR")}L) ve anında bedava fuller!`,
         done: data.tankLevel >= 8,
         cost: Math.round(320 * Math.pow(1.55, data.tankLevel - 1)),
-        buy: () => {
-          data.tankLevel += 1;
-          data.fuelStock = maxFuelCapacity();
-        }
+        buy: () => { data.tankLevel += 1; data.fuelStock = maxFuelCapacity(); }
       },
       {
-        title: data.carWashUnlocked ? `🚿 Oto Yıkama Geliştir (Sv.${data.carWashLvl}/6)` : "🚿 Oto Yıkama Tüneli İnşa Et",
-        desc: data.carWashUnlocked ? "Köpüklü yıkama gelirini +14 ₺ artırır." : "Gelir getiren oto yıkama tesisi kurar!",
-        done: data.carWashUnlocked && data.carWashLvl >= 6,
-        cost: data.carWashUnlocked ? Math.round(380 * Math.pow(1.55, data.carWashLvl - 1)) : WASH_POS.unlockCost,
-        buy: () => {
-          if (!data.carWashUnlocked) data.carWashUnlocked = true;
-          else data.carWashLvl += 1;
-        }
+        cat: "fuel", icon: "🔵",
+        title: "LPG / Otogaz Adası",
+        lvl: data.lpgUnlocked ? data.lpgLvl : 0, max: 6, unlocked: data.lpgUnlocked,
+        benefit: data.lpgUnlocked ? "+14 ₺ / araç" : "Yeni Gelir Hattı",
+        desc: data.lpgUnlocked ? "Otogaz satış kârını araç başı +14 ₺ yükseltir." : "Taksilere ve LPG'li araçlara yüksek kârlı otogaz satışı başlatır!",
+        done: data.lpgUnlocked && data.lpgLvl >= 6,
+        cost: data.lpgUnlocked ? Math.round(520 * Math.pow(1.55, data.lpgLvl - 1)) : LPG_POS.unlockCost,
+        buy: () => { if (!data.lpgUnlocked) data.lpgUnlocked = true; else data.lpgLvl += 1; }
       },
       {
-        title: data.garageUnlocked ? `🔧 Tamirhane Geliştir (Sv.${data.garageLvl}/6)` : "🔧 Lastik & Motor Tamirhanesi Kur",
-        desc: data.garageUnlocked ? "Tamir gelirini araç başı +20 ₺ artırır." : "Yüksek yan gelirli tamir garajını açar!",
-        done: data.garageUnlocked && data.garageLvl >= 6,
-        cost: data.garageUnlocked ? Math.round(620 * Math.pow(1.55, data.garageLvl - 1)) : GARAGE_POS.unlockCost,
-        buy: () => {
-          if (!data.garageUnlocked) data.garageUnlocked = true;
-          else data.garageLvl += 1;
-        }
+        cat: "fuel", icon: "🚛",
+        title: "Otomatik Tanker Anlaşması",
+        lvl: data.autoTanker ? 1 : 0, max: 1, unlocked: data.autoTanker,
+        benefit: "Otomatik İkmal",
+        desc: "Ana yakıt deposu %15'e indiğinde tanker sen dokunmadan otomatik gelir!",
+        done: data.autoTanker,
+        cost: 2400,
+        buy: () => (data.autoTanker = true)
       },
       {
-        title: `🏪 7/24 Market Rafları (Sv.${data.marketLvl}/8)`,
-        desc: "Büfe satış gelirini müşteri başı +9 ₺ yükseltir.",
+        cat: "shop", icon: "🏪",
+        title: "7/24 Market Rafları",
+        lvl: data.marketLvl, max: 8, unlocked: true,
+        benefit: "+9 ₺ / müşteri",
+        desc: "Büfe ve market satış gelirini müşteri başı kalıcı artırır.",
         done: data.marketLvl >= 8,
         cost: Math.round(260 * Math.pow(1.5, data.marketLvl - 1)),
         buy: () => (data.marketLvl += 1)
       },
       {
-        title: "☀️ Güneş Paneli & Yedek Jeneratör",
-        desc: "Elektrik giderini %45 düşürür, kesintileri önler ve EV Şarj kârını +%25 artırır!",
-        done: data.solarInstalled,
-        cost: 1650,
-        buy: () => {
-          data.solarInstalled = true;
-          powerOutage = false;
-        }
+        cat: "shop", icon: "🍽️",
+        title: "10 Çeşit Yol Restoranı",
+        lvl: data.restaurantUnlocked ? data.restaurantLvl : 0, max: 6, unlocked: data.restaurantUnlocked,
+        benefit: data.restaurantUnlocked ? "+%20 Menü Fiyatı" : "10 Çeşit Yemek",
+        desc: data.restaurantUnlocked ? "Izgara, kebap, pide ve çorba fiyatlarını +%20 artırır." : "Sürücülerin 10 farklı sıcak yemek yiyip ödediği restoranı açar!",
+        done: data.restaurantUnlocked && data.restaurantLvl >= 6,
+        cost: data.restaurantUnlocked ? Math.round(680 * Math.pow(1.55, data.restaurantLvl - 1)) : RESTAURANT_POS.unlockCost,
+        buy: () => { if (!data.restaurantUnlocked) data.restaurantUnlocked = true; else data.restaurantLvl += 1; }
       },
       {
-        title: "📹 HD Güvenlik Kamera Ağı",
-        desc: "İstasyon güvenliğini kalıcı +15 artırır, gece sabotaj riskini azaltır.",
+        cat: "shop", icon: "🚌",
+        title: "Otobüs Peronu & Taş Fırın",
+        lvl: data.busBakeryUnlocked ? data.busBakeryLvl : 0, max: 6, unlocked: data.busBakeryUnlocked,
+        benefit: data.busBakeryUnlocked ? "+30 ₺ / mola" : "Otobüs Akını",
+        desc: data.busBakeryUnlocked ? "Otobüs mola ve sıcak fırın gelirini +30 ₺ artırır." : "Şehirlerarası otobüsler mola verir; fırın, market ve restoran dolar!",
+        done: data.busBakeryUnlocked && data.busBakeryLvl >= 6,
+        cost: data.busBakeryUnlocked ? Math.round(680 * Math.pow(1.55, data.busBakeryLvl - 1)) : BUS_BAY_POS.unlockCost,
+        buy: () => { if (!data.busBakeryUnlocked) { data.busBakeryUnlocked = true; busCooldown = 2.5; } else data.busBakeryLvl += 1; }
+      },
+      {
+        cat: "shop", icon: "🏨",
+        title: "Yol Üstü Mini Motel",
+        lvl: data.motelUnlocked ? data.motelLvl : 0, max: 6, unlocked: data.motelUnlocked,
+        benefit: data.motelUnlocked ? `+32 ₺ (${maxMotelRooms()} Oda)` : "Yüksek Oda Kirası",
+        desc: data.motelUnlocked ? "Oda kirasını +32 ₺ ve konaklama kapasitesini yükseltir." : "Uzun yol misafirlerinin oda tutup yüksek kira ödediği moteli kurar!",
+        done: data.motelUnlocked && data.motelLvl >= 6,
+        cost: data.motelUnlocked ? Math.round(920 * Math.pow(1.55, data.motelLvl - 1)) : MOTEL_POS.unlockCost,
+        buy: () => { if (!data.motelUnlocked) data.motelUnlocked = true; else data.motelLvl += 1; }
+      },
+      {
+        cat: "service", icon: "🚿",
+        title: "Köpüklü Oto Yıkama",
+        lvl: data.carWashUnlocked ? data.carWashLvl : 0, max: 6, unlocked: data.carWashUnlocked,
+        benefit: data.carWashUnlocked ? "+14 ₺ / araç" : "Hızlı Yan Gelir",
+        desc: data.carWashUnlocked ? "Otomatik fırçalı yıkama ücretini +14 ₺ yükseltir." : "Araçlara köpüklü yıkama hizmeti veren tünel kurar!",
+        done: data.carWashUnlocked && data.carWashLvl >= 6,
+        cost: data.carWashUnlocked ? Math.round(380 * Math.pow(1.55, data.carWashLvl - 1)) : WASH_POS.unlockCost,
+        buy: () => { if (!data.carWashUnlocked) data.carWashUnlocked = true; else data.carWashLvl += 1; }
+      },
+      {
+        cat: "service", icon: "⚡",
+        title: "EV Süper Şarj İstasyonu",
+        lvl: data.evUnlocked ? data.evLvl : 0, max: 6, unlocked: data.evUnlocked,
+        benefit: data.evUnlocked ? "+22 ₺ / şarj" : "Yakıtsız Net Kâr",
+        desc: data.evUnlocked ? "EV şarj kârını +22 ₺ artırır (Güneş paneliyle +%25 ekstra!)." : "Depodan yakıt harcamadan elektrikli lüks araçları şarj eder!",
+        done: data.evUnlocked && data.evLvl >= 6,
+        cost: data.evUnlocked ? Math.round(580 * Math.pow(1.55, data.evLvl - 1)) : EV_POS.unlockCost,
+        buy: () => { if (!data.evUnlocked) data.evUnlocked = true; else data.evLvl += 1; }
+      },
+      {
+        cat: "service", icon: "🔧",
+        title: "Lastik & Motor Tamirhanesi",
+        lvl: data.garageUnlocked ? data.garageLvl : 0, max: 6, unlocked: data.garageUnlocked,
+        benefit: data.garageUnlocked ? "+20 ₺ / onarım" : "Yüksek Servis Geliri",
+        desc: data.garageUnlocked ? "Tamirhane onarım gelirini +20 ₺ yükseltir." : "Arızalı araçları onaran yüksek kârlı servis garajı açar!",
+        done: data.garageUnlocked && data.garageLvl >= 6,
+        cost: data.garageUnlocked ? Math.round(620 * Math.pow(1.55, data.garageLvl - 1)) : GARAGE_POS.unlockCost,
+        buy: () => { if (!data.garageUnlocked) data.garageUnlocked = true; else data.garageLvl += 1; }
+      },
+      {
+        cat: "service", icon: "🚜",
+        title: "7/24 Oto Çekici Kurtarıcı",
+        lvl: data.towUnlocked ? data.towLvl : 0, max: 6, unlocked: data.towUnlocked,
+        benefit: data.towUnlocked ? "+34 ₺ / kurtarma" : "Çifte Kazanç",
+        desc: data.towUnlocked ? "Çekici kurtarma ücretini +34 ₺ artırır." : "Otoyolda kalan araçları sırtlayıp Tamirhanene getirir!",
+        done: data.towUnlocked && data.towLvl >= 6,
+        cost: data.towUnlocked ? Math.round(820 * Math.pow(1.55, data.towLvl - 1)) : TOW_POS.unlockCost,
+        buy: () => { if (!data.towUnlocked) { data.towUnlocked = true; towMissionCooldown = 2.0; } else data.towLvl += 1; }
+      },
+      {
+        cat: "service", icon: "⚖️",
+        title: "Tır Kantarı & Dinlenme",
+        lvl: data.scaleUnlocked ? data.scaleLvl : 0, max: 6, unlocked: data.scaleUnlocked,
+        benefit: data.scaleUnlocked ? "+35 ₺ / tır" : "Ağır Vasıta Geliri",
+        desc: data.scaleUnlocked ? "Tır tartım ve park ücretini +35 ₺ yükseltir." : "Uzun yol tırlarına kantar tartım ve park hizmeti verir!",
+        done: data.scaleUnlocked && data.scaleLvl >= 6,
+        cost: data.scaleUnlocked ? Math.round(1050 * Math.pow(1.55, data.scaleLvl - 1)) : SCALE_POS.unlockCost,
+        buy: () => { if (!data.scaleUnlocked) data.scaleUnlocked = true; else data.scaleLvl += 1; }
+      },
+      {
+        cat: "infra", icon: "📹",
+        title: "HD Güvenlik Kamera Ağı",
+        lvl: data.camerasInstalled ? 1 : 0, max: 1, unlocked: data.camerasInstalled,
+        benefit: "Kalıcı +15 Güvenlik",
+        desc: "İstasyon güvenliğini kalıcı artırır, gece sabotaj riskini azaltır.",
         done: data.camerasInstalled,
         cost: 1250,
-        buy: () => {
-          data.camerasInstalled = true;
-          data.security = clamp(data.security + 15, 0, 100);
-        }
+        buy: () => { data.camerasInstalled = true; data.security = clamp(data.security + 15, 0, 100); }
       },
       {
-        title: "🪧 Otoyol Dev LED Reklam Tabelası",
-        desc: "Trafik hızını +%20 artırır ve daha çok VIP araç çeker!",
+        cat: "infra", icon: "☀️",
+        title: "Güneş Paneli & Jeneratör",
+        lvl: data.solarInstalled ? 1 : 0, max: 1, unlocked: data.solarInstalled,
+        benefit: "-%45 Fatura • +%25 EV",
+        desc: "Elektrik giderini %45 düşürür, kesintileri tamamen önler!",
+        done: data.solarInstalled,
+        cost: 1650,
+        buy: () => { data.solarInstalled = true; powerOutage = false; }
+      },
+      {
+        cat: "infra", icon: "🪧",
+        title: "Otoyol Dev LED Tabela",
+        lvl: data.billboardInstalled ? 1 : 0, max: 1, unlocked: data.billboardInstalled,
+        benefit: "+%20 Trafik & VIP",
+        desc: "Otoyoldan gelen araç hızını artırır ve daha çok lüks VIP çeker!",
         done: data.billboardInstalled,
         cost: 2100,
         buy: () => (data.billboardInstalled = true)
-      },
-      {
-        title: "🚛 Otomatik Tanker İkmal Anlaşması",
-        desc: "Ana yakıt deposu %15'e indiğinde tanker otomatik gelir!",
-        done: data.autoTanker,
-        cost: 2400,
-        buy: () => (data.autoTanker = true)
       }
     ];
 
-    items.forEach((it) => {
+    const unlockedCnt = items.filter((i) => i.unlocked).length;
+    const readyCnt = items.filter((i) => !i.done && totalBudget >= i.cost).length;
+
+    const kpiHtml = `
+      <div class="shop-kpi-strip">
+        <div class="shop-kpi-pill">
+          <span>🏗️ SEVİYE</span>
+          <strong>Sv.${stationLevel()}</strong>
+        </div>
+        <div class="shop-kpi-pill">
+          <span>✅ AÇIK TESİS</span>
+          <strong style="color:#4ade80;">${unlockedCnt}/${items.length}</strong>
+        </div>
+        <div class="shop-kpi-pill">
+          <span>🛒 ALINABİLİR</span>
+          <strong style="color:${readyCnt > 0 ? "#4ade80" : "#94a3b8"};">${readyCnt} Hazır</strong>
+        </div>
+      </div>
+      <div class="pill-tabs-scroll" id="upCatTabs">
+        <button class="pill-tab ${activeUpgradeCat === "recommended" ? "active" : ""}" data-ucat="recommended">⭐ Önerilen${readyCnt > 0 ? ` (${readyCnt})` : ""}</button>
+        <button class="pill-tab ${activeUpgradeCat === "fuel" ? "active" : ""}" data-ucat="fuel">⛽ Yakıt</button>
+        <button class="pill-tab ${activeUpgradeCat === "shop" ? "active" : ""}" data-ucat="shop">🏪 Tesis</button>
+        <button class="pill-tab ${activeUpgradeCat === "service" ? "active" : ""}" data-ucat="service">🔧 Servis</button>
+        <button class="pill-tab ${activeUpgradeCat === "infra" ? "active" : ""}" data-ucat="infra">⚡ Altyapı</button>
+      </div>
+    `;
+    const headWrap = document.createElement("div");
+    headWrap.innerHTML = kpiHtml;
+    el.upgradesList.appendChild(headWrap);
+
+    headWrap.querySelectorAll("#upCatTabs .pill-tab").forEach((tb) => {
+      tb.addEventListener("click", () => {
+        sfx.tap();
+        activeUpgradeCat = tb.dataset.ucat;
+        openUpgradesModal(true);
+      });
+    });
+
+    let visibleItems = activeUpgradeCat === "recommended"
+      ? items.slice().sort((a, b) => {
+          if (a.done !== b.done) return a.done ? 1 : -1;
+          const aOk = totalBudget >= a.cost ? 0 : 1;
+          const bOk = totalBudget >= b.cost ? 0 : 1;
+          if (aOk !== bOk) return aOk - bOk;
+          return a.cost - b.cost;
+        })
+      : items.filter((i) => i.cat === activeUpgradeCat);
+
+    visibleItems.forEach((it) => {
+      const canAfford = !it.done && totalBudget >= it.cost;
+      const missing = Math.max(0, it.cost - totalBudget);
+      const pct = Math.round((it.lvl / Math.max(1, it.max)) * 100);
+      const pillCls = it.done ? "pill-max" : !it.unlocked ? "pill-new" : "";
+      const pillTxt = it.done ? "MAKS ✓" : !it.unlocked ? "YENİ TESİS" : `Sv.${it.lvl}/${it.max}`;
+
       const card = document.createElement("div");
-      card.className = "upgrade-card";
-      card.innerHTML = `<div class="up-info"><h3>${it.title}</h3><p>${it.desc}</p></div>`;
+      card.className = `upgrade-card ${it.done ? "card-maxed" : canAfford ? "card-affordable" : ""}`;
+      card.innerHTML = `
+        <div class="up-card-top">
+          <div class="up-icon-tile">${it.icon}</div>
+          <div class="up-info">
+            <div class="up-title-row">
+              <h3>${it.title}</h3>
+              <span class="up-lvl-pill ${pillCls}">${pillTxt}</span>
+            </div>
+            <p>${it.desc}</p>
+            <div class="up-meta-row">
+              <span class="up-benefit-chip">✨ ${it.benefit}</span>
+            </div>
+            <div class="up-prog-track"><div class="up-prog-fill" style="width:${pct}%;"></div></div>
+          </div>
+        </div>
+      `;
       const btn = document.createElement("button");
-      btn.className = "up-buy-btn";
+      btn.className = `up-buy-btn ${it.done ? "" : canAfford ? "btn-ready" : "btn-short"}`;
       if (it.done) {
         btn.disabled = true;
-        btn.textContent = "MAKS ✓";
+        btn.textContent = "✓ MAKSİMUM SEVİYE";
       } else {
-        btn.textContent = `${it.cost} ₺`;
+        const actionVerb = it.unlocked ? "⬆️ YÜKSELT" : "🏗️ KUR";
+        btn.textContent = canAfford
+          ? `${actionVerb} • ${it.cost.toLocaleString("tr-TR")} ₺`
+          : `🔒 ${it.cost.toLocaleString("tr-TR")} ₺ (${formatCompactMoney(missing)}₺ eksik)`;
         btn.addEventListener("click", () => {
           payForBusiness(it.cost, it.title, () => {
             it.buy();
             sfx.perfectHit();
             saveGame();
             updateHUD();
-            openUpgradesModal();
+            openUpgradesModal(true);
           });
         });
       }
@@ -3304,37 +3391,110 @@
     el.upgradesModal.classList.remove("hidden");
   }
 
-  function openStaffModal() {
-    sfx.tap();
-    el.staffCashText.textContent = Math.round(data.cash);
+  function openStaffModal(keepCat = false) {
+    if (!keepCat) sfx.tap();
+    const totalBudget = Math.floor((data.cash || 0) + ((data.empire && data.empire.personalCash) || 0));
+    el.staffCashText.textContent = formatCompactMoney(data.cash);
     el.staffList.innerHTML = "";
 
     const staffDefs = [
-      { key: "ali", title: data.staff.ali > 0 ? `👷 Pompacı Ali (Sv.${data.staff.ali}/6)` : "👷 Pompacı Ali'yi İşe Al", desc: "Pompalara koşup otomatik yakıt doldurur. (Maaş: ~24₺+)", done: data.staff.ali >= 6, cost: data.staff.ali === 0 ? 320 : Math.round(300 * Math.pow(1.55, data.staff.ali)) },
-      { key: "duman", title: data.dumanHired ? "🐕 Bekçi Köpek Duman (Görevde ❤️)" : "🐕 Bekçi Köpek Duman'ı Sahiplen", desc: "Özel olaylarda koku/stres ipuçları verir, Güvenlik +10! (Mama: 15₺)", done: data.dumanHired, cost: 220 },
-      { key: "zeynep", title: data.staff.zeynep > 0 ? `👩‍🍳 Kasiyer Zeynep (Sv.${data.staff.zeynep}/6)` : "👩‍🍳 Kasiyer Zeynep'i İşe Al", desc: "7/24 Market satışlarını otomatik yapar. (Maaş: ~26₺+)", done: data.staff.zeynep >= 6, cost: data.staff.zeynep === 0 ? 420 : Math.round(350 * Math.pow(1.55, data.staff.zeynep)) },
-      { key: "kerem", title: data.staff.kerem > 0 ? `⚡ EV Teknisyeni Kerem (Sv.${data.staff.kerem}/6)` : "⚡ EV Teknisyeni Kerem'i İşe Al", desc: "Elektrikli araçları otomatik hızlı şarj eder! (Maaş: ~30₺+)", done: data.staff.kerem >= 6, cost: data.staff.kerem === 0 ? 920 : Math.round(480 * Math.pow(1.55, data.staff.kerem)) },
-      { key: "kadir", title: data.staff.kadir > 0 ? `🚿 Yıkamacı Kadir (Sv.${data.staff.kadir}/6)` : "🚿 Yıkamacı Kadir'i İşe Al", desc: "Oto yıkamaya giren araçları otomatik yıkar. (Maaş: ~28₺+)", done: data.staff.kadir >= 6, cost: data.staff.kadir === 0 ? 980 : Math.round(500 * Math.pow(1.55, data.staff.kadir)) },
-      { key: "mehmet", title: data.staff.mehmet > 0 ? `👨‍🍳 Aşçı Mehmet (Sv.${data.staff.mehmet}/6)` : "👨‍🍳 Aşçı Mehmet'i İşe Al", desc: "Yol Restoranı'ndaki 10 çeşit yemeği otomatik servis eder! (Maaş: ~35₺+)", done: data.staff.mehmet >= 6, cost: data.staff.mehmet === 0 ? 1100 : Math.round(520 * Math.pow(1.55, data.staff.mehmet)) },
-      { key: "murat", title: data.staff.murat > 0 ? `👷 2. Pompacı Murat (Sv.${data.staff.murat}/6)` : "👷 2. Pompacı Murat'ı İşe Al", desc: "Çoklu pompalarda Ali ile birlikte çalışır! (Maaş: ~28₺+)", done: data.staff.murat >= 6, cost: data.staff.murat === 0 ? 1150 : Math.round(580 * Math.pow(1.55, data.staff.murat)) },
-      { key: "selin", title: data.staff.selin > 0 ? `🏨 Resepsiyonist Selin (Sv.${data.staff.selin}/6)` : "🏨 Resepsiyonist Selin'i İşe Al", desc: "Mini Motel misafirlerine otomatik oda verir! (Maaş: ~36₺+)", done: data.staff.selin >= 6, cost: data.staff.selin === 0 ? 1750 : Math.round(720 * Math.pow(1.55, data.staff.selin)) },
-      { key: "cemil", title: data.staff.cemil > 0 ? `🔧 Tamir Ustası Cemil (Sv.${data.staff.cemil}/6)` : "🔧 Tamir Ustası Cemil'i İşe Al", desc: "Tamirhane garajındaki araçları otomatik onarır! (Maaş: ~38₺+)", done: data.staff.cemil >= 6, cost: data.staff.cemil === 0 ? 2100 : Math.round(850 * Math.pow(1.55, data.staff.cemil)) },
-      { key: "osman", title: data.staff.osman > 0 ? `⚖️ Kantar Görevlisi Osman (Sv.${data.staff.osman}/6)` : "⚖️ Kantar Görevlisi Osman'ı İşe Al", desc: "Tır Kantarı'ndaki tırları otomatik tartar ve ücret alır! (Maaş: ~36₺+)", done: data.staff.osman >= 6, cost: data.staff.osman === 0 ? 2250 : Math.round(880 * Math.pow(1.55, data.staff.osman)) },
-      { key: "hasan", title: data.staff.hasan > 0 ? `👷 3. Pompacı Hasan (Sv.${data.staff.hasan}/6)` : "👷 3. Pompacı Hasan'ı İşe Al", desc: "9 pompalı dev istasyonda 3. pompacı olarak çalışır! (Maaş: ~34₺+)", done: data.staff.hasan >= 6, cost: data.staff.hasan === 0 ? 3200 : Math.round(1050 * Math.pow(1.55, data.staff.hasan)) },
-      { key: "manager", title: data.empire.managerHired ? "👔 İstasyon Müdürü Kemal Bey (Görevde ✓)" : "👔 İstasyon Müdürü Kemal Bey'i Ata", desc: "İstasyonu temkinle yönetir, hata yapmaz, rutin olayları çözer ve kritik krizlerde seni arar! (Maaş: 55₺/gün)", done: data.empire.managerHired, cost: 4500 }
+      { key: "ali", cat: "field", icon: "⛽", wage: 24 + Math.max(0, data.staff.ali - 1) * 10, lvl: data.staff.ali, max: 6, title: "Pompacı Ali", desc: "Pompalara koşup araçlara otomatik yakıt doldurur.", done: data.staff.ali >= 6, cost: data.staff.ali === 0 ? 320 : Math.round(300 * Math.pow(1.55, data.staff.ali)) },
+      { key: "duman", cat: "field", icon: "🐕", wage: 15, lvl: data.dumanHired ? 1 : 0, max: 1, title: "Bekçi Köpeği Duman", desc: "Özel olaylarda koku/stres ipuçları verir, Güvenlik +10!", done: data.dumanHired, cost: 220 },
+      { key: "zeynep", cat: "facility", icon: "🏪", wage: 26 + Math.max(0, data.staff.zeynep - 1) * 10, lvl: data.staff.zeynep, max: 6, title: "Kasiyer Zeynep", desc: "7/24 Market satışlarını otomatik yapar.", done: data.staff.zeynep >= 6, cost: data.staff.zeynep === 0 ? 420 : Math.round(350 * Math.pow(1.55, data.staff.zeynep)) },
+      { key: "kerem", cat: "facility", icon: "⚡", wage: 30 + Math.max(0, data.staff.kerem - 1) * 11, lvl: data.staff.kerem, max: 6, title: "EV Teknisyeni Kerem", desc: "Elektrikli araçları otomatik hızlı şarj eder.", done: data.staff.kerem >= 6, cost: data.staff.kerem === 0 ? 920 : Math.round(480 * Math.pow(1.55, data.staff.kerem)) },
+      { key: "kadir", cat: "facility", icon: "🚿", wage: 28 + Math.max(0, data.staff.kadir - 1) * 11, lvl: data.staff.kadir, max: 6, title: "Yıkamacı Kadir", desc: "Oto yıkamaya giren araçları otomatik yıkar.", done: data.staff.kadir >= 6, cost: data.staff.kadir === 0 ? 980 : Math.round(500 * Math.pow(1.55, data.staff.kadir)) },
+      { key: "mehmet", cat: "facility", icon: "👨‍🍳", wage: 35 + Math.max(0, data.staff.mehmet - 1) * 13, lvl: data.staff.mehmet, max: 6, title: "Aşçı Mehmet", desc: "Yol Restoranı'ndaki 10 çeşit yemeği otomatik servis eder.", done: data.staff.mehmet >= 6, cost: data.staff.mehmet === 0 ? 1100 : Math.round(520 * Math.pow(1.55, data.staff.mehmet)) },
+      { key: "murat", cat: "field", icon: "⛽", wage: 28 + Math.max(0, data.staff.murat - 1) * 11, lvl: data.staff.murat, max: 6, title: "2. Pompacı Murat", desc: "Çoklu pompalarda Ali ile birlikte hızlı dolum yapar.", done: data.staff.murat >= 6, cost: data.staff.murat === 0 ? 1150 : Math.round(580 * Math.pow(1.55, data.staff.murat)) },
+      { key: "selin", cat: "facility", icon: "🏨", wage: 36 + Math.max(0, data.staff.selin - 1) * 13, lvl: data.staff.selin, max: 6, title: "Resepsiyonist Selin", desc: "Mini Motel misafirlerine otomatik oda verir.", done: data.staff.selin >= 6, cost: data.staff.selin === 0 ? 1750 : Math.round(720 * Math.pow(1.55, data.staff.selin)) },
+      { key: "cemil", cat: "facility", icon: "🔧", wage: 38 + Math.max(0, data.staff.cemil - 1) * 14, lvl: data.staff.cemil, max: 6, title: "Tamir Ustası Cemil", desc: "Tamirhane garajındaki araçları otomatik onarır.", done: data.staff.cemil >= 6, cost: data.staff.cemil === 0 ? 2100 : Math.round(850 * Math.pow(1.55, data.staff.cemil)) },
+      { key: "osman", cat: "facility", icon: "⚖️", wage: 36 + Math.max(0, data.staff.osman - 1) * 13, lvl: data.staff.osman, max: 6, title: "Kantarcı Osman", desc: "Tır Kantarı'ndaki tırları otomatik tartar ve ücret alır.", done: data.staff.osman >= 6, cost: data.staff.osman === 0 ? 2250 : Math.round(880 * Math.pow(1.55, data.staff.osman)) },
+      { key: "hasan", cat: "field", icon: "⛽", wage: 34 + Math.max(0, data.staff.hasan - 1) * 12, lvl: data.staff.hasan, max: 6, title: "3. Pompacı Hasan", desc: "9 pompalı dev istasyonda 3. pompacı olarak hız katar.", done: data.staff.hasan >= 6, cost: data.staff.hasan === 0 ? 3200 : Math.round(1050 * Math.pow(1.55, data.staff.hasan)) },
+      { key: "manager", cat: "mgmt", icon: "👔", wage: 55, lvl: data.empire.managerHired ? 1 : 0, max: 1, vip: true, title: "İstasyon Müdürü Kemal Bey", desc: "İstasyonu tam otopilotta yönetir, rutin olayları çözer ve sadece kritik krizlerde seni arar!", done: data.empire.managerHired, cost: 4500 }
     ];
 
-    staffDefs.forEach((st) => {
+    const hiredCnt = staffDefs.filter((s) => s.lvl > 0).length;
+    const dailyWages = calcDailyStaffWages().total;
+    const readyCnt = staffDefs.filter((s) => !s.done && totalBudget >= s.cost).length;
+
+    const headWrap = document.createElement("div");
+    headWrap.innerHTML = `
+      <div class="shop-kpi-strip">
+        <div class="shop-kpi-pill">
+          <span>👷 AKTİF EKİP</span>
+          <strong style="color:#4ade80;">${hiredCnt}/12</strong>
+        </div>
+        <div class="shop-kpi-pill">
+          <span>💸 GÜNLÜK MAAŞ</span>
+          <strong style="color:#f87171;">-${formatCompactMoney(dailyWages)}₺</strong>
+        </div>
+        <div class="shop-kpi-pill">
+          <span>👔 MÜDÜR</span>
+          <strong style="color:${data.empire.managerHired ? "#4ade80" : "#fde68a"};">${data.empire.managerHired ? "Görevde ✓" : "Yok"}</strong>
+        </div>
+      </div>
+      <div class="pill-tabs-scroll" id="staffCatTabs">
+        <button class="pill-tab ${activeStaffCat === "all" ? "active" : ""}" data-scat="all">🌟 Tümü${readyCnt > 0 ? ` (${readyCnt})` : ""}</button>
+        <button class="pill-tab ${activeStaffCat === "field" ? "active" : ""}" data-scat="field">⛽ Saha</button>
+        <button class="pill-tab ${activeStaffCat === "facility" ? "active" : ""}" data-scat="facility">🏪 Tesis</button>
+        <button class="pill-tab ${activeStaffCat === "mgmt" ? "active" : ""}" data-scat="mgmt">👔 Yönetim</button>
+      </div>
+    `;
+    el.staffList.appendChild(headWrap);
+
+    headWrap.querySelectorAll("#staffCatTabs .pill-tab").forEach((tb) => {
+      tb.addEventListener("click", () => {
+        sfx.tap();
+        activeStaffCat = tb.dataset.scat;
+        openStaffModal(true);
+      });
+    });
+
+    let visibleStaff = activeStaffCat === "all"
+      ? staffDefs.slice().sort((a, b) => {
+          if (a.done !== b.done) return a.done ? 1 : -1;
+          const aOk = totalBudget >= a.cost ? 0 : 1;
+          const bOk = totalBudget >= b.cost ? 0 : 1;
+          if (aOk !== bOk) return aOk - bOk;
+          return a.cost - b.cost;
+        })
+      : staffDefs.filter((s) => s.cat === activeStaffCat);
+
+    visibleStaff.forEach((st) => {
+      const canAfford = !st.done && totalBudget >= st.cost;
+      const missing = Math.max(0, st.cost - totalBudget);
+      const pct = Math.round((st.lvl / Math.max(1, st.max)) * 100);
+      const pillCls = st.done ? "pill-max" : st.lvl === 0 ? "pill-new" : "";
+      const pillTxt = st.done ? "TAMAM ✓" : st.lvl === 0 ? "BOŞ KADRO" : `Sv.${st.lvl}/${st.max}`;
+
       const card = document.createElement("div");
-      card.className = "upgrade-card";
-      card.innerHTML = `<div class="up-info"><h3>${st.title}</h3><p>${st.desc}</p></div>`;
+      card.className = `upgrade-card ${st.vip ? "card-vip" : st.done ? "card-maxed" : canAfford ? "card-affordable" : ""}`;
+      card.innerHTML = `
+        <div class="up-card-top">
+          <div class="up-icon-tile">${st.icon}</div>
+          <div class="up-info">
+            <div class="up-title-row">
+              <h3>${st.title}</h3>
+              <span class="up-lvl-pill ${pillCls}">${pillTxt}</span>
+            </div>
+            <p>${st.desc}</p>
+            <div class="up-meta-row">
+              <span class="up-wage-chip">💰 ${st.wage} ₺/gün</span>
+              ${st.lvl > 0 && st.max > 1 ? `<span class="up-benefit-chip">⚡ Hız x${(1 + st.lvl * 0.2).toFixed(1)}</span>` : ""}
+            </div>
+            <div class="up-prog-track"><div class="up-prog-fill" style="width:${pct}%;"></div></div>
+          </div>
+        </div>
+      `;
       const btn = document.createElement("button");
-      btn.className = "up-buy-btn";
+      btn.className = `up-buy-btn ${st.done ? "" : canAfford ? "btn-ready" : "btn-short"}`;
       if (st.done) {
         btn.disabled = true;
-        btn.textContent = "TAMAM ✓";
+        btn.textContent = st.key === "duman" || st.key === "manager" ? "✓ GÖREVDE" : "✓ MAKSİMUM SEVİYE";
       } else {
-        btn.textContent = `${st.cost} ₺`;
+        const verb = st.lvl === 0 ? (st.key === "duman" ? "🐕 SAHİPLEN" : st.key === "manager" ? "👔 MÜDÜR ATA" : "👷 İŞE AL") : "⬆️ EĞİT & HIZLANDIR";
+        btn.textContent = canAfford
+          ? `${verb} • ${st.cost.toLocaleString("tr-TR")} ₺`
+          : `🔒 ${st.cost.toLocaleString("tr-TR")} ₺ (${formatCompactMoney(missing)}₺ eksik)`;
         btn.addEventListener("click", () => {
           payForBusiness(st.cost, st.title, () => {
             if (st.key === "duman") {
@@ -3343,16 +3503,16 @@
               sfx.dogBark();
             } else if (st.key === "manager") {
               data.empire.managerHired = true;
-              EMP.addManagerLog(data.empire, "👔 Kemal Bey: Merhaba patron! İstasyon emin ellerde, sen yan araziye rahatça odaklanabilirsin.");
+              EMP.addManagerLog(data.empire, "👔 Kemal Bey: Merhaba patron! İstasyon emin ellerde, sen yeni arazilere rahatça odaklanabilirsin.");
               sfx.perfectHit();
-              showToast("👔 Müdür Kemal atandı! Artık yan araziye rahatça odaklanabilirsin!");
+              showToast("👔 Müdür Kemal atandı! İstasyon artık tam otopilotta!");
             } else {
               data.staff[st.key] += 1;
               sfx.perfectHit();
             }
             saveGame();
             updateHUD();
-            openStaffModal();
+            openStaffModal(true);
           });
         });
       }
