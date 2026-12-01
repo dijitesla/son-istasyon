@@ -8,88 +8,163 @@
 
 window.MetropolisV28 = (function () {
   // =========================================================================
-  // 🌍 ANA ŞEHRİN ETRAFINDAKİ 10 KİLİTLİ ÇEVRE ŞEHİR (Sırayla %100 Tamamlanınca Açılır!)
+  // 🌍 v33.0 — TEK BÜYÜK 3B İL HARİTASINDA 10 KOMŞU İLÇE & İLÇEYE ÖZEL 3B YAPILAR!
   // =========================================================================
   const SURROUNDING_CITIES = [
     {
-      id: "city1", num: 1, emoji: "🌲", name: "Yeşil Sahil Kenti", angleDeg: -90,
-      specialty: "Fındık, Karadeniz Sahili & Liman Ticareti (+%12 Genel Gelir)",
-      basePlotCost: 95000, cycleBase: 420,
-      rivals: ["Hakkı Bey", "Selçuk Bey"]
+      id: "city1", num: 2, emoji: "🌲", name: "Yayla & Doğa İlçesi", wx: 260, wz: -365, padCol: "#1f5f38",
+      specialty: "Yayla Turizmi, Alabalık & Mandıra (+%12 İl Geliri)",
+      basePlotCost: 95000, cycleBase: 460,
+      rivals: ["Hakkı Bey", "Selçuk Bey"],
+      uniqueBuilds: [
+        { key: "yayla_bungalov", emoji: "🛖", name: "Yayla Ahşap Bungalov Köyü", col: "#92400e", acc: "#4ade80", style: "resort" },
+        { key: "alabalik_tesis", emoji: "🐟", name: "Şelale Alabalık & Doğa Restoranı", col: "#0369a1", acc: "#38bdf8", style: "low" },
+        { key: "cam_mandira", emoji: "🍯", name: "Çam Balı & Yayla Mandırası", col: "#b45309", acc: "#fde047", style: "silo" }
+      ]
     },
     {
-      id: "city2", num: 2, emoji: "⚓", name: "Kuzey Tersane Kenti", angleDeg: -54,
-      specialty: "Denizcilik & Konteyner Hattı (+%14 Genel Gelir)",
-      basePlotCost: 145000, cycleBase: 640,
-      rivals: ["Selçuk Bey", "Aysel Hanım"]
+      id: "city2", num: 3, emoji: "⚓", name: "Tersane & Liman İlçesi", wx: -315, wz: 18, padCol: "#334155",
+      specialty: "Gemi İnşa, Soğuk Balık & Marina (+%14 İl Geliri)",
+      basePlotCost: 145000, cycleBase: 680,
+      rivals: ["Selçuk Bey", "Aysel Hanım"],
+      uniqueBuilds: [
+        { key: "yat_tersane", emoji: "🛥️", name: "Yat & Tekne Tersanesi", col: "#0f172a", acc: "#38bdf8", style: "hangar" },
+        { key: "balik_soguk", emoji: "🧊", name: "Deniz Ürünleri Şoklama Fabrikası", col: "#0284c7", acc: "#bae6fd", style: "factory" },
+        { key: "marina_otel", emoji: "⚓", name: "Kordon Marina Oteli", col: "#1e3a8a", acc: "#facc15", style: "tower" }
+      ]
     },
     {
-      id: "city3", num: 3, emoji: "🏭", name: "Sanayi & Döküm Vadisi", angleDeg: -18,
-      specialty: "Ağır Sanayi & Lojistik Üssü (+%16 Genel Gelir)",
-      basePlotCost: 220000, cycleBase: 920,
-      rivals: ["Hakkı Bey", "Turgut Bey"]
+      id: "city3", num: 4, emoji: "🏭", name: "Ağır Sanayi İlçesi", wx: 260, wz: -235, padCol: "#3f3f46",
+      specialty: "Çelik Döküm, Yan Sanayi & Antrepo (+%16 İl Geliri)",
+      basePlotCost: 220000, cycleBase: 980,
+      rivals: ["Hakkı Bey", "Turgut Bey"],
+      uniqueBuilds: [
+        { key: "celik_dokum", emoji: "🔩", name: "Çelik & Döküm Fabrikası", col: "#475569", acc: "#f97316", style: "factory" },
+        { key: "oto_yansanayi", emoji: "⚙️", name: "Otomotiv Motor & Yan Sanayi", col: "#1e293b", acc: "#ef4444", style: "hangar" },
+        { key: "gumruk_antrepo", emoji: "🚛", name: "Gümrük & Lojistik Antreposu", col: "#334155", acc: "#eab308", style: "low" }
+      ]
     },
     {
-      id: "city4", num: 4, emoji: "🌾", name: "Bereket Ovası Şehri", angleDeg: 18,
-      specialty: "Organik Gıda & Tarım Borsası (+%18 Genel Gelir)",
-      basePlotCost: 330000, cycleBase: 1320,
-      rivals: ["Aysel Hanım", "Selçuk Bey"]
+      id: "city4", num: 5, emoji: "🌾", name: "Tarım & Fındık İlçesi", wx: -260, wz: -235, padCol: "#365314",
+      specialty: "Fındık Entegre, Çay & Silolar (+%18 İl Geliri)",
+      basePlotCost: 330000, cycleBase: 1380,
+      rivals: ["Aysel Hanım", "Selçuk Bey"],
+      uniqueBuilds: [
+        { key: "findik_entegre", emoji: "🥜", name: "Fındık Kırma & Çikolata Üssü", col: "#78350f", acc: "#84cc16", style: "factory" },
+        { key: "meyve_cay", emoji: "🧃", name: "Meyve Suyu & Çay Fabrikası", col: "#14532d", acc: "#4ade80", style: "hangar" },
+        { key: "tarim_silo", emoji: "🌾", name: "Dev Tahıl & Tarım Siloları", col: "#713f12", acc: "#fde047", style: "silo" }
+      ]
     },
     {
-      id: "city5", num: 5, emoji: "🏔️", name: "Termal & Kayak Kenti", angleDeg: 54,
-      specialty: "Kış Turizmi & 5★ Dağ Otelleri (+%20 Genel Gelir)",
-      basePlotCost: 490000, cycleBase: 1850,
-      rivals: ["Turgut Bey", "Aysel Hanım"]
+      id: "city5", num: 6, emoji: "🏔️", name: "Termal & Dağ İlçesi", wx: 0, wz: -365, padCol: "#475569",
+      specialty: "Kaplıca Oteller, Kaynak Suyu & Kayak (+%20 İl Geliri)",
+      basePlotCost: 490000, cycleBase: 1920,
+      rivals: ["Turgut Bey", "Aysel Hanım"],
+      uniqueBuilds: [
+        { key: "kaplica_otel", emoji: "♨️", name: "5★ Kaplıca Termal Otel", col: "#7c2d12", acc: "#fb923c", style: "tower" },
+        { key: "kaynak_su", emoji: "💧", name: "Doğal Kaynak Suyu Fabrikası", col: "#0c4a6e", acc: "#7dd3fc", style: "factory" },
+        { key: "dag_kayak", emoji: "🎿", name: "Kış & Dağ Teleferik Tesisi", col: "#1e293b", acc: "#f8fafc", style: "resort" }
+      ]
     },
     {
-      id: "city6", num: 6, emoji: "🎓", name: "Bilim & Kampüs Şehri", angleDeg: 90,
-      specialty: "Üniversite, Teknokent & Yazılım (+%22 Genel Gelir)",
-      basePlotCost: 720000, cycleBase: 2550,
-      rivals: ["Turgut Bey", "Cemil Soylu"]
+      id: "city6", num: 7, emoji: "🎓", name: "Kampüs & Bilim İlçesi", wx: -260, wz: -365, padCol: "#1e293b",
+      specialty: "Üniversite, Teknokent & E-Spor (+%22 İl Geliri)",
+      basePlotCost: 720000, cycleBase: 2650,
+      rivals: ["Turgut Bey", "Cemil Soylu"],
+      uniqueBuilds: [
+        { key: "yazilim_kule", emoji: "💻", name: "Teknokent Yazılım Kulesi", col: "#0f172a", acc: "#22d3ee", style: "tower" },
+        { key: "ozel_kampus", emoji: "🎓", name: "Özel Üniversite Kampüsü", col: "#1e3a8a", acc: "#93c5fd", style: "dome" },
+        { key: "espor_arena", emoji: "🎮", name: "E-Spor & Bilim Arenası", col: "#3b0764", acc: "#c084fc", style: "dome" }
+      ]
     },
     {
-      id: "city7", num: 7, emoji: "🏖️", name: "Turkuaz Kruvaziyer Koyu", angleDeg: 126,
-      specialty: "Yat Marinası & Tatil Köyleri (+%25 Genel Gelir)",
-      basePlotCost: 1050000, cycleBase: 3450,
-      rivals: ["Aysel Hanım", "Cemil Soylu"]
+      id: "city7", num: 8, emoji: "🏖️", name: "Turizm & Plaj İlçesi", wx: 315, wz: 18, padCol: "#28804a",
+      specialty: "5★ Tatil Köyleri, Aquapark & Villalar (+%25 İl Geliri)",
+      basePlotCost: 1050000, cycleBase: 3550,
+      rivals: ["Aysel Hanım", "Cemil Soylu"],
+      uniqueBuilds: [
+        { key: "sahil_tatilkoyu", emoji: "🌴", name: "5★ Sahil Tatil Köyü", col: "#065f46", acc: "#34d399", style: "resort" },
+        { key: "dev_aquapark", emoji: "🌊", name: "Dev Su Parkı & Havuzlar", col: "#0284c7", acc: "#fde047", style: "low" },
+        { key: "yazlik_villa", emoji: "🏡", name: "Deniz Cepheli Yazlık Villalar", col: "#78350f", acc: "#fef08a", style: "resort" }
+      ]
     },
     {
-      id: "city8", num: 8, emoji: "⚡", name: "Enerji & Rafineri Havzası", angleDeg: 162,
-      specialty: "Petrol Rafinerisi & Rüzgar Tarlaları (+%28 Genel Gelir)",
-      basePlotCost: 1550000, cycleBase: 4650,
-      rivals: ["Hakkı Bey", "Cemil Soylu"]
+      id: "city8", num: 9, emoji: "⚡", name: "Enerji & Rafineri İlçesi", wx: -315, wz: -105, padCol: "#334155",
+      specialty: "Rüzgar, Güneş & Dolum Terminali (+%28 İl Geliri)",
+      basePlotCost: 1550000, cycleBase: 4750,
+      rivals: ["Hakkı Bey", "Cemil Soylu"],
+      uniqueBuilds: [
+        { key: "ruzgar_tarlasi", emoji: "🌬️", name: "Dev Rüzgar Türbini Tarlası", col: "#0f172a", acc: "#4ade80", style: "wind" },
+        { key: "gunes_santrali", emoji: "☀️", name: "Güneş Enerji Santrali", col: "#1e3a8a", acc: "#facc15", style: "low" },
+        { key: "dolum_terminali", emoji: "🛢️", name: "Akaryakıt & LPG Dolum Üssü", col: "#7f1d1d", acc: "#fb923c", style: "silo" }
+      ]
     },
     {
-      id: "city9", num: 9, emoji: "🏦", name: "Altın Boğaz Finans Kenti", angleDeg: 198,
-      specialty: "Uluslararası Bankacılık & Borsa (+%32 Genel Gelir)",
-      basePlotCost: 2300000, cycleBase: 6300,
-      rivals: ["Turgut Bey", "Cemil Soylu"]
+      id: "city9", num: 10, emoji: "🏦", name: "Ticaret & Fuar İlçesi", wx: 315, wz: -105, padCol: "#1e293b",
+      specialty: "Finans Kulesi, Fuar & Toptancılar (+%32 İl Geliri)",
+      basePlotCost: 2300000, cycleBase: 6450,
+      rivals: ["Turgut Bey", "Cemil Soylu"],
+      uniqueBuilds: [
+        { key: "finans_merkezi", emoji: "🏦", name: "Bölge Finans & Banka Kulesi", col: "#0f172a", acc: "#facc15", style: "twin" },
+        { key: "fuar_kongre", emoji: "🏛️", name: "Uluslararası Fuar & Kongre Sarayı", col: "#1e1b4b", acc: "#c084fc", style: "dome" },
+        { key: "toptanci_sitesi", emoji: "📦", name: "Bölge Toptancılar Çarşısı", col: "#334155", acc: "#38bdf8", style: "hangar" }
+      ]
     },
     {
-      id: "city10", num: 10, emoji: "👑", name: "Mega Başkent Metropolü", angleDeg: 234,
-      specialty: "Ülke Ekonomisinin Zirvesi (+%40 İmparatorluk Çarpanı!)",
-      basePlotCost: 3500000, cycleBase: 8900,
-      rivals: ["Cemil Soylu", "Turgut Bey"]
+      id: "city10", num: 11, emoji: "👑", name: "Merkez Büyükşehir İlçesi", wx: 0, wz: -235, padCol: "#172033",
+      specialty: "Büyükşehir Kalbi, Hızlı Tren & İkiz Kuleler (+%40 İl Çarpanı!)",
+      basePlotCost: 3500000, cycleBase: 9100,
+      rivals: ["Cemil Soylu", "Turgut Bey"],
+      uniqueBuilds: [
+        { key: "ikiz_gokdelen", emoji: "🏙️", name: "Prestij İkiz Gökdelenler", col: "#090d1a", acc: "#fde047", style: "twin" },
+        { key: "hizli_tren_gari", emoji: "🚄", name: "Büyükşehir Hızlı Tren Garı", col: "#0c4a6e", acc: "#38bdf8", style: "hangar" },
+        { key: "sehir_hastanesi", emoji: "🏥", name: "Dev Bölge Şehir Hastanesi", col: "#f8fafc", acc: "#ef4444", style: "tower" }
+      ]
     }
   ];
 
-  // Her Çevre Şehirde 4 Bölge × 2 Arazi = 8 Bölgesel Arazi (Yarısı Rakip Patronlarda!)
+  // Her Komşu İlçede 4×2 = 8 Harita Üstü 3B Arsa (dx, dz ilçe merkezine göre konum!)
   const SUBCITY_PLOTS = [
-    { idx: 0, dist: "⛽ Otoyol Giriş Bölgesi", name: "1. Otoyol İstasyon & Dinlenme Parseli", isRival: false },
-    { idx: 1, dist: "⛽ Otoyol Giriş Bölgesi", name: "2. Rakip Akaryakıt & Lojistik Üssü", isRival: true },
-    { idx: 2, dist: "🏬 Merkez Çarşı Bölgesi", name: "3. Şehir Meydanı & Grand AVM Arsası", isRival: false },
-    { idx: 3, dist: "🏬 Merkez Çarşı Bölgesi", name: "4. Rakip Ticaret Plazası", isRival: true },
-    { idx: 4, dist: "🏭 Üretim & Teknoloji Bölgesi", name: "5. Organize Sanayi & Fabrika Parseli", isRival: false },
-    { idx: 5, dist: "🏭 Üretim & Teknoloji Bölgesi", name: "6. Rakip Enerji & Depo Kompleksi", isRival: true },
-    { idx: 6, dist: "🌊 Sahil & Zirve Prestij Bölgesi", name: "7. Panoramik Otel & Marina Parseli", isRival: false },
-    { idx: 7, dist: "🌊 Sahil & Zirve Prestij Bölgesi", name: "8. Rakip Holding Merkez Kulesi", isRival: true }
+    { idx: 0, dx: -45, dz: -18, dist: "⛽ Batı Giriş", name: "1. Otoyol Giriş Arsası", isRival: false },
+    { idx: 1, dx: -15, dz: -18, dist: "⛽ Kuzey Cadde", name: "2. Rakip Ticari Üs", isRival: true },
+    { idx: 2, dx:  15, dz: -18, dist: "🏬 İlçe Meydanı", name: "3. Meydan Köşe Arsası", isRival: false },
+    { idx: 3, dx:  45, dz: -18, dist: "🏬 Doğu Bulvar", name: "4. Rakip İş Merkezi", isRival: true },
+    { idx: 4, dx: -45, dz:  18, dist: "🏭 Güney Aks", name: "5. Üretim & Yatırım Arsası", isRival: false },
+    { idx: 5, dx: -15, dz:  18, dist: "🏭 Orta Kavşak", name: "6. Rakip Sanayi Tesisi", isRival: true },
+    { idx: 6, dx:  15, dz:  18, dist: "🌊 Kordon Cephe", name: "7. Prestij Cephe Arsası", isRival: false },
+    { idx: 7, dx:  45, dz:  18, dist: "🌊 Zirve Köşe", name: "8. Rakip Holding Kalesi", isRival: true }
   ];
 
   const SUBCITY_BUILD_CHOICES = [
-    { key: "istasyon_avm", emoji: "⛽", name: "Mega İstasyon & AVM" },
-    { key: "grand_otel", emoji: "🏨", name: "5★ Şehir Oteli & Marina" },
-    { key: "fabrika_liman", emoji: "🏭", name: "Üretim & İhracat Üssü" },
-    { key: "karma_kule", emoji: "🏙️", name: "Karma Finans Gökdeleni" }
+    { key: "istasyon_avm", emoji: "⛽", name: "İlçe İstasyon & Çarşı", col: "#1e293b", acc: "#f59e0b", style: "low" },
+    { key: "grand_otel", emoji: "🏨", name: "5★ İlçe Oteli", col: "#1e3a8a", acc: "#38bdf8", style: "tower" },
+    { key: "fabrika_liman", emoji: "🏭", name: "Üretim Tesisi", col: "#334155", acc: "#4ade80", style: "factory" },
+    { key: "karma_kule", emoji: "🏙️", name: "İş & Rezidans Kulesi", col: "#0f172a", acc: "#c084fc", style: "twin" }
+  ];
+
+  function getDistrictBuildChoices(cityDef) {
+    const uniq = (cityDef && cityDef.uniqueBuilds) || [];
+    return [...uniq, SUBCITY_BUILD_CHOICES[0]];
+  }
+
+  function findDistrictBuildDef(cityDef, builtKey) {
+    if (!builtKey) return null;
+    if (cityDef && cityDef.uniqueBuilds) {
+      const u = cityDef.uniqueBuilds.find((x) => x.key === builtKey);
+      if (u) return u;
+    }
+    for (let i = 0; i < SURROUNDING_CITIES.length; i++) {
+      const u = (SURROUNDING_CITIES[i].uniqueBuilds || []).find((x) => x.key === builtKey);
+      if (u) return u;
+    }
+    return SUBCITY_BUILD_CHOICES.find((x) => x.key === builtKey) || SUBCITY_BUILD_CHOICES[0];
+  }
+
+  // 👑 BÜYÜKŞEHİR BELEDİYE BAŞKANI MEGA PROJELERİ (Belediye Hazinesinden Yapılır!)
+  const METRO_MEGA_PROJECTS = [
+    { key: "metroLine", emoji: "🚇", title: "11 İlçe Büyükşehir Metro Hattı", name: "11 İlçe Büyükşehir Metro Hattı", cost: 240000, gain: "Tüm 11 İlçe Geliri +%25 • +920₺/döngü", desc: "Tüm ilçeleri yeraltı hızlı metrosuyla birbirine bağlar!" },
+    { key: "coastalHighway", emoji: "🛣️", title: "6 Şeritli Sahil & Yayla Otoyolu", name: "6 Şeritli Sahil & Yayla Otoyolu", cost: 190000, gain: "Tüm İlçe ve Otogar Geliri +%20", desc: "Sahil ilçeleriyle yayla ilçelerini ekspres otoyolla birleştirir!" },
+    { key: "megaDam", emoji: "🚰", title: "Büyükşehir Barajı & Enerji İdaresi", name: "Büyükşehir Barajı & Enerji İdaresi", cost: 220000, gain: "+1.650 ₺/döngü Büyükşehir Geliri", desc: "11 ilçeye su ve temiz enerji sağlar, Büyükşehir Hazinesini doldurur!" }
   ];
 
   // 🏛️ BELEDİYE KARARNAMELERİ (#3)
@@ -238,12 +313,18 @@ window.MetropolisV28 = (function () {
 
   function createDefaultV28() {
     return {
-      activeCityBanner: "Merkez Şehir",
+      activeCityBanner: "1. Sahil & Otoyol İlçesi",
       rivalPlotsConquered: 0,
+      lastAutoBirdseyeStep: 0,
       tram: { unlocked: false, lvl: 1 },
       couriers: { count: 0, lvl: 1 },
       franchiseCount: 0,
-      mayor: { elected: false, activeDecree: "festival" },
+      mayor: {
+        elected: false,
+        metroMayorElected: false,
+        activeDecree: "festival",
+        metroProjects: { metroLine: false, coastalHighway: false, megaDam: false }
+      },
       weatherKey: "sunny",
       monuments: { school: false, park: false, bridge: false, foundation: false },
       vaultBalance: 0,
@@ -259,7 +340,7 @@ window.MetropolisV28 = (function () {
       },
       claimedAchievements: {},
       headlines: [
-        "📰 ŞEHİR POSTASI: Otoyol kavşağında yeni kurulan istasyon sürücülerin gözdesi oldu!"
+        "📰 İL POSTASI: 1. İlçede yeni kurulan istasyon sürücülerin gözdesi oldu!"
       ],
       surroundingCities: createDefaultSurroundingCities()
     };
@@ -272,6 +353,11 @@ window.MetropolisV28 = (function () {
     out.tram = Object.assign({}, def.tram, saved.tram || {});
     out.couriers = Object.assign({}, def.couriers, saved.couriers || {});
     out.mayor = Object.assign({}, def.mayor, saved.mayor || {});
+    out.mayor.metroProjects = Object.assign(
+      {},
+      def.mayor.metroProjects,
+      (saved.mayor && saved.mayor.metroProjects) || {}
+    );
     out.monuments = Object.assign({}, def.monuments, saved.monuments || {});
     out.sea = Object.assign({}, def.sea, saved.sea || {});
     out.claimedAchievements = Object.assign({}, saved.claimedAchievements || {});
@@ -345,7 +431,7 @@ window.MetropolisV28 = (function () {
   }
 
   // =========================================================================
-  // 🌍 1 + 10 ŞEHİR İLERLEME & KİLİT KONTROLLERİ
+  // 🌍 v33.0 — KUŞBAKIŞI İL HARİTASINDAN SERBEST İLÇE SEÇİMİ & BÜYÜKŞEHİR BAŞKANLIĞI
   // =========================================================================
   function getSubCityCompletion(cityState) {
     if (!cityState || !Array.isArray(cityState.plots)) return { built: 0, total: 8, pct: 0, completed: false };
@@ -358,31 +444,89 @@ window.MetropolisV28 = (function () {
     };
   }
 
-  function syncCityUnlocks(data) {
-    const v28 = ensureV28(data);
-    const mainDone = !!(window.ExtraLandsSystem && window.ExtraLandsSystem.getMainCityCompletion(data).completed);
-    SURROUNDING_CITIES.forEach((c, idx) => {
-      const st = v28.surroundingCities[c.id];
-      if (!st) return;
-      if (idx === 0) {
-        if (mainDone) st.unlocked = true;
-      } else {
-        const prevId = SURROUNDING_CITIES[idx - 1].id;
-        const prevDone = getSubCityCompletion(v28.surroundingCities[prevId]).completed;
-        if (prevDone) st.unlocked = true;
-      }
-    });
+  function getCompletedSurroundingCount(data, v28Ref) {
+    const v28 = v28Ref || ensureV28(data);
+    return SURROUNDING_CITIES.filter((c) => getSubCityCompletion(v28.surroundingCities[c.id]).completed).length;
   }
 
   function getUnlockedSurroundingCount(data) {
     const v28 = ensureV28(data);
-    syncCityUnlocks(data);
     return SURROUNDING_CITIES.filter((c) => v28.surroundingCities[c.id] && v28.surroundingCities[c.id].unlocked).length;
   }
 
-  function getCompletedSurroundingCount(data, v28Ref) {
-    const v28 = v28Ref || ensureV28(data);
-    return SURROUNDING_CITIES.filter((c) => getSubCityCompletion(v28.surroundingCities[c.id]).completed).length;
+  // Oyuncunun şu an haritadan yeni bir kilitli ilçe seçme hakkı var mı?
+  function getAvailableDistrictUnlockTokens(data) {
+    const v28 = ensureV28(data);
+    const mainDone = !!(window.ExtraLandsSystem && window.ExtraLandsSystem.getMainCityCompletion(data).completed);
+    const completedDistricts = (mainDone ? 1 : 0) + getCompletedSurroundingCount(data, v28);
+    const unlockedOther = SURROUNDING_CITIES.filter((c) => v28.surroundingCities[c.id] && v28.surroundingCities[c.id].unlocked).length;
+    const lockedRemaining = SURROUNDING_CITIES.length - unlockedOther;
+    return Math.max(0, Math.min(lockedRemaining, completedDistricts - unlockedOther));
+  }
+
+  function syncCityUnlocks(data, helpers) {
+    const v28 = ensureV28(data);
+    const mainDone = !!(window.ExtraLandsSystem && window.ExtraLandsSystem.getMainCityCompletion(data).completed);
+    const completedDistricts = (mainDone ? 1 : 0) + getCompletedSurroundingCount(data, v28);
+    const tokens = getAvailableDistrictUnlockTokens(data);
+    if (tokens > 0 && (v28.lastAutoBirdseyeStep || 0) < completedDistricts) {
+      v28.lastAutoBirdseyeStep = completedDistricts;
+      ["upgradesModal", "cityModal", "land3Modal", "landsDirectoryModal", "metropolisModal", "realCityModal", "quickMenuModal"].forEach((mid) => {
+        const mEl = document.getElementById(mid);
+        if (mEl) mEl.classList.add("hidden");
+      });
+      if (window.Engine3D && window.Engine3D.enterProvinceBirdseyeMode) {
+        window.Engine3D.enterProvinceBirdseyeMode();
+      }
+      if (helpers && helpers.sfx && helpers.sfx.stadiumGoal) helpers.sfx.stadiumGoal();
+      if (helpers && helpers.showToast) {
+        helpers.showToast("🎉 İLÇE %100 TAMAMLANDI! Harita kuşbakışı açıldı — istediğin kilitli ilçenin üstüne dokunup kilidini aç!");
+      }
+    }
+    return tokens;
+  }
+
+  // 👑 İL GENELİ OY ORANI VE BÜYÜKŞEHİR BELEDİYE BAŞKANLIĞI SEÇİM ŞARTLARI
+  function getMetroMayorStatus(data) {
+    const v28 = ensureV28(data);
+    const R29 = window.RealCityV29;
+    const v29 = R29 ? R29.ensureV29(data) : null;
+    const districtMayor = !!(v28.mayor && v28.mayor.elected);
+    const metroElected = !!(v28.mayor && v28.mayor.metroMayorElected);
+    const unlockedOther = getUnlockedSurroundingCount(data);
+    let builtSubPlots = 0;
+    SURROUNDING_CITIES.forEach((c) => {
+      const st = v28.surroundingCities[c.id];
+      if (st && st.unlocked) {
+        builtSubPlots += st.plots.filter((p) => p.owned && p.builtKey).length;
+      }
+    });
+    const localSup = v29 ? (v29.publicSupport || 14) : 20;
+    const rawProvSup = Math.round(
+      localSup * 0.42 +
+        (districtMayor ? 14 : 0) +
+        unlockedOther * 6 +
+        builtSubPlots * 1.4
+    );
+    const provSupport = metroElected ? Math.max(64, Math.min(96, rawProvSup)) : Math.max(8, Math.min(95, rawProvSup));
+    const rivalSup = Math.max(4, Math.min(88, 100 - provSupport - 6));
+    const repOk = (data.reputation || 50) >= 88;
+    const distOk = unlockedOther >= 3;
+    const supOk = provSupport >= 51;
+    return {
+      districtMayor,
+      metroElected,
+      incumbentMetroMayor: "Büyükşehir Başkanı Kemal Soylu",
+      provSupport,
+      rivalSup,
+      unlockedOther,
+      builtSubPlots,
+      distOk,
+      repOk,
+      supOk,
+      canRunMetro: !metroElected && districtMayor && distOk && repOk && supOk,
+      campaignCost: 250000
+    };
   }
 
   function calcMultiCityCycleIncome(data) {
@@ -398,7 +542,9 @@ window.MetropolisV28 = (function () {
       });
     });
     const chiefLvl = (v28.directors.cityChief && v28.directors.cityChief.lvl) || 0;
-    return Math.round(sum * (1 + chiefLvl * 0.08));
+    const mp = (v28.mayor && v28.mayor.metroProjects) || {};
+    const metroBonus = (mp.metroLine ? 1.25 : 1.0) * (mp.coastalHighway ? 1.2 : 1.0);
+    return Math.round(sum * (1 + chiefLvl * 0.08) * metroBonus);
   }
 
   // =========================================================================
@@ -416,10 +562,11 @@ window.MetropolisV28 = (function () {
     const v28 = ensureV28(data);
     let m = getMonumentLoveMult(v28);
     if (v28.mayor.elected && v28.mayor.activeDecree === "taxcut") m *= 1.18;
-    if (activeRivalMove) m *= 0.92; // Rakip hamlesine karşı koyana kadar hafif rekabet baskısı
+    if (v28.mayor.metroProjects && v28.mayor.metroProjects.metroLine) m *= 1.25;
+    if (v28.mayor.metroProjects && v28.mayor.metroProjects.coastalHighway) m *= 1.2;
+    if (activeRivalMove) m *= 0.92;
     if (rallyTimer > 0) m *= 1.35;
     if (concertTimer > 0) m *= 1.35;
-    // Tamamlanan her Çevre Şehir imparatorluğa kalıcı çarpan katar!
     const compCities = getCompletedSurroundingCount(data, v28);
     m *= 1 + compCities * 0.08;
     if (window.RealCityV29 && window.RealCityV29.getCityDevelopmentMult) {
@@ -553,7 +700,7 @@ window.MetropolisV28 = (function () {
 
   function updateV28(dt, data, helpers) {
     const v28 = ensureV28(data);
-    syncCityUnlocks(data);
+    syncCityUnlocks(data, helpers);
     const syn = calcSupplyChainSynergies(data);
 
     // 1) 🚄 3D Hızlı Tren / Tramvay Hareketi & İstasyon Yolcu/Bilet Geliri
@@ -797,246 +944,390 @@ window.MetropolisV28 = (function () {
   }
 
   // =========================================================================
-  // 🌍 1 ANA ŞEHİR + ETRAFINDA 10 KİLİTLİ ŞEHİR HARİTASI ARAYÜZÜ (#landsDirectoryModal & #metropolisModal)
+  // 🗺️ 3B HARİTA ÜZERİNDEN DOĞRUDAN İLÇE KİLİT AÇMA & TEKİL ARSA YÖNETİMİ (MENÜ LİSTESİ YOK!)
   // =========================================================================
-  function renderWorldCitiesTab(container, data, helpers, onRefresh) {
-    if (!container) return;
+  function getSingleSubPlotCycleIncome(cDef, pSt, st, data) {
+    if (!pSt || !pSt.owned || !pSt.builtKey) return 0;
     const v28 = ensureV28(data);
-    syncCityUnlocks(data);
-    const mainComp = window.ExtraLandsSystem
-      ? window.ExtraLandsSystem.getMainCityCompletion(data)
-      : { built: 1, total: 16, pct: 6, completed: false };
+    const chiefLvl = (v28.directors.cityChief && v28.directors.cityChief.lvl) || 0;
+    const mp = (v28.mayor && v28.mayor.metroProjects) || {};
+    const metroBonus = (mp.metroLine ? 1.25 : 1.0) * (mp.coastalHighway ? 1.2 : 1.0);
+    return Math.round(
+      cDef.cycleBase *
+        (1 + (pSt.lvl - 1) * 0.35) *
+        (st.managerHired ? 1.25 : 1.0) *
+        (1 + chiefLvl * 0.08) *
+        metroBonus
+    );
+  }
 
-    // Görsel Dairesel 1+10 Şehir Haritası (Merkezde Ana Şehir, Etrafında 10 Çevre Şehir!)
-    const nodesHtml = SURROUNDING_CITIES.map((c, idx) => {
-      const st = v28.surroundingCities[c.id];
-      const subC = getSubCityCompletion(st);
-      const rad = (c.angleDeg * Math.PI) / 180;
-      const cx = 50 + Math.cos(rad) * 39;
-      const cy = 50 + Math.sin(rad) * 38;
-      const isSel = selectedWorldCityId === c.id;
-      const bg = subC.completed ? "#15803d" : st.unlocked ? "#0284c7" : "#1e293b";
-      const brd = isSel ? "#fde047" : subC.completed ? "#4ade80" : st.unlocked ? "#38bdf8" : "#475569";
-      return `
-        <button class="world-city-node" data-wcity="${c.id}"
-          style="position:absolute; left:${cx.toFixed(1)}%; top:${cy.toFixed(1)}%; transform:translate(-50%,-50%); background:${bg}; border:2px solid ${brd}; border-radius:11px; padding:3px 6px; color:#fff; font-size:10px; font-weight:900; cursor:pointer; white-space:nowrap; box-shadow:${isSel ? "0 0 12px rgba(250,204,21,0.75)" : "0 3px 8px rgba(0,0,0,0.5)"}; opacity:${st.unlocked ? "1" : "0.68"};">
-          ${st.unlocked ? c.emoji : "🔒"} ${idx + 1}
-        </button>
+  function handleDistrictMapTap(cityId, plotIdx, data, helpers) {
+    const v28 = ensureV28(data);
+    const cDef = SURROUNDING_CITIES.find((c) => c.id === cityId);
+    if (!cDef) return { action: "none" };
+    const st = v28.surroundingCities[cityId];
+    if (!st) return { action: "none" };
+
+    // 1) İLÇE KİLİTLİ İSE: Kilit açma hakkı (token) yoksa hiçbir işlem yapılmaz! Hak varsa haritadan seçilen bu ilçe açılır!
+    if (!st.unlocked) {
+      const tokens = getAvailableDistrictUnlockTokens(data);
+      if (tokens <= 0) {
+        if (helpers && helpers.sfx && helpers.sfx.burnFail) helpers.sfx.burnFail();
+        if (helpers && helpers.showToast) {
+          const mainComp = window.ExtraLandsSystem
+            ? window.ExtraLandsSystem.getMainCityCompletion(data)
+            : { built: 1, total: 16, completed: false };
+          if (!mainComp.completed) {
+            helpers.showToast(`🔒 ${cDef.emoji} ${cDef.name} kilitli! Önce 1. İlçedeki tüm 16 araziye yapı kur (${mainComp.built}/16).`);
+          } else {
+            helpers.showToast(`🔒 ${cDef.emoji} ${cDef.name} kilitli! Yeni ilçe seçmek için açık ilçendeki 8 arsayı %100 tamamla.`);
+          }
+        }
+        return { action: "locked", cityId };
+      }
+
+      // Kuşbakışı haritada dokunulan ilçenin kilidini aç ve diğer kilitli ilçeleri tekrar kilitli tut!
+      st.unlocked = true;
+      v28.activeCityBanner = cDef.name;
+      addHeadline(v28, `📰 YENİ İLÇE AÇILDI: ${cDef.emoji} ${cDef.name} kapılarını açtı! Önceki ilçelerde üretim kesintisiz sürüyor.`);
+      if (window.Engine3D && window.Engine3D.focusDistrict) {
+        window.Engine3D.focusDistrict(cDef.wx, cDef.wz);
+      }
+      if (helpers && helpers.sfx && helpers.sfx.stadiumGoal) helpers.sfx.stadiumGoal();
+      if (helpers && helpers.showToast) {
+        helpers.showToast(`🔓 ${cDef.emoji} ${cDef.name} AÇILDI! Şimdi haritadaki 8 arsaya dokunarak ilçeye özel yapıları kur!`);
+      }
+      if (helpers && helpers.saveGame) helpers.saveGame();
+      if (helpers && helpers.updateHUD) helpers.updateHUD();
+      return { action: "unlocked", cityId };
+    }
+
+    // 2) İLÇE AÇIK İSE: Kuşbakışı moddaysak kamerayı o ilçeye indir; yakındaysak doğrudan dokunulan arsayı aç!
+    v28.activeCityBanner = cDef.name;
+    if (window.Engine3D && window.Engine3D.isBirdseyeMode && window.Engine3D.isBirdseyeMode()) {
+      window.Engine3D.focusDistrict(cDef.wx, cDef.wz);
+      if (helpers && helpers.sfx && helpers.sfx.tap) helpers.sfx.tap();
+      if (helpers && helpers.showToast) {
+        helpers.showToast(`📍 ${cDef.emoji} ${cDef.name} ilçesine inildi! İşlem yapmak istediğin arsaya dokun.`);
+      }
+      if (helpers && helpers.updateHUD) helpers.updateHUD();
+      return { action: "focused", cityId };
+    }
+
+    const targetPlotIdx = typeof plotIdx === "number" && plotIdx >= 0 && plotIdx < SUBCITY_PLOTS.length ? plotIdx : 0;
+    const pDef = SUBCITY_PLOTS[targetPlotIdx];
+    if (window.Engine3D && window.Engine3D.focusWorldPoint && pDef) {
+      window.Engine3D.focusWorldPoint(cDef.wx + pDef.dx, cDef.wz + pDef.dz);
+    }
+    openSingleDistrictPlotModal(cityId, targetPlotIdx, data, helpers);
+    return { action: "opened_plot", cityId, plotIdx: targetPlotIdx };
+  }
+
+  function openSingleDistrictPlotModal(cityId, plotIdx, data, helpers) {
+    const v28 = ensureV28(data);
+    const cDef = SURROUNDING_CITIES.find((c) => c.id === cityId);
+    if (!cDef) return;
+    const st = v28.surroundingCities[cityId];
+    if (!st || !st.unlocked) return;
+    const pIdx = Math.max(0, Math.min(SUBCITY_PLOTS.length - 1, Number(plotIdx) || 0));
+    const pDef = SUBCITY_PLOTS[pIdx];
+    const pSt = st.plots[pIdx];
+
+    const modal = document.getElementById("land3Modal");
+    const titleEl = document.getElementById("land3ModalTitle");
+    const badgeEl = document.getElementById("land3ModalBadge");
+    const body = document.getElementById("land3ModalBody");
+    if (!modal || !body) return;
+
+    modal.classList.remove("hidden");
+    const comp = getSubCityCompletion(st);
+    const choices = getDistrictBuildChoices(cDef);
+    const bDef = pSt.builtKey ? findDistrictBuildDef(cDef, pSt.builtKey) : null;
+    const plotCost = Math.round(cDef.basePlotCost * (1 + pIdx * 0.22));
+    const buildCost = Math.round(plotCost * 0.5 * getBuildDiscountMult(data));
+    const upCost = Math.round(plotCost * 0.65 * (pSt.lvl || 1) * getBuildDiscountMult(data));
+    const mgrCost = Math.round(cDef.basePlotCost * 1.4);
+    const curInc = getSingleSubPlotCycleIncome(cDef, pSt, st, data);
+
+    if (titleEl) {
+      titleEl.textContent = `${cDef.emoji} ${cDef.name} • Arsa ${pIdx + 1}/8`;
+    }
+    if (badgeEl) {
+      badgeEl.textContent = comp.completed ? "✅ İLÇE %100" : `🏗️ ${comp.built}/8 Yapı`;
+    }
+
+    const R29 = window.RealCityV29;
+    const card =
+      R29 && R29.uiCard
+        ? R29.uiCard
+        : (o) =>
+            `<div class="upgrade-card"><div class="up-info"><h3>${o.emoji || ""} ${o.title}</h3><p>${o.gain || ""} ${o.desc || ""}</p></div><button ${o.id ? `id="${o.id}"` : ""} class="up-buy-btn ${o.cls || ""}" ${o.attrs || ""} ${o.disabled || o.done ? "disabled" : ""}>${o.btnText}</button></div>`;
+
+    let actionHtml = "";
+    if (!pSt.owned) {
+      actionHtml = `
+        <div class="v32-sec-hdr">${pSt.rivalOwner ? `⚔️ RAKİP ARSA DEVRALMA (${pSt.rivalOwner})` : "🔑 BU HARİTA ARSASINI SATIN AL"}</div>
+        ${card({
+          id: "btnBuySingleDistrictPlot",
+          emoji: pSt.rivalOwner ? "⚔️" : "📍",
+          title: `${pDef.name} (${pDef.dist})`,
+          gain: pSt.rivalOwner ? "+4 İtibar • Rakip Tasfiyesi" : "İlçeye Özel 3B Yapı Alanı",
+          desc: pSt.rivalOwner
+            ? `Bu arsa şu an rakip ${pSt.rivalOwner}'in elinde. Tapusunu devralarak kendi ilçeye özel tesisini kur!`
+            : `${cDef.name} ilçesindeki bu 3B arsayı satın alıp ilçeye özgü tesislerden birini inşa et.`,
+          gold: true,
+          btnText: pSt.rivalOwner
+            ? `⚔️ ${pSt.rivalOwner}'den Devral • ${plotCost.toLocaleString("tr-TR")} ₺`
+            : `🔑 Arsayı Satın Al • ${plotCost.toLocaleString("tr-TR")} ₺`
+        })}
       `;
-    }).join("");
-
-    const linesSvg = SURROUNDING_CITIES.map((c) => {
-      const st = v28.surroundingCities[c.id];
-      const rad = (c.angleDeg * Math.PI) / 180;
-      const x2 = 50 + Math.cos(rad) * 39;
-      const y2 = 50 + Math.sin(rad) * 38;
-      return `<line x1="50%" y1="50%" x2="${x2.toFixed(1)}%" y2="${y2.toFixed(1)}%" stroke="${st.unlocked ? "#38bdf8" : "#334155"}" stroke-width="1.8" stroke-dasharray="${st.unlocked ? "none" : "4 3"}" />`;
-    }).join("");
-
-    const selDef = SURROUNDING_CITIES.find((c) => c.id === selectedWorldCityId) || SURROUNDING_CITIES[0];
-    const selIdx = SURROUNDING_CITIES.findIndex((c) => c.id === selDef.id);
-    const selState = v28.surroundingCities[selDef.id];
-    const selComp = getSubCityCompletion(selState);
-    const prevRequirementText = selIdx === 0
-      ? `Önce ⭐ Merkez Şehir'deki tüm 16 araziye yapı kurmalısın (Şu an: ${mainComp.built}/${mainComp.total})!`
-      : `Önce ${SURROUNDING_CITIES[selIdx - 1].emoji} ${SURROUNDING_CITIES[selIdx - 1].name} şehrindeki 8 bölge yapısını %100 tamamlamalısın!`;
-
-    let detailHtml = "";
-    if (!selState.unlocked) {
-      detailHtml = `
-        <div class="rep-section" style="border-color:#475569; text-align:center;">
-          <h4 style="color:#fca5a5;">🔒 ${selDef.num}. Çevre Şehir: ${selDef.emoji} ${selDef.name} (KİLİTLİ)</h4>
-          <p style="font-size:12px; color:#cbd5e1; margin-bottom:6px;">${selDef.specialty}</p>
-          <div style="background:#090d1a; border:1px solid #334155; border-radius:10px; padding:8px; font-size:12px; color:#fde047; font-weight:800;">
-            🗝️ Nasıl Açılır? ${prevRequirementText}
-          </div>
-        </div>
+    } else if (!pSt.builtKey) {
+      actionHtml = `
+        <div class="v32-sec-hdr">🏗️ İLÇEYE ÖZEL 3B TESİS SEÇ (${pDef.name})</div>
+        ${choices
+          .map((ch, idx) =>
+            card({
+              emoji: ch.emoji,
+              title: ch.name,
+              gain: idx < 3 ? "✨ İLÇEYE ÖZEL TESİS" : "⛽ İLÇE ŞUBESİ",
+              sub: `+${Math.round(cDef.cycleBase * (st.managerHired ? 1.25 : 1.0)).toLocaleString("tr-TR")} ₺/döngü`,
+              desc: `${cDef.name} coğrafyasına uygun 3 boyutlu üretim ve hizmet kompleksi.`,
+              gold: idx < 3,
+              cls: "single-dist-build-btn",
+              attrs: `data-bkey="${ch.key}"`,
+              btnText: `🏗️ İnşa Et • ${buildCost.toLocaleString("tr-TR")} ₺`
+            })
+          )
+          .join("")}
       `;
     } else {
-      const mgrCost = Math.round(selDef.basePlotCost * 1.4);
-      const plotsHtml = SUBCITY_PLOTS.map((pDef, pIdx) => {
-        const pSt = selState.plots[pIdx];
-        const cost = Math.round(selDef.basePlotCost * (1 + pIdx * 0.22));
-        const upCost = Math.round(cost * 0.65 * pSt.lvl);
-        const bChoice = SUBCITY_BUILD_CHOICES.find((b) => b.key === pSt.builtKey);
-
-        let actBtns = "";
-        if (!pSt.owned) {
-          actBtns = `
-            <button class="shop-action-btn buy-deed subcity-buy-btn" data-pidx="${pIdx}">
-              ${pSt.rivalOwner ? `⚔️ Rakip ${pSt.rivalOwner}'den Satın Al (${cost.toLocaleString("tr-TR")} ₺)` : `🔑 Bölge Arsasını Al (${cost.toLocaleString("tr-TR")} ₺)`}
-            </button>
-          `;
-        } else if (!pSt.builtKey) {
-          actBtns = `
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; width:100%;">
-              ${SUBCITY_BUILD_CHOICES.map((ch) => `
-                <button class="sal-btn subcity-build-btn" data-pidx="${pIdx}" data-bkey="${ch.key}" style="font-size:11px; padding:6px;">
-                  ${ch.emoji} ${ch.name} (${Math.round(cost * 0.5).toLocaleString("tr-TR")}₺)
-                </button>
-              `).join("")}
-            </div>
-          `;
-        } else {
-          actBtns = `
-            <button class="shop-action-btn up-rent subcity-up-btn" data-pidx="${pIdx}" ${pSt.lvl >= 5 ? "disabled" : ""}>
-              ${pSt.lvl >= 5 ? "★ MAKSİMUM SEVİYE" : `⬆️ Kuleyi Büyüt Sv.${pSt.lvl + 1} (${upCost.toLocaleString("tr-TR")} ₺)`}
-            </button>
-          `;
-        }
-
-        return `
-          <div class="mall-shop-card ${pSt.builtKey ? "rented" : pSt.owned ? "owned" : ""}" style="margin-bottom:6px;">
-            <div class="shop-top-row">
-              <div>
-                <div style="font-size:10.5px; color:#93c5fd; font-weight:800;">${pDef.dist}</div>
-                <div class="shop-title">${pDef.name}</div>
-              </div>
-              <span class="shop-status-tag ${pSt.builtKey ? "tag-rented" : pSt.owned ? "tag-vacant" : "tag-sale"}">
-                ${pSt.builtKey ? `${bChoice.emoji} Sv.${pSt.lvl}/5` : pSt.owned ? "BOŞ ARSA" : pSt.rivalOwner ? `⚔️ ${pSt.rivalOwner}` : "SATILIK"}
-              </span>
-            </div>
-            <div class="shop-btn-row">${actBtns}</div>
-          </div>
-        `;
-      }).join("");
-
-      detailHtml = `
-        <div class="rep-section" style="border-color:#38bdf8; margin-bottom:8px;">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <h4 style="margin:0; color:#fde047;">${selDef.emoji} ${selDef.num}. Şehir: ${selDef.name} (${selComp.built}/8)</h4>
-            <button id="btnSetCityBanner" class="sal-btn" style="font-size:11px; padding:4px 8px;">
-              ${v28.activeCityBanner === selDef.name ? "📍 Aktif Sancak ✓" : "📍 Şehre Geç"}
-            </button>
-          </div>
-          <p style="font-size:11.5px; color:#86efac; margin:4px 0 8px;">${selDef.specialty}</p>
-          <div class="upgrade-card" style="margin-bottom:8px; border-color:#facc15;">
-            <div class="up-info">
-              <h3>👔 ${selDef.name} Bölge Koordinatörü</h3>
-              <p>Bu şehirdeki tüm tesislerin gelirini kalıcı olarak +%25 artırır!</p>
-            </div>
-            <button id="btnHireSubCityMgr" class="up-buy-btn" ${selState.managerHired ? "disabled" : ""}>
-              ${selState.managerHired ? "GÖREVDE ✓" : `${mgrCost.toLocaleString("tr-TR")} ₺`}
-            </button>
-          </div>
-          ${plotsHtml}
-        </div>
+      actionHtml = `
+        <div class="v32-sec-hdr">🏢 KURULU TESİS YÖNETİMİ (${pDef.name})</div>
+        ${card({
+          id: "btnUpSingleDistrictPlot",
+          emoji: bDef.emoji,
+          title: `${bDef.name} (Sv.${pSt.lvl}/5)`,
+          gain: `+${curInc.toLocaleString("tr-TR")} ₺ / döngü`,
+          sub: pSt.lvl >= 5 ? "Maksimum Kapasite" : "Sv.+1 ile +%35 Gelir",
+          desc: "Tesis kat ve üretim kapasitesini büyüterek 3B binayı yükseltir ve diğer ilçedeyken de otomatik kazandırır.",
+          done: pSt.lvl >= 5,
+          gold: pSt.lvl < 5,
+          btnText: pSt.lvl >= 5 ? "★ MAKSİMUM SEVİYE (Sv.5)" : `⬆️ Tesisi Büyüt Sv.${pSt.lvl + 1} • ${upCost.toLocaleString("tr-TR")} ₺`
+        })}
+        <button id="btnResetSingleDistrictPlot" class="sal-btn" style="width:100%; margin-top:6px; font-size:11.5px; color:#fca5a5; border-color:#ef4444;">
+          🔄 Bu Arsadaki Yapıyı Değiştir (Farklı Tesis Seç)
+        </button>
       `;
     }
 
-    container.innerHTML = `
-      <div class="rep-section" style="border-color:#facc15; margin-bottom:10px; padding:10px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <strong style="font-size:13px; color:#fde047;">🌍 ÜLKE HARİTASI (1 MERKEZ + 10 ÇEVRE ŞEHİR)</strong>
-          <span style="font-size:11px; color:#4ade80; font-weight:900;">+${calcMultiCityCycleIncome(data).toLocaleString("tr-TR")} ₺/döngü</span>
+    body.innerHTML = `
+      <div class="mall-summary-bar" style="margin-bottom:8px;">
+        <div class="mall-stat-pill">
+          <span class="lbl">📍 İLÇE</span>
+          <span class="val" style="color:#fde047;">${cDef.emoji} ${cDef.num}. İlçe</span>
         </div>
-        <div style="position:relative; width:100%; height:206px; background:radial-gradient(circle at 50% 50%, rgba(14,165,233,0.22), rgba(9,13,26,0.96)); border:1.5px solid #334155; border-radius:14px; overflow:hidden;">
-          <svg width="100%" height="100%" style="position:absolute; inset:0; pointer-events:none;">${linesSvg}</svg>
-          <div style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:linear-gradient(180deg,#f59e0b,#b45309); border:2px solid #fef08a; border-radius:999px; padding:6px 10px; color:#090d1a; font-size:11px; font-weight:900; box-shadow:0 0 16px rgba(245,158,11,0.6); text-align:center;">
-            ⭐ MERKEZ<br/><span style="font-size:9.5px;">${mainComp.built}/${mainComp.total} Yapı</span>
-          </div>
-          ${nodesHtml}
+        <div class="mall-stat-pill">
+          <span class="lbl">🏗️ İLERLEME</span>
+          <span class="val">${comp.built}/8 Yapı</span>
         </div>
-        <div style="font-size:11px; color:#94a3b8; text-align:center; margin-top:5px;">
-          Bir şehirdeki tüm yapılar %100 tamamlanınca sıradaki komşu şehrin kilidi açılır!
+        <div class="mall-stat-pill">
+          <span class="lbl">💰 ARSA GELİRİ</span>
+          <span class="val" style="color:#4ade80;">+${curInc.toLocaleString("tr-TR")} ₺</span>
         </div>
       </div>
-      ${detailHtml}
+
+      <div style="font-size:11.5px; color:#bae6fd; background:rgba(15,23,42,0.85); border:1px solid #334155; border-radius:10px; padding:7px 10px; margin-bottom:9px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <span>👔 <strong>İlçe Koordinatörü:</strong> Tüm ilçe gelirine kalıcı <strong>+%25</strong></span>
+        <button id="btnSingleDistHireMgr" class="sal-btn" style="white-space:nowrap; font-size:11px; padding:5px 9px;" ${st.managerHired ? "disabled" : ""}>
+          ${st.managerHired ? "GÖREVDE ✓" : `Ata • ${mgrCost.toLocaleString("tr-TR")} ₺`}
+        </button>
+      </div>
+
+      ${actionHtml}
     `;
 
-    container.querySelectorAll(".world-city-node").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        selectedWorldCityId = btn.dataset.wcity;
-        if (helpers && helpers.sfx) helpers.sfx.tap();
-        renderWorldCitiesTab(container, data, helpers, onRefresh);
-      });
-    });
-
-    const bannerBtn = container.querySelector("#btnSetCityBanner");
-    if (bannerBtn && selState.unlocked) {
-      bannerBtn.addEventListener("click", () => {
-        v28.activeCityBanner = selDef.name;
-        if (helpers && helpers.sfx) helpers.sfx.perfectHit();
-        if (helpers && helpers.showToast) helpers.showToast(`📍 Aktif Şehir Odağı: ${selDef.emoji} ${selDef.name}!`);
-        if (helpers && helpers.saveGame) helpers.saveGame();
-        if (helpers && helpers.updateHUD) helpers.updateHUD();
-        renderWorldCitiesTab(container, data, helpers, onRefresh);
-      });
-    }
-
-    const mgrBtn = container.querySelector("#btnHireSubCityMgr");
-    if (mgrBtn && selState.unlocked && !selState.managerHired) {
-      const mgrCost = Math.round(selDef.basePlotCost * 1.4);
+    const mgrBtn = document.getElementById("btnSingleDistHireMgr");
+    if (mgrBtn && !st.managerHired) {
       mgrBtn.addEventListener("click", () => {
-        helpers.payForBusiness(mgrCost, `${selDef.name} Bölge Koordinatörü`, () => {
-          selState.managerHired = true;
-          helpers.sfx.perfectHit();
-          helpers.saveGame();
-          helpers.updateHUD();
-          renderWorldCitiesTab(container, data, helpers, onRefresh);
+        helpers.payForBusiness(mgrCost, `${cDef.name} İlçe Koordinatörü`, () => {
+          st.managerHired = true;
+          if (helpers.sfx) helpers.sfx.perfectHit();
+          if (helpers.showToast) helpers.showToast(`👔 ${cDef.name} İlçe Koordinatörü göreve başladı (+%25 gelir)!`);
+          if (helpers.saveGame) helpers.saveGame();
+          if (helpers.updateHUD) helpers.updateHUD();
+          openSingleDistrictPlotModal(cityId, pIdx, data, helpers);
         });
       });
     }
 
-    container.querySelectorAll(".subcity-buy-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const pIdx = Number(btn.dataset.pidx);
-        const pSt = selState.plots[pIdx];
-        const cost = Math.round(selDef.basePlotCost * (1 + pIdx * 0.22));
-        helpers.payForBusiness(cost, `${selDef.name} - ${SUBCITY_PLOTS[pIdx].name}`, () => {
+    const buyBtn = document.getElementById("btnBuySingleDistrictPlot");
+    if (buyBtn && !pSt.owned) {
+      buyBtn.addEventListener("click", () => {
+        helpers.payForBusiness(plotCost, `${cDef.name} - ${pDef.name}`, () => {
           pSt.owned = true;
-          if (pSt.rivalOwner) v28.rivalPlotsConquered = (v28.rivalPlotsConquered || 0) + 1;
-          helpers.sfx.perfectHit();
-          helpers.showToast(pSt.rivalOwner ? `⚔️ Rakip ${pSt.rivalOwner}'den araziyi satın aldın! Şimdi yapıyı seç!` : "🔑 Bölge arsası alındı! Şimdi yapıyı kur!");
-          helpers.saveGame();
-          helpers.updateHUD();
-          renderWorldCitiesTab(container, data, helpers, onRefresh);
+          if (pSt.rivalOwner) {
+            v28.rivalPlotsConquered = (v28.rivalPlotsConquered || 0) + 1;
+            data.reputation = Math.min(100, (data.reputation || 50) + 4);
+          }
+          if (helpers.sfx) helpers.sfx.perfectHit();
+          if (helpers.showToast) {
+            helpers.showToast(
+              pSt.rivalOwner
+                ? `⚔️ Rakip ${pSt.rivalOwner}'den arsa devralındı! Şimdi ilçeye özel 3B yapıyı seç!`
+                : "🔑 Arsa tapusu alındı! Şimdi kurulacak 3B tesisi seç!"
+            );
+          }
+          if (helpers.saveGame) helpers.saveGame();
+          if (helpers.updateHUD) helpers.updateHUD();
+          openSingleDistrictPlotModal(cityId, pIdx, data, helpers);
         });
       });
-    });
+    }
 
-    container.querySelectorAll(".subcity-build-btn").forEach((btn) => {
+    body.querySelectorAll(".single-dist-build-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const pIdx = Number(btn.dataset.pidx);
         const bKey = btn.dataset.bkey;
-        const pSt = selState.plots[pIdx];
-        const cost = Math.round(selDef.basePlotCost * (1 + pIdx * 0.22) * 0.5 * getBuildDiscountMult(data));
-        const ch = SUBCITY_BUILD_CHOICES.find((x) => x.key === bKey);
-        helpers.payForBusiness(cost, `${selDef.name} - ${ch.name}`, () => {
+        const ch = findDistrictBuildDef(cDef, bKey);
+        helpers.payForBusiness(buildCost, `${cDef.name} - ${ch.name}`, () => {
           pSt.builtKey = bKey;
           pSt.lvl = 1;
-          syncCityUnlocks(data);
-          helpers.sfx.perfectHit();
-          const nowComp = getSubCityCompletion(selState);
-          if (nowComp.completed && selIdx + 1 < SURROUNDING_CITIES.length) {
-            const nxt = SURROUNDING_CITIES[selIdx + 1];
-            addHeadline(v28, `📰 TARİHİ ZAFER: ${selDef.name} %100 tamamlandı, ${nxt.emoji} ${nxt.name} kapıları açıldı!`);
-            helpers.showToast(`🏆 ${selDef.name} %100 TAMAMLANDI! Sıradaki şehir açıldı: ${nxt.emoji} ${nxt.name}!`);
+          const nowComp = getSubCityCompletion(st);
+          if (helpers.sfx) helpers.sfx.perfectHit();
+          if (nowComp.completed) {
+            modal.classList.add("hidden");
+            addHeadline(v28, `📰 İLÇE TAMAMLANDI: ${cDef.emoji} ${cDef.name} 8/8 tamamlandı! Kuşbakışı haritadan yeni ilçe seç!`);
+            syncCityUnlocks(data, helpers);
           } else {
-            helpers.showToast(`${ch.emoji} ${ch.name} kuruldu!`);
+            if (helpers.showToast) helpers.showToast(`${ch.emoji} ${ch.name} 3B haritada yükseldi! (${nowComp.built}/8)`);
+            openSingleDistrictPlotModal(cityId, pIdx, data, helpers);
           }
-          helpers.saveGame();
-          helpers.updateHUD();
-          if (onRefresh) onRefresh();
-          else renderWorldCitiesTab(container, data, helpers, onRefresh);
+          if (helpers.saveGame) helpers.saveGame();
+          if (helpers.updateHUD) helpers.updateHUD();
         });
       });
     });
 
-    container.querySelectorAll(".subcity-up-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const pIdx = Number(btn.dataset.pidx);
-        const pSt = selState.plots[pIdx];
-        if (pSt.lvl >= 5) return;
-        const baseCost = Math.round(selDef.basePlotCost * (1 + pIdx * 0.22));
-        const upCost = Math.round(baseCost * 0.65 * pSt.lvl * getBuildDiscountMult(data));
-        helpers.payForBusiness(upCost, `${selDef.name} Tesis Büyütme`, () => {
+    const upBtn = document.getElementById("btnUpSingleDistrictPlot");
+    if (upBtn && pSt.owned && pSt.builtKey && pSt.lvl < 5) {
+      upBtn.addEventListener("click", () => {
+        helpers.payForBusiness(upCost, `${cDef.name} - ${bDef.name} Sv.${pSt.lvl + 1}`, () => {
           pSt.lvl += 1;
-          helpers.sfx.perfectHit();
-          helpers.saveGame();
-          helpers.updateHUD();
-          renderWorldCitiesTab(container, data, helpers, onRefresh);
+          if (helpers.sfx) helpers.sfx.perfectHit();
+          if (helpers.showToast) helpers.showToast(`⬆️ ${bDef.name} Sv.${pSt.lvl} seviyesine büyütüldü!`);
+          if (helpers.saveGame) helpers.saveGame();
+          if (helpers.updateHUD) helpers.updateHUD();
+          openSingleDistrictPlotModal(cityId, pIdx, data, helpers);
         });
+      });
+    }
+
+    const rstBtn = document.getElementById("btnResetSingleDistrictPlot");
+    if (rstBtn && pSt.owned && pSt.builtKey) {
+      rstBtn.addEventListener("click", () => {
+        pSt.builtKey = null;
+        pSt.lvl = 1;
+        if (helpers.sfx) helpers.sfx.tap();
+        if (helpers.saveGame) helpers.saveGame();
+        if (helpers.updateHUD) helpers.updateHUD();
+        openSingleDistrictPlotModal(cityId, pIdx, data, helpers);
+      });
+    }
+  }
+
+  // Menü sekmesinden satın alma tamamen kaldırıldı: Bu panel yalnız 3B harita kamerasına geçiş rehberidir!
+  function renderWorldCitiesTab(container, data, helpers) {
+    if (!container) return;
+    const v28 = ensureV28(data);
+    const tokens = getAvailableDistrictUnlockTokens(data);
+    const unlockedCount = getUnlockedSurroundingCount(data);
+    const completedCount = getCompletedSurroundingCount(data, v28);
+    const mainComp = window.ExtraLandsSystem
+      ? window.ExtraLandsSystem.getMainCityCompletion(data)
+      : { built: 1, total: 16, completed: false };
+
+    const jumpChips = SURROUNDING_CITIES.filter((c) => v28.surroundingCities[c.id] && v28.surroundingCities[c.id].unlocked)
+      .map((c) => {
+        const cComp = getSubCityCompletion(v28.surroundingCities[c.id]);
+        return `
+          <button class="sal-btn jump-3d-dist-btn" data-cid="${c.id}" style="font-size:11.5px; padding:7px 10px;">
+            ${c.emoji} ${c.name} (${cComp.built}/8) ➔
+          </button>
+        `;
+      })
+      .join("");
+
+    container.innerHTML = `
+      <div class="rep-section" style="border-color:#facc15; text-align:center; padding:14px;">
+        <h4 style="color:#fde047; margin-bottom:6px;">🗺️ 3B BÜYÜKŞEHİR İL HARİTASI (11 İLÇE)</h4>
+        <p style="font-size:12px; color:#e2e8f0; margin-bottom:10px;">
+          Tüm ilçeler ve arsalar doğrudan <strong>3 boyutlu harita üzerinde</strong> yer alır. Menüden satın alma yoktur; haritada ilçeye ve arsaya dokunarak işlem yapılır!
+        </p>
+        <div class="mall-summary-bar" style="margin-bottom:10px;">
+          <div class="mall-stat-pill"><span class="lbl">⛽ 1. İLÇE</span><span class="val">${mainComp.built}/16</span></div>
+          <div class="mall-stat-pill"><span class="lbl">🔓 AÇIK İLÇE</span><span class="val" style="color:#38bdf8;">${1 + unlockedCount}/11</span></div>
+          <div class="mall-stat-pill"><span class="lbl">💰 İLÇELER GELİR</span><span class="val" style="color:#4ade80;">+${calcMultiCityCycleIncome(data).toLocaleString("tr-TR")} ₺</span></div>
+        </div>
+        ${
+          tokens > 0
+            ? `<div style="background:rgba(234,179,8,0.2); border:1.5px solid #facc15; border-radius:10px; padding:8px; color:#fef08a; font-size:12px; font-weight:900; margin-bottom:10px;">
+                🎉 YENİ İLÇE KİLİT HAKKIN HAZIR! Kuşbakışı haritayı açıp istediğin kilitli ilçenin üstüne dokun!
+              </div>`
+            : `<div style="font-size:11px; color:#94a3b8; margin-bottom:10px;">
+                Tamamlanan Komşu İlçe: ${completedCount}/10 • Bir ilçedeki tüm yapıları %100 bitirince harita otomatik kuşbakışı açılır!
+              </div>`
+        }
+        <button id="btnOpen3DBirdseyeNow" class="v32-btn gold" style="padding:12px; font-size:13.5px; margin-bottom:8px;">
+          🦅 3B KUŞBAKIŞI İL HARİTASINA GEÇ
+        </button>
+        <div style="display:flex; flex-wrap:wrap; gap:6px; justify-content:center;">
+          <button id="btnJumpMainDistrict3D" class="sal-btn" style="font-size:11.5px; padding:7px 10px; border-color:#facc15; color:#fde047;">
+            ⛽ 1. Sahil &amp; Otoyol İlçesi ➔
+          </button>
+          ${jumpChips}
+        </div>
+      </div>
+    `;
+
+    const closeAllModals = () => {
+      ["landsDirectoryModal", "metropolisModal"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add("hidden");
+      });
+    };
+
+    const birdBtn = container.querySelector("#btnOpen3DBirdseyeNow");
+    if (birdBtn) {
+      birdBtn.addEventListener("click", () => {
+        closeAllModals();
+        if (window.Engine3D && window.Engine3D.enterProvinceBirdseyeMode) {
+          window.Engine3D.enterProvinceBirdseyeMode();
+        }
+        if (helpers && helpers.sfx) helpers.sfx.tap();
+      });
+    }
+
+    const mainBtn = container.querySelector("#btnJumpMainDistrict3D");
+    if (mainBtn) {
+      mainBtn.addEventListener("click", () => {
+        closeAllModals();
+        v28.activeCityBanner = "1. Sahil & Otoyol İlçesi";
+        if (window.Engine3D && window.Engine3D.focusDistrict) {
+          window.Engine3D.focusDistrict(0, 0);
+        }
+        if (helpers && helpers.updateHUD) helpers.updateHUD();
+      });
+    }
+
+    container.querySelectorAll(".jump-3d-dist-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const cDef = SURROUNDING_CITIES.find((c) => c.id === btn.dataset.cid);
+        if (!cDef) return;
+        closeAllModals();
+        v28.activeCityBanner = cDef.name;
+        if (window.Engine3D && window.Engine3D.focusDistrict) {
+          window.Engine3D.focusDistrict(cDef.wx, cDef.wz);
+        }
+        if (helpers && helpers.updateHUD) helpers.updateHUD();
       });
     });
   }
@@ -1119,12 +1410,59 @@ window.MetropolisV28 = (function () {
             campaignCost: 75000
           };
 
+      const metroSt = getMetroMayorStatus(data);
+
+      const metroCampaignHtml = !mStatus.elected
+        ? ""
+        : !metroSt.metroElected
+        ? `
+          <div class="rep-section" style="border-color:#facc15; background:linear-gradient(180deg, rgba(120,53,15,0.34), rgba(15,23,42,0.92)); margin-bottom:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+              <strong style="font-size:13px; color:#fde047;">👑 2. AŞAMA: BÜYÜKŞEHİR BELEDİYE BAŞKANLIĞI</strong>
+              <span class="shift-pill" style="color:#fef08a;">İl Oyu: %${metroSt.provSupport}</span>
+            </div>
+            <p style="font-size:11px; color:#e2e8f0; margin-bottom:6px;">
+              1. İlçe Belediye Başkanısın! Komşu ilçelerin kilidini açıp tesis kurdukça tüm ilde tanınırlığın artar ve <strong>${metroSt.incumbentMetroMayor}</strong> karşısında 11 ilçenin tamamını yöneten <strong>Büyükşehir Belediye Başkanı</strong> olabilirsin!
+            </p>
+            <div style="width:100%; height:9px; background:#1e293b; border-radius:999px; overflow:hidden; display:flex; margin-bottom:7px; border:1px solid #facc15;">
+              <div style="width:${metroSt.provSupport}%; background:linear-gradient(90deg,#f59e0b,#fde047);"></div>
+              <div style="width:${metroSt.rivalSup}%; background:#ef4444;"></div>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; font-size:11px; font-weight:800; margin-bottom:8px;">
+              <span style="color:#4ade80;">✅ 1. İlçe Belediye Başkanı</span>
+              <span style="color:${metroSt.distOk ? "#4ade80" : "#fca5a5"};">${metroSt.distOk ? "✅" : "⏳"} Açık Komşu İlçe ≥ 3 (${metroSt.unlockedOther}/3)</span>
+              <span style="color:${metroSt.repOk ? "#4ade80" : "#fca5a5"};">${metroSt.repOk ? "✅" : "⏳"} İtibar ≥ 88 (${Math.round(data.reputation || 50)})</span>
+              <span style="color:${metroSt.supOk ? "#4ade80" : "#fca5a5"};">${metroSt.supOk ? "✅" : "⏳"} İl Geneli Oy ≥ %51 (%${metroSt.provSupport})</span>
+            </div>
+            <button id="m28RunMetroMayorBtn" class="v32-btn ${metroSt.canRunMetro ? "gold" : "locked"}" ${metroSt.canRunMetro ? "" : "disabled"}>
+              ${metroSt.canRunMetro ? `👑 Büyükşehir Seçimine Gir & +350.000 ₺ Hazine Devral (${metroSt.campaignCost.toLocaleString("tr-TR")} ₺)` : "🔒 Önce Komşu İlçelerde Tanınırlığını Artır"}
+            </button>
+          </div>
+        `
+        : `
+          <div class="v32-sec-hdr">👑 11 İLÇE BÜYÜKŞEHİR MEGA PROJELERİ (BELEDİYE HAZİNESİNDEN)</div>
+          ${METRO_MEGA_PROJECTS.map((mp) => {
+            const done = !!(v28.mayor.metroProjects && v28.mayor.metroProjects[mp.key]);
+            return card({
+              emoji: mp.emoji,
+              title: mp.title,
+              gain: mp.gain,
+              desc: mp.desc,
+              done,
+              muni: true,
+              cls: "m28-metro-mega-btn",
+              attrs: `data-mpkey="${mp.key}"`,
+              btnText: done ? "11 İLÇEDE AKTİF ✓" : `🏛️ Büyükşehir Bütçesi • ${mp.cost.toLocaleString("tr-TR")} ₺`
+            });
+          }).join("")}
+        `;
+
       const mayorTopHtml = !mStatus.elected
         ? `
           <div class="rep-section" style="border-color:#facc15; margin-bottom:10px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-              <strong style="font-size:13.5px; color:#fde047;">🏛️ Görevdeki Başkan: ${mStatus.incumbentName}</strong>
-              <span class="shift-pill" style="color:#86efac;">Oyun: %${mStatus.support}</span>
+              <strong style="font-size:13px; color:#fde047;">🏛️ 1. AŞAMA: İLÇE BELEDİYE BAŞKANLIĞI (${mStatus.incumbentName})</strong>
+              <span class="shift-pill" style="color:#86efac;">İlçe Oyu: %${mStatus.support}</span>
             </div>
             <div style="width:100%; height:9px; background:#1e293b; border-radius:999px; overflow:hidden; display:flex; margin-bottom:7px; border:1px solid #475569;">
               <div style="width:${mStatus.support}%; background:linear-gradient(90deg,#22c55e,#4ade80);"></div>
@@ -1134,17 +1472,19 @@ window.MetropolisV28 = (function () {
               <span style="color:${mStatus.dayOk ? "#4ade80" : "#fca5a5"};">${mStatus.dayOk ? "✅" : "⏳"} Gün 8+ / 4 Arazi</span>
               <span style="color:${mStatus.repOk ? "#4ade80" : "#fca5a5"};">${mStatus.repOk ? "✅" : "⏳"} İtibar ≥ 75 (${Math.round(data.reputation || 50)})</span>
               <span style="color:${mStatus.monOk ? "#4ade80" : "#fca5a5"};">${mStatus.monOk ? "✅" : "⏳"} 1 Şehir Eseri</span>
-              <span style="color:${mStatus.supOk ? "#4ade80" : "#fca5a5"};">${mStatus.supOk ? "✅" : "⏳"} Halk Oyu ≥ %51</span>
+              <span style="color:${mStatus.supOk ? "#4ade80" : "#fca5a5"};">${mStatus.supOk ? "✅" : "⏳"} İlçe Oyu ≥ %51</span>
             </div>
             <button id="m28RunMayorBtn" class="v32-btn ${mStatus.canRun ? "gold" : "locked"}" ${mStatus.canRun ? "" : "disabled"}>
-              ${mStatus.canRun ? `🗳️ Seçime Gir & Hazinedeki ${Math.round(m.budget || 72000).toLocaleString("tr-TR")} ₺'yi Devral (${mStatus.campaignCost.toLocaleString("tr-TR")} ₺)` : "🔒 Önce 4 Adaylık Şartını Tamamla"}
+              ${mStatus.canRun ? `🗳️ 1. İlçe Seçimine Gir & ${Math.round(m.budget || 72000).toLocaleString("tr-TR")} ₺ Hazineyi Devral (${mStatus.campaignCost.toLocaleString("tr-TR")} ₺)` : "🔒 Önce 4 Adaylık Şartını Tamamla"}
             </button>
           </div>
         `
         : `
-          <div class="rep-section" style="border-color:#22c55e; background:rgba(20,83,45,0.28); margin-bottom:10px;">
+          <div class="rep-section" style="border-color:${metroSt.metroElected ? "#facc15" : "#22c55e"}; background:${metroSt.metroElected ? "rgba(113,63,18,0.28)" : "rgba(20,83,45,0.28)"}; margin-bottom:10px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-              <strong style="color:#4ade80; font-size:14px;">🏛️ BELEDİYE BÜTÇESİ &amp; VERGİ</strong>
+              <strong style="color:${metroSt.metroElected ? "#fde047" : "#4ade80"}; font-size:13.5px;">
+                ${metroSt.metroElected ? "👑 BÜYÜKŞEHİR HAZİNESİ (11 İLÇE)" : "🏛️ 1. İLÇE BELEDİYE BÜTÇESİ"}
+              </strong>
               <span class="shift-pill" style="color:#fde047; font-size:13px;">🏛️ ${Math.round(m.budget || 0).toLocaleString("tr-TR")} ₺</span>
             </div>
             <div class="mall-summary-bar" style="margin-bottom:7px;">
@@ -1152,7 +1492,7 @@ window.MetropolisV28 = (function () {
               <div class="mall-stat-pill"><span class="lbl">📊 DÖNGÜ GELİR</span><span class="val" style="color:#4ade80;">+${mf.netCycle.toLocaleString("tr-TR")} ₺</span></div>
               <div class="mall-stat-pill"><span class="lbl">🏛️ GÜNLÜK ÖDENEK</span><span class="val" style="color:#38bdf8;">+${mf.dailyGrantEst.toLocaleString("tr-TR")} ₺</span></div>
             </div>
-            <div style="font-size:11.5px; font-weight:900; color:#fde68a; margin-bottom:4px;">⚖️ Şehir Vergi Oranı:</div>
+            <div style="font-size:11.5px; font-weight:900; color:#fde68a; margin-bottom:4px;">⚖️ Vergi Oranı:</div>
             <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:5px; margin-bottom:6px;">
               ${(R29 ? R29.TAX_POLICIES : []).map((tp) => `
                 <button class="sal-btn m28-tax-btn ${m.taxPolicy === tp.key ? "active" : ""}" data-tkey="${tp.key}" style="font-size:11px; padding:6px 4px;">${tp.short}</button>
@@ -1163,6 +1503,8 @@ window.MetropolisV28 = (function () {
               <button id="m28GoServicesBtn" class="sal-btn" style="font-size:11px; padding:6px; border-color:#38bdf8; color:#bae6fd;">🚌 Kamu İşlerini Aç ➔</button>
             </div>
           </div>
+
+          ${metroCampaignHtml}
 
           <div class="v32-sec-hdr">📜 BAŞKANLIK KARARNAMELERİ</div>
           ${MAYOR_DECREES.map((d) => card({
@@ -1242,21 +1584,58 @@ window.MetropolisV28 = (function () {
       const runM = document.getElementById("m28RunMayorBtn");
       if (runM && mStatus.canRun) {
         runM.addEventListener("click", () => {
-          helpers.payForBusiness(mStatus.campaignCost, "Belediye Başkanlığı Seçim Kampanyası", () => {
+          helpers.payForBusiness(mStatus.campaignCost, "1. İlçe Belediye Başkanlığı Seçim Kampanyası", () => {
             v28.mayor.elected = true;
             if (v29 && v29.municipal) {
               v29.municipal.budget = Math.max(125000, Math.round((v29.municipal.budget || 72000) + 55000));
             }
             data.reputation = 100;
-            addHeadline(v28, `📰 SEÇİM ZAFERİ: ${brand} Patronu yeni Belediye Başkanı seçildi!`);
+            addHeadline(v28, `📰 SEÇİM ZAFERİ: ${brand} Patronu 1. İlçe Belediye Başkanı seçildi!`);
             helpers.sfx.stadiumGoal();
-            helpers.showToast("🏛️ BAŞKAN SEÇİLDİN! Belediye Hazinesi ve Kamu İşleri açıldı!");
+            helpers.showToast("🏛️ 1. İLÇE BELEDİYE BAŞKANI SEÇİLDİN! Artık komşu ilçelerde tanınıp Büyükşehir'e yürüyebilirsin!");
             helpers.saveGame();
             helpers.updateHUD();
             renderMetropolisModal(data, helpers);
           });
         });
       }
+
+      const runMetroM = document.getElementById("m28RunMetroMayorBtn");
+      if (runMetroM && metroSt.canRunMetro) {
+        runMetroM.addEventListener("click", () => {
+          helpers.payForBusiness(metroSt.campaignCost, "Büyükşehir Belediye Başkanlığı Seçim Kampanyası", () => {
+            v28.mayor.metroMayorElected = true;
+            if (v29 && v29.municipal) {
+              v29.municipal.budget = Math.round((v29.municipal.budget || 125000) + 350000);
+            }
+            data.reputation = 100;
+            addHeadline(v28, `📰 TARİHİ ZAFER: ${brand} Patronu 11 İlçenin 👑 BÜYÜKŞEHİR BELEDİYE BAŞKANI seçildi!`);
+            helpers.sfx.stadiumGoal();
+            helpers.showToast("👑 BÜYÜKŞEHİR BELEDİYE BAŞKANI OLDUN! +350.000 ₺ Büyükşehir Hazinesi ve 11 İlçe Mega Projeleri açıldı!");
+            helpers.saveGame();
+            helpers.updateHUD();
+            renderMetropolisModal(data, helpers);
+          });
+        });
+      }
+
+      body.querySelectorAll(".m28-metro-mega-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const mp = METRO_MEGA_PROJECTS.find((x) => x.key === btn.dataset.mpkey);
+          if (!mp || !v28.mayor.metroMayorElected || !R29) return;
+          if (!v28.mayor.metroProjects) v28.mayor.metroProjects = { metroLine: false, coastalHighway: false, megaDam: false };
+          if (v28.mayor.metroProjects[mp.key]) return;
+          R29.payFromMunicipalBudget(mp.cost, mp.title, data, helpers, () => {
+            v28.mayor.metroProjects[mp.key] = true;
+            addHeadline(v28, `📰 BÜYÜKŞEHİR YATIRIMI: "${mp.title}" 11 ilçede hizmete girdi!`);
+            helpers.sfx.stadiumGoal();
+            helpers.showToast(`${mp.emoji} ${mp.title} Büyükşehir Bütçesinden tamamlandı!`);
+            helpers.saveGame();
+            helpers.updateHUD();
+            renderMetropolisModal(data, helpers);
+          });
+        });
+      });
 
       body.querySelectorAll(".m28-tax-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -1612,8 +1991,8 @@ window.MetropolisV28 = (function () {
       ${flashHtml}
       ${rivalAttackHtml}
 
-      <button id="m28JumpWorldMapBtn" class="v32-btn muni" style="margin-bottom:10px; padding:11px; font-size:13.5px;">
-        🌍 1 MERKEZ + 10 KOMŞU ŞEHİR HARİTASINI AÇ ➔
+      <button id="m28JumpWorldMapBtn" class="v32-btn gold" style="margin-bottom:10px; padding:11px; font-size:13.5px;">
+        🦅 3B KUŞBAKIŞI İL HARİTASINI AÇ (11 İLÇE) ➔
       </button>
 
       <div class="v32-sec-hdr">⭐ ÖZEL BAŞ MÜDÜRLER</div>
@@ -1691,7 +2070,11 @@ window.MetropolisV28 = (function () {
 
     document.getElementById("m28JumpWorldMapBtn").addEventListener("click", () => {
       document.getElementById("metropolisModal").classList.add("hidden");
-      if (helpers.openWorldCitiesMap) helpers.openWorldCitiesMap();
+      if (window.Engine3D && window.Engine3D.enterProvinceBirdseyeMode) {
+        window.Engine3D.enterProvinceBirdseyeMode();
+      } else if (helpers.openWorldCitiesMap) {
+        helpers.openWorldCitiesMap();
+      }
     });
 
     document.getElementById("m28ExportSaveBtn").addEventListener("click", () => {
@@ -1749,6 +2132,7 @@ window.MetropolisV28 = (function () {
     const v28 = ensureV28(data);
     return {
       v28,
+      unlockTokens: getAvailableDistrictUnlockTokens(data),
       tram: v28.tram.unlocked ? liveTram : null,
       couriers: liveCouriers,
       rallyCars: liveRallyCars,
@@ -1765,12 +2149,19 @@ window.MetropolisV28 = (function () {
 
   return {
     SURROUNDING_CITIES,
+    SUBCITY_PLOTS,
+    METRO_MEGA_PROJECTS,
     CIVIC_MONUMENTS,
     createDefaultV28,
     mergeV28,
     ensureV28,
     calcSupplyChainSynergies,
     syncCityUnlocks,
+    getAvailableDistrictUnlockTokens,
+    getMetroMayorStatus,
+    getDistrictBuildChoices,
+    findDistrictBuildDef,
+    getSubCityCompletion,
     getUnlockedSurroundingCount,
     getCompletedSurroundingCount,
     calcMultiCityCycleIncome,
@@ -1780,6 +2171,8 @@ window.MetropolisV28 = (function () {
     getBuildDiscountMult,
     getUtilityDiscountMult,
     onRivalPlotConquered,
+    handleDistrictMapTap,
+    openSingleDistrictPlotModal,
     refreshCarLot,
     replaceSoldCar,
     updateV28,

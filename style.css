@@ -2481,3 +2481,38 @@ html, body {
   box-shadow: none;
   cursor: default;
 }
+
+/* =========================================================================
+   v33.0 — 3B KUŞBAKIŞI İL HARİTASI BİLGİ BANDI & AÇIK İLÇE ŞERİT ÇİPLERİ
+   ========================================================================= */
+.birdseye-province-banner {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 28;
+  width: 94%;
+  max-width: 416px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.96), rgba(9, 13, 26, 0.97));
+  border: 2px solid #facc15;
+  border-radius: 14px;
+  padding: 8px 11px;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.birdseye-province-banner.hidden {
+  display: none !important;
+}
+.birdseye-province-banner.unlock-ready {
+  border-color: #fef08a;
+  background: linear-gradient(180deg, rgba(113, 63, 18, 0.96), rgba(15, 23, 42, 0.97));
+  box-shadow: 0 0 22px rgba(250, 204, 21, 0.55);
+}
+.district-jump-chip {
+  border-color: #facc15 !important;
+  background: linear-gradient(180deg, #1e3a8a, #0f172a) !important;
+  color: #fef08a !important;
+}

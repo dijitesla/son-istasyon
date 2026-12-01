@@ -359,12 +359,14 @@ window.RealCityV29 = (function () {
   }
 
   function getPlayerStage(data) {
+    const metroMayorElected = !!(data.empire && data.empire.v28 && data.empire.v28.mayor && data.empire.v28.mayor.metroMayorElected);
+    if (metroMayorElected) return { num: 5, badge: "👑 Aşama 5: Büyükşehir Belediye Başkanı" };
     const mayorElected = !!(data.empire && data.empire.v28 && data.empire.v28.mayor && data.empire.v28.mayor.elected);
-    if (mayorElected) return { num: 4, badge: "🏛️ Aşama 4: Belediye Başkanı & İmparator" };
+    if (mayorElected) return { num: 4, badge: "🏛️ Aşama 4: 1. İlçe Belediye Başkanı" };
     const lands = getOwnedLandCount(data);
     const rep = data.reputation || 50;
     const day = data.dayNumber || 1;
-    if (lands >= 3 || day >= 5 || rep >= 68) return { num: 3, badge: "🏢 Aşama 3: Şehir Holdingi" };
+    if (lands >= 3 || day >= 5 || rep >= 68) return { num: 3, badge: "🏢 Aşama 3: İlçe Holdingi" };
     if (lands >= 2 || day >= 3 || rep >= 55 || (data.pumpsUnlocked || 1) >= 3) return { num: 2, badge: "🏗️ Aşama 2: Tüccar & Müteahhit" };
     return { num: 1, badge: "⛽ Aşama 1: İstasyon & Esnaf" };
   }
@@ -499,6 +501,16 @@ window.RealCityV29 = (function () {
     if (v28.tram && v28.tram.unlocked) pop += 14000 + (v28.tram.lvl || 1) * 3500;
     if (m.cableCarUnlocked) pop += 12000;
     if (m.bayBridgeUnlocked) pop += 26000;
+    if (v28.mayor && v28.mayor.metroMayorElected && v28.surroundingCities) {
+      Object.values(v28.surroundingCities).forEach((sc) => {
+        if (sc && sc.unlocked) {
+          pop += 18500;
+          if (Array.isArray(sc.plots)) {
+            pop += sc.plots.filter((p) => p && p.owned && p.builtKey).length * 2600;
+          }
+        }
+      });
+    }
     return Math.round(pop);
   }
 
@@ -520,9 +532,19 @@ window.RealCityV29 = (function () {
     const pol = getTaxPolicyDef(v29);
     const pop = calcCityPopulation(data);
 
-    // 1) Emlak & Çevre Temizlik Vergisi (Nüfus + Araziler + Konutlar + Kentsel Dönüşüm)
+    const v28 = emp.v28 || {};
+    const isMetroMayor = !!(v28.mayor && v28.mayor.metroMayorElected);
+    const unlockedOtherCount =
+      window.MetropolisV28 && window.MetropolisV28.getUnlockedSurroundingCount
+        ? window.MetropolisV28.getUnlockedSurroundingCount(data)
+        : 0;
+    const metroScale = isMetroMayor ? 1.0 + unlockedOtherCount * 0.35 : 1.0;
+
+    // 1) Emlak & Çevre Temizlik Vergisi (Nüfus + Araziler + Konutlar + Kentsel Dönüşüm + Büyükşehir İlçeleri)
     const propTax = Math.round(
-      (280 + (pop / 1000) * 14 + getOwnedLandCount(data) * 85 + (m.urbanRenewalLvl || 0) * 120) * pol.taxMult
+      (280 + (pop / 1000) * 14 + getOwnedLandCount(data) * 85 + (m.urbanRenewalLvl || 0) * 120) *
+        pol.taxMult *
+        metroScale
     );
 
     // 2) Esnaf Ruhsat, İlan, Otogar Peron & OSB Harçları
@@ -537,10 +559,11 @@ window.RealCityV29 = (function () {
         (v29.otogar && v29.otogar.unlocked ? 130 : 0) +
         (v29.autoIndustry.unlocked ? 140 : 0) +
         (v29.media.billboards || 0) * 40) *
-        pol.taxMult
+        pol.taxMult *
+        metroScale
     );
 
-    // 3) Belediye Kamu İşletme & Ceza Gelirleri (Otobüs, Köprü, Teleferik, Elektrik/Su, Radar & Yediemin!)
+    // 3) Belediye Kamu İşletme & Ceza Gelirleri (Otobüs, Köprü, Teleferik, Elektrik/Su, Radar & Yediemin + Büyükşehir Mega Projeleri!)
     let transitAndUtil = 0;
     if (m.busCount > 0) transitAndUtil += m.busCount * 145;
     if (m.garbageTrucks > 0 && m.recyclingPlant) transitAndUtil += m.garbageTrucks * 165;
@@ -559,6 +582,10 @@ window.RealCityV29 = (function () {
     if (m.bayBridgeUnlocked) {
       transitAndUtil += 1180;
     }
+    if (isMetroMayor && v28.mayor && v28.mayor.metroProjects) {
+      if (v28.mayor.metroProjects.metroLine) transitAndUtil += 920;
+      if (v28.mayor.metroProjects.megaDam) transitAndUtil += 1650;
+    }
 
     // 4) Belediye Hizmet & Personel Bakım Gideri
     const maintOut =
@@ -572,7 +599,7 @@ window.RealCityV29 = (function () {
 
     const taxTotal = propTax + bizTax;
     const netCycle = Math.max(120, taxTotal + transitAndUtil - maintOut);
-    const dailyGrantEst = Math.round(2500 + (pop / 1000) * 75);
+    const dailyGrantEst = Math.round((2500 + (pop / 1000) * 75) * metroScale);
 
     return {
       pop,

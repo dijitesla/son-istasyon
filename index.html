@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./assets/app-icon.png" type="image/png" />
   <link rel="apple-touch-icon" href="./assets/app-icon.png" />
-  <link rel="stylesheet" href="./style.css?v=32.0" />
+  <link rel="stylesheet" href="./style.css?v=33.0" />
 </head>
 <body>
   <main class="phone-stage">
@@ -19,9 +19,9 @@
     <!-- YENİ NESİL SİNEMATİK AÇILIŞ EKRANI (v32.0 — ŞEHİR PATRONU) -->
     <section id="startScreen" class="start-screen">
       <div class="splash-top">
-        <div class="splash-eyebrow">✦ 3D İŞLETME, ŞEHİR &amp; HOLDİNG SİMÜLASYONU ✦</div>
+        <div class="splash-eyebrow">✦ 3D İŞLETME, 11 İLÇE &amp; BÜYÜKŞEHİR SİMÜLASYONU ✦</div>
         <h1 class="splash-logo">ŞEHİR PATRONU</h1>
-        <p class="splash-tagline">Küçük İstasyondan 16 Arazi ve 11 Şehre Hükmet!</p>
+        <p class="splash-tagline">İstasyondan Başla, 11 İlçeye ve Büyükşehir Başkanlığına Yüksel!</p>
       </div>
 
       <div class="splash-spacer"></div>
@@ -29,8 +29,8 @@
       <div class="splash-bottom">
         <div class="splash-chips">
           <span class="splash-chip">⛽ Gerçekçi 3D İşletme</span>
-          <span class="splash-chip">🏙️ 16 Arazi &amp; 11 Şehir</span>
-          <span class="splash-chip">🏆 Holding &amp; Belediye</span>
+          <span class="splash-chip">🦅 11 İlçe 3B Harita</span>
+          <span class="splash-chip">👑 Büyükşehir Başkanı</span>
         </div>
 
         <button id="startGameBtn" class="splash-cta-primary">
@@ -99,7 +99,7 @@
         <button class="land-chip" data-land="port">⚓ Liman</button>
       </div>
       <button id="btnNextLand" class="ribbon-arrow" title="Sonraki Arazi">▶</button>
-      <button id="openLandsDirBtn" class="ribbon-map-btn" title="10 Arazi Genel Haritası">🗺️</button>
+      <button id="openLandsDirBtn" class="ribbon-map-btn" title="🦅 11 İlçe Kuşbakışı İl Haritası">🗺️</button>
     </nav>
 
     <!-- GENİŞ GERÇEK İZOMETRİK 3D HARİTA ALANI + YÜZEN CAM AKSİYON BUTONLARI -->
@@ -107,6 +107,15 @@
       <canvas id="threeCanvas" class="three-canvas"></canvas>
       <canvas id="hudOverlayCanvas" class="hud-overlay-canvas"></canvas>
       <canvas id="stationCanvas" class="fallback-canvas"></canvas>
+
+      <!-- 🦅 3B KUŞBAKIŞI İL HARİTASI ÜST BİLGİ BANDI (Menüsüz Doğrudan Harita Seçimi!) -->
+      <div id="birdseyeProvinceBanner" class="birdseye-province-banner hidden">
+        <div style="font-size:11px; line-height:1.3; color:#f8fafc;">
+          <strong id="birdseyeBannerTitle" style="color:#fde047; display:block; font-size:12px;">🦅 11 İLÇE KUŞBAKIŞI İL HARİTASI</strong>
+          <span id="birdseyeBannerSub" style="color:#cbd5e1;">Açık ilçeye dokunup in; tüm tamamlanan ilçelerin çalışmaya devam eder!</span>
+        </div>
+        <button id="birdseyeExitBtn" class="sal-btn" style="white-space:nowrap; font-size:11px; padding:6px 9px; border-color:#38bdf8; color:#bae6fd;">⬇ İlçeye İn</button>
+      </div>
 
       <!-- Sol Üst Kuşbakışı Şehir Radarı (Mini Harita — Tek Dokunuşla Bölgeye Uçuş!) -->
       <div id="miniRadarBox" class="mini-radar-box">
@@ -501,9 +510,9 @@
           </button>
           <div class="qmenu-section-hdr">🌍 HARİTA &amp; ÖZEL BÖLGELER</div>
           <button id="quickOpenWorldBtn" class="qmenu-card qm-gold">
-            <span class="fab-ico">🌍</span>
-            <strong class="fab-lbl">16 Arazi &amp; 11 Şehir</strong>
-            <small>Tüm arsalar ve komşu şehirler</small>
+            <span class="fab-ico">🦅</span>
+            <strong class="fab-lbl">11 İlçe Kuşbakışı Harita</strong>
+            <small>3B haritadan ilçe ve arsa seç</small>
           </button>
           <button id="cityDistrictBtn" class="qmenu-card qm-blue">
             <span class="fab-ico">⚓</span>
@@ -535,21 +544,21 @@
     </div>
   </main>
 
-  <script src="./lib/three.min.js?v=32.0"></script>
-  <script src="./audio.js?v=32.0"></script>
-  <script src="./visuals.js?v=32.0"></script>
-  <script src="./map_renderer.js?v=32.0"></script>
-  <script src="./story_events.js?v=32.0"></script>
-  <script src="./land3.js?v=32.0"></script>
-  <script src="./lands_4_10.js?v=32.0"></script>
-  <script src="./holding_v16.js?v=32.0"></script>
-  <script src="./mechanics_v23.js?v=32.0"></script>
-  <script src="./city_v24.js?v=32.0"></script>
-  <script src="./metropolis_v28.js?v=32.0"></script>
-  <script src="./realcity_v29.js?v=32.0"></script>
-  <script src="./empire.js?v=32.0"></script>
-  <script src="./custom_models3d.js?v=32.0"></script>
-  <script src="./engine3d.js?v=32.0"></script>
-  <script src="./game.js?v=32.0"></script>
+  <script src="./lib/three.min.js?v=33.0"></script>
+  <script src="./audio.js?v=33.0"></script>
+  <script src="./visuals.js?v=33.0"></script>
+  <script src="./map_renderer.js?v=33.0"></script>
+  <script src="./story_events.js?v=33.0"></script>
+  <script src="./land3.js?v=33.0"></script>
+  <script src="./lands_4_10.js?v=33.0"></script>
+  <script src="./holding_v16.js?v=33.0"></script>
+  <script src="./mechanics_v23.js?v=33.0"></script>
+  <script src="./city_v24.js?v=33.0"></script>
+  <script src="./metropolis_v28.js?v=33.0"></script>
+  <script src="./realcity_v29.js?v=33.0"></script>
+  <script src="./empire.js?v=33.0"></script>
+  <script src="./custom_models3d.js?v=33.0"></script>
+  <script src="./engine3d.js?v=33.0"></script>
+  <script src="./game.js?v=33.0"></script>
 </body>
 </html>

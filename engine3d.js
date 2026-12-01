@@ -50,11 +50,12 @@ window.Engine3D = (function () {
   let fillLight = null;
   let fog = null;
 
-  // Gerçek SimCity / Açık Dünya Serbest 360° & İki Parmak Çoklu Dokunmatik Kamera!
+  // Gerçek SimCity / Açık Dünya Serbest 360° & İki Parmak Çoklu Dokunmatik Kamera + 11 İlçe Kuşbakışı!
   const ELEV_PRESETS = [
     { name: "İzometrik 3D", dist: 92, height: 74, radius: 118, pitch: 0.68, lookZ: 0.5 },
     { name: "Yakın Sokak 3D", dist: 62, height: 44, radius: 76, pitch: 0.61, lookZ: 2.0 },
-    { name: "Tüm Şehir", dist: 272, height: 214, radius: 346, pitch: 0.67, lookZ: -2.0 }
+    { name: "1. İlçe Görünümü", dist: 272, height: 214, radius: 346, pitch: 0.67, lookZ: -2.0 },
+    { name: "🦅 11 İlçe Kuşbakışı", dist: 960, height: 920, radius: 1160, pitch: 1.15, lookZ: 0.0 }
   ];
   let elevIdx = 0;
   let yawIndex = 0; // 0..3 -> 4 İzometrik köşe (veya 360° serbest açı!)
@@ -150,6 +151,12 @@ window.Engine3D = (function () {
   let trafficRadarGroup = null;
   let plazaScreenGroup = null;
   let healthNetGroup = null;
+  let provinceDistrictsGroup = null;
+  const districtGroups = {};
+  const districtSigs = {};
+  const districtWindRotors = {};
+  const districtUnlockHalos = {};
+  const provinceCars = [];
 
   // =========================================================================
   // PROSEDÜREL HD DOKU, GEOMETRİ ÖNBELLEĞİ & TABELA ÜRETİCİ (KRİSTAL NETLİK!)
@@ -529,8 +536,8 @@ window.Engine3D = (function () {
     fog = new THREE.FogExp2("#6b9ac4", 0.00058);
     scene.fog = fog;
 
-    // DAR FOV (28°) + GENİŞ GÖRÜŞ MESAFESİ (980) = KUZEY MALİKANE + 10 ARAZİ + GÜNEY DENİZ TEK EKRANDA NET!
-    camera = new THREE.PerspectiveCamera(28, 1, 1, 980);
+    // DAR FOV (28°) + GENİŞ İL HARİTASI GÖRÜŞ MESAFESİ (3200) = 11 İLÇE + KUZEY YAYLALAR + GÜNEY DENİZ NET!
+    camera = new THREE.PerspectiveCamera(28, 1, 1.5, 3200);
 
     // 3 Noktalı Gerçekçi Güneş & Atmosfer Işıklandırması (1536px Keskin Gölge + 60 FPS!)
     hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3f4756, 1.05);
@@ -656,6 +663,32 @@ window.Engine3D = (function () {
       });
     }
 
+    // İlçeler Arası Otoyollarda Akan 14 Bölgesel Araç & Tır
+    provinceCars.length = 0;
+    const pCorridors = [
+      { axis: "x", fixed: 9, min: -355, max: 355 },
+      { axis: "x", fixed: -235, min: -305, max: 305 },
+      { axis: "x", fixed: -365, min: -305, max: 305 },
+      { axis: "z", fixed: -288, min: -365, max: 18 },
+      { axis: "z", fixed: 288, min: -365, max: 18 }
+    ];
+    for (let pi = 0; pi < 14; pi++) {
+      const cor = pCorridors[pi % pCorridors.length];
+      const dir = pi % 2 === 0 ? 1 : -1;
+      const pos = cor.min + ((pi * 57) % Math.max(40, cor.max - cor.min));
+      provinceCars.push({
+        axis: cor.axis,
+        fixed: cor.fixed + (dir > 0 ? 1.7 : -1.7),
+        min: cor.min,
+        max: cor.max,
+        pos,
+        dir,
+        speed: 18 + (pi % 4) * 4,
+        color: bCols[(pi + 2) % bCols.length],
+        shape: pi % 3 === 0 ? "truck" : pi % 5 === 0 ? "bus" : "sedan"
+      });
+    }
+
     raycaster = new THREE.Raycaster();
     groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     ndcVec = new THREE.Vector2();
@@ -700,6 +733,49 @@ window.Engine3D = (function () {
     if (!ready || !canvasEl) return { landId: "station", x: 240, y: 310 };
     const hit = new THREE.Vector3();
     if (intersectGround(clientX, clientY, hit)) {
+      // 1) Önce 10 Komşu İlçeden birinin sınırlarına dokunuldu mu kontrol et!
+      if (window.MetropolisV28 && Array.isArray(window.MetropolisV28.SURROUNDING_CITIES)) {
+        const cities = window.MetropolisV28.SURROUNDING_CITIES;
+        const subPlots = window.MetropolisV28.SUBCITY_PLOTS || [];
+        for (let ci = 0; ci < cities.length; ci++) {
+          const c = cities[ci];
+          if (Math.abs(hit.x - c.wx) <= 68 && Math.abs(hit.z - c.wz) <= 40) {
+            let bestPlotIdx = -1;
+            let bestPDist = Infinity;
+            for (let pi = 0; pi < subPlots.length; pi++) {
+              const sp = subPlots[pi];
+              const pd = Math.hypot(hit.x - (c.wx + sp.dx), hit.z - (c.wz + sp.dz));
+              if (pd < bestPDist) {
+                bestPDist = pd;
+                bestPlotIdx = pi;
+              }
+            }
+            return {
+              districtId: c.id,
+              plotIdx: bestPDist <= 26 ? bestPlotIdx : 0,
+              landId: null,
+              x: 240,
+              y: 310,
+              wx: hit.x,
+              wz: hit.z
+            };
+          }
+        }
+      }
+
+      // 2) Kuşbakışı İl Haritası modundayken 1. İlçenin üstüne dokunulursa kamerayı 1. İlçeye indir!
+      if (elevIdx === 3 && Math.abs(hit.x) <= 215 && hit.z >= -138 && hit.z <= 118) {
+        return {
+          districtId: "main",
+          plotIdx: -1,
+          landId: "station",
+          x: 240,
+          y: 310,
+          wx: hit.x,
+          wz: hit.z
+        };
+      }
+
       let bestId = "station";
       let bestDist = Infinity;
       for (let i = 0; i < LAND_IDS.length; i++) {
@@ -775,8 +851,8 @@ window.Engine3D = (function () {
     const sinY = Math.sin(curYaw);
     const worldDx = (-dxPx * cosY - dyPx * sinY) * f;
     const worldDz = (dxPx * sinY - dyPx * cosY) * f;
-    targetPanX = Math.max(-192, Math.min(192, targetPanX + worldDx));
-    targetPanZ = Math.max(-122, Math.min(116, targetPanZ + worldDz));
+    targetPanX = Math.max(-390, Math.min(390, targetPanX + worldDx));
+    targetPanZ = Math.max(-415, Math.min(118, targetPanZ + worldDz));
   }
 
   // Parmağın altındaki zemin noktasını 1:1 parmağa kilitleyen hassas kaydırma!
@@ -784,23 +860,81 @@ window.Engine3D = (function () {
     lastUserInputMs = performance.now();
     const hPrev = new THREE.Vector3();
     const hCur = new THREE.Vector3();
+    const maxStep = elevIdx === 3 ? 65 : 28;
     if (intersectGround(prevX, prevY, hPrev) && intersectGround(curX, curY, hCur)) {
-      const worldDx = Math.max(-24, Math.min(24, hPrev.x - hCur.x));
-      const worldDz = Math.max(-24, Math.min(24, hPrev.z - hCur.z));
-      targetPanX = Math.max(-192, Math.min(192, targetPanX + worldDx));
-      targetPanZ = Math.max(-122, Math.min(116, targetPanZ + worldDz));
+      const worldDx = Math.max(-maxStep, Math.min(maxStep, hPrev.x - hCur.x));
+      const worldDz = Math.max(-maxStep, Math.min(maxStep, hPrev.z - hCur.z));
+      targetPanX = Math.max(-390, Math.min(390, targetPanX + worldDx));
+      targetPanZ = Math.max(-415, Math.min(118, targetPanZ + worldDz));
     } else {
       panBy(curX - prevX, curY - prevY);
     }
+  }
+
+  function emitBirdseyeEvent() {
+    try {
+      window.dispatchEvent(new CustomEvent("provinceBirdseyeChanged", { detail: { active: elevIdx === 3 } }));
+    } catch (_) {}
+  }
+
+  function isBirdseyeMode() {
+    return elevIdx === 3;
+  }
+
+  function enterProvinceBirdseyeMode() {
+    streetModeOn = false;
+    const stBtn = document.getElementById("btnStreetView");
+    if (stBtn) stBtn.classList.remove("street-on");
+    elevIdx = 3;
+    targetPitch = ELEV_PRESETS[3].pitch;
+    targetYaw = 0;
+    targetPanX = 0;
+    targetPanZ = -155;
+    targetZoom = 1.0;
+    emitBirdseyeEvent();
+    return ELEV_PRESETS[3].name;
+  }
+
+  function focusDistrict(wx, wz) {
+    streetModeOn = false;
+    const stBtn = document.getElementById("btnStreetView");
+    if (stBtn) stBtn.classList.remove("street-on");
+    elevIdx = 0;
+    targetPitch = ELEV_PRESETS[0].pitch;
+    targetYaw = YAW_ANGLES[yawIndex];
+    if (wx === 0 && wz === 0) {
+      targetPanX = LAND_LAYOUT.station.ox;
+      targetPanZ = LAND_LAYOUT.station.oz;
+      targetZoom = 1.0;
+    } else {
+      targetPanX = Math.max(-390, Math.min(390, wx));
+      targetPanZ = Math.max(-415, Math.min(118, wz));
+      targetZoom = 1.24;
+    }
+    emitBirdseyeEvent();
+  }
+
+  function focusWorldPoint(wx, wz) {
+    if (elevIdx === 2 || elevIdx === 3) {
+      elevIdx = 0;
+      targetPitch = ELEV_PRESETS[0].pitch;
+      targetYaw = YAW_ANGLES[yawIndex];
+      emitBirdseyeEvent();
+    }
+    targetPanX = Math.max(-390, Math.min(390, wx));
+    targetPanZ = Math.max(-415, Math.min(118, wz));
+    if (targetZoom > 1.3) targetZoom = 1.02;
   }
 
   function focusLand(landId, instant = false) {
     const L = LAND_LAYOUT[landId] || LAND_LAYOUT.station;
     targetPanX = L.ox;
     targetPanZ = L.oz;
-    if (elevIdx === 2) {
+    if (elevIdx === 2 || elevIdx === 3) {
       elevIdx = 0;
       targetPitch = ELEV_PRESETS[0].pitch;
+      targetYaw = YAW_ANGLES[yawIndex];
+      emitBirdseyeEvent();
     }
     if (targetZoom > 1.35) targetZoom = 1.0;
     if (instant) {
@@ -812,9 +946,12 @@ window.Engine3D = (function () {
   }
 
   function followWorldPos(wx, wz) {
-    targetPanX = Math.max(-190, Math.min(190, wx));
-    targetPanZ = Math.max(-116, Math.min(108, wz));
-    if (elevIdx === 2) elevIdx = 0;
+    targetPanX = Math.max(-390, Math.min(390, wx));
+    targetPanZ = Math.max(-415, Math.min(118, wz));
+    if (elevIdx === 2 || elevIdx === 3) {
+      elevIdx = 0;
+      emitBirdseyeEvent();
+    }
     if (targetZoom > 1.15) targetZoom = 0.88;
   }
 
@@ -871,7 +1008,15 @@ window.Engine3D = (function () {
       targetPanX = 0;
       targetPanZ = 0;
       targetZoom = 1.08;
+    } else if (elevIdx === 3) {
+      targetYaw = 0;
+      targetPanX = 0;
+      targetPanZ = -155;
+      targetZoom = 1.0;
+    } else if (targetYaw === 0) {
+      targetYaw = YAW_ANGLES[yawIndex];
     }
+    emitBirdseyeEvent();
     return ELEV_PRESETS[elevIdx].name;
   }
 
@@ -990,12 +1135,12 @@ window.Engine3D = (function () {
   function buildUnifiedWorldBase() {
     const group = worldBaseGroup;
     roadMaterials = [];
-    // Doğal Gerçekçi Çayır & Toprak Zemin (4 Mevsime göre renk değiştirir!)
-    const grassTex = createNoiseTexture("#3a5933", "rgba(180,205,130,0.06)", "rgba(25,38,18,0.1)", 52, 34, "world_grass_2x5");
+    // Doğal Gerçekçi Çayır & Toprak Zemin (11 İlçenin Tamamını Kapsayan İl Coğrafyası!)
+    const grassTex = createNoiseTexture("#3a5933", "rgba(180,205,130,0.06)", "rgba(25,38,18,0.1)", 92, 76, "world_grass_2x5");
     mainTerrainMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95, metalness: 0.02 });
-    const terrain = new THREE.Mesh(new THREE.PlaneGeometry(780, 520), mainTerrainMat);
+    const terrain = new THREE.Mesh(new THREE.PlaneGeometry(1360, 1160), mainTerrainMat);
     terrain.rotation.x = -Math.PI / 2;
-    terrain.position.y = -0.1;
+    terrain.position.set(0, -0.1, -140);
     terrain.receiveShadow = true;
     group.add(terrain);
 
@@ -1070,12 +1215,12 @@ window.Engine3D = (function () {
       group.add(hillRoad);
     });
 
-    // Güney Altın Kumsal Şeridi + Sahil Taş Kordonu + Masmavi Deniz!
-    const promenade = box(440, 0.22, 2.8, "#e2e8f0", { rough: 0.65, shadow: false });
+    // Güney Altın Kumsal Şeridi + Sahil Taş Kordonu + Masmavi Deniz (Batı Liman & Doğu Plaj İlçelerine Kadar Uzanır!)
+    const promenade = box(860, 0.22, 2.8, "#e2e8f0", { rough: 0.65, shadow: false });
     promenade.position.set(0, 0.05, 77.6);
-    const sandBeach = box(780, 0.14, 7.5, "#fde68a", { rough: 0.92, shadow: false });
+    const sandBeach = box(1360, 0.14, 7.5, "#fde68a", { rough: 0.92, shadow: false });
     sandBeach.position.set(0, -0.04, 81.2);
-    const seaTex = createNoiseTexture("#0284c7", "rgba(186,230,253,0.22)", "rgba(3,105,161,0.32)", 28, 18, "world_sea_v24");
+    const seaTex = createNoiseTexture("#0284c7", "rgba(186,230,253,0.22)", "rgba(3,105,161,0.32)", 46, 22, "world_sea_v24");
     seaWaterMat = new THREE.MeshStandardMaterial({
       map: seaTex,
       color: new THREE.Color("#0ea5e9"),
@@ -1084,10 +1229,42 @@ window.Engine3D = (function () {
       roughness: 0.16,
       metalness: 0.45
     });
-    const seaMesh = new THREE.Mesh(new THREE.PlaneGeometry(780, 240), seaWaterMat);
+    const seaMesh = new THREE.Mesh(new THREE.PlaneGeometry(1360, 320), seaWaterMat);
     seaMesh.rotation.x = -Math.PI / 2;
-    seaMesh.position.set(0, -0.05, 202);
+    seaMesh.position.set(0, -0.05, 242);
     group.add(promenade, sandBeach, seaMesh);
+
+    // 🛣️ İLÇELER ARASI BÖLGESEL DUBLE OTOYOLLAR (1. İlçe + 10 Komşu İlçeyi Kesintisiz Bağlar!)
+    const buildInterDistrictRoad = (cx, cz, w, d, isX) => {
+      const r = new THREE.Mesh(getBoxGeo(w, 0.14, d), mainRoadMat);
+      r.position.set(cx, -0.045, cz);
+      r.receiveShadow = true;
+      group.add(r);
+      const len = isX ? w : d;
+      for (let t = -len / 2 + 8; t <= len / 2 - 8; t += 14) {
+        const dm = new THREE.Mesh(getBoxGeo(isX ? 4.2 : 0.24, 0.04, isX ? 0.24 : 4.2), dashMat);
+        dm.position.set(isX ? cx + t : cx, 0.04, isX ? cz : cz + t);
+        group.add(dm);
+      }
+    };
+    // Doğu-Batı Sahil & İç Kesim Otoyol Koridorları
+    buildInterDistrictRoad(-300, 9, 150, 6.8, true);
+    buildInterDistrictRoad(300, 9, 150, 6.8, true);
+    buildInterDistrictRoad(-290, -105, 165, 6.2, true);
+    buildInterDistrictRoad(290, -105, 165, 6.2, true);
+    buildInterDistrictRoad(0, -168, 590, 6.4, true);
+    buildInterDistrictRoad(0, -235, 640, 6.8, true);
+    buildInterDistrictRoad(0, -365, 640, 6.6, true);
+    // Kuzey-Güney Ekspres Bağlantı Arterleri
+    buildInterDistrictRoad(-288, -175, 6.4, 395, false);
+    buildInterDistrictRoad(288, -175, 6.4, 395, false);
+    buildInterDistrictRoad(-140, -252, 6.0, 235, false);
+    buildInterDistrictRoad(140, -252, 6.0, 235, false);
+    buildInterDistrictRoad(0, -252, 6.6, 230, false);
+
+    // 🗺️ 10 KOMŞU İLÇE VE 80 ARSANIN 3B SAHNE GRUBU
+    provinceDistrictsGroup = new THREE.Group();
+    group.add(provinceDistrictsGroup);
 
     // 🚄 3D Hızlı Tramvay Ray Hattı & Merkez Cam İstasyon (Açılınca Görünür!)
     tramTrackGroup = new THREE.Group();
@@ -1134,10 +1311,10 @@ window.Engine3D = (function () {
     addDetailedRoof(group, -140, 2.68, -70.5, 4.4, 3.6, "#0f172a", "#fde047", "TAKSİ", "#ca8a04");
     group.add(taxiPad, taxiBooth);
 
-    // Kuzey ve Yan Ufuk Yeşil Tepeleri
+    // İl Sınırlarını Çevreleyen Kuzey Yayla Dağları & Ufuk Tepeleri
     [
-      [-185, -138, 30, 9.5], [-78, -146, 34, 11.5], [0, -152, 38, 12.5], [78, -146, 34, 11.5], [185, -138, 30, 9.5],
-      [-232, -18, 28, 7.5], [232, 12, 28, 7.8]
+      [-320, -455, 48, 18], [-160, -465, 54, 21], [0, -472, 60, 24], [160, -465, 54, 21], [320, -455, 48, 18],
+      [-445, -240, 42, 15], [445, -240, 42, 15], [-445, -40, 36, 12], [445, -40, 36, 12]
     ].forEach(([hx, hz, hr, hh]) => {
       const hill = new THREE.Mesh(
         new THREE.SphereGeometry(hr, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
@@ -1146,6 +1323,319 @@ window.Engine3D = (function () {
       hill.scale.set(1.35, hh / hr, 1.0);
       hill.position.set(hx, -0.25, hz);
       group.add(hill);
+    });
+  }
+
+  // =========================================================================
+  // 🗺️ v33.0 — 10 KOMŞU İLÇE, KİLİT TOTEMLERİ & 30 İLÇEYE ÖZEL 3B TESİS MİMARİSİ
+  // =========================================================================
+  function buildSingleSubPlot3D(parentGrp, cDef, pDef, pSt, windList) {
+    const px = pDef.dx;
+    const pz = pDef.dz;
+    const pw = 24;
+    const pd = 22;
+
+    // 1) Arsa Henüz Satın Alınmamışsa: Satılık Arsa veya Rakip Patron Binası!
+    if (!pSt.owned) {
+      if (pSt.rivalOwner) {
+        const rPad = box(pw, 0.22, pd, "#27272a", { rough: 0.85, shadow: false });
+        rPad.position.set(px, 0.1, pz);
+        const rBody = box(14.5, 8.2, 12.5, "#3f131b", { rough: 0.55 });
+        rBody.position.set(px, 4.2, pz);
+        const rCrown = box(15.2, 0.45, 13.2, "#ef4444", { emissive: "#dc2626", emInt: 0.9, shadow: false });
+        rCrown.position.set(px, 8.45, pz);
+        parentGrp.add(rPad, rBody, rCrown);
+        addDetailedRoof(parentGrp, px, 8.75, pz, 14.5, 12.5, "#18181b", "#facc15", "RAKİP", "#7f1d1d");
+      } else {
+        const fPad = box(pw, 0.16, pd, "#2d5434", { rough: 0.92, shadow: false });
+        fPad.position.set(px, 0.08, pz);
+        const border = box(pw - 1.2, 0.12, pd - 1.2, "#fde047", { op: 0.26, shadow: false });
+        border.position.set(px, 0.17, pz);
+        const post = cyl(0.18, 0.22, 3.6, 6, "#f8fafc", { shadow: false });
+        post.position.set(px, 1.8, pz);
+        const board = box(6.8, 1.8, 0.35, "#16a34a", { emissive: "#15803d", emInt: 0.5, shadow: false });
+        board.position.set(px, 3.4, pz);
+        parentGrp.add(fPad, border, post, board);
+      }
+      return;
+    }
+
+    // 2) Arsa Satın Alınmış Ama Henüz Yapı Seçilmemişse: Hazır İnşaat Temeli!
+    if (!pSt.builtKey) {
+      const cPad = box(pw, 0.24, pd, "#475569", { rough: 0.82, shadow: false });
+      cPad.position.set(px, 0.12, pz);
+      const slab = box(16, 0.35, 14, "#94a3b8", { rough: 0.7, shadow: false });
+      slab.position.set(px, 0.32, pz);
+      const miniMast = box(0.7, 8.5, 0.7, "#facc15", { metal: 0.35, shadow: false });
+      miniMast.position.set(px - 5.5, 4.4, pz - 4.5);
+      const miniBoom = box(9.5, 0.5, 0.5, "#eab308", { shadow: false });
+      miniBoom.position.set(px - 1.5, 8.6, pz - 4.5);
+      parentGrp.add(cPad, slab, miniMast, miniBoom);
+      return;
+    }
+
+    // 3) İlçeye Özel 3B Yapı İnşa Edilmiş! (9 Farklı Mimari Tarz + Sv.1..5 Yükseklik!)
+    const bDef =
+      window.MetropolisV28 && window.MetropolisV28.findDistrictBuildDef
+        ? window.MetropolisV28.findDistrictBuildDef(cDef, pSt.builtKey)
+        : { name: "TESİS", col: "#1e3a8a", acc: "#38bdf8", style: "tower" };
+    const lvl = Math.max(1, Math.min(5, pSt.lvl || 1));
+    const col = bDef.col || "#1e293b";
+    const acc = bDef.acc || "#38bdf8";
+    const style = bDef.style || "tower";
+
+    const lotPad = box(pw, 0.22, pd, "#334155", { rough: 0.82, shadow: false });
+    lotPad.position.set(px, 0.11, pz);
+    parentGrp.add(lotPad);
+
+    if (style === "resort") {
+      // Yayla Bungalov Köyü / Sahil Tatil Köyü / Yazlık Villa / Dağ Tesisi
+      const pool = box(9.5, 0.18, 6.2, "#38bdf8", { emissive: "#0284c7", emInt: 0.65, shadow: false });
+      pool.position.set(px, 0.24, pz + 3.8);
+      parentGrp.add(pool);
+      const cabinCount = Math.min(4, 2 + Math.floor(lvl / 2));
+      const offsets = [[-6.2, -4.2], [6.2, -4.2], [-6.2, 3.6], [6.2, 3.6]];
+      for (let ci = 0; ci < cabinCount; ci++) {
+        const [ox, oz] = offsets[ci];
+        if (ci >= 2 && Math.abs(ox) < 4) continue;
+        const cabH = 2.6 + lvl * 0.35;
+        const cab = box(5.8, cabH, 5.4, col, { rough: 0.68 });
+        cab.position.set(px + ox, cabH / 2 + 0.2, pz + oz);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(4.6, 2.4, 4), getMat(acc, { rough: 0.55 }));
+        roof.rotation.y = Math.PI / 4;
+        roof.position.set(px + ox, cabH + 1.35, pz + oz);
+        parentGrp.add(cab, roof);
+      }
+      parentGrp.add(cDef.wz > -50 ? createPalmTree(px, pz - 6.5, 0.9) : createPineTree(px, pz - 6.5, 0.95));
+    } else if (style === "silo") {
+      // Çam Mandıra / Tahıl Siloları / Dolum Terminali
+      const hall = box(10.5, 4.2 + lvl * 0.5, 11.5, col, { rough: 0.62 });
+      hall.position.set(px - 4.5, (4.2 + lvl * 0.5) / 2 + 0.2, pz);
+      parentGrp.add(hall);
+      const siloH = 6.5 + lvl * 1.35;
+      const coords = [[4.2, -4.2], [4.2, 4.2], [8.6, -4.2], [8.6, 4.2]];
+      for (let si = 0; si < Math.min(4, 2 + Math.floor(lvl / 2)); si++) {
+        const [sx, sz] = coords[si];
+        const sMesh = cyl(2.1, 2.1, siloH, 12, "#cbd5e1", { metal: 0.6, rough: 0.28 });
+        sMesh.position.set(px + sx, siloH / 2 + 0.2, pz + sz);
+        const sCap = new THREE.Mesh(new THREE.ConeGeometry(2.25, 1.4, 12), getMat(acc, { metal: 0.45 }));
+        sCap.position.set(px + sx, siloH + 0.85, pz + sz);
+        parentGrp.add(sMesh, sCap);
+      }
+    } else if (style === "hangar") {
+      // Yat Tersanesi / Otomotiv Yan Sanayi / Toptancı / Hızlı Tren Garı
+      const hH = 4.6 + lvl * 0.75;
+      const baseB = box(18.5, hH, 14.2, col, { rough: 0.52, metal: 0.25 });
+      baseB.position.set(px, hH / 2 + 0.2, pz);
+      const arch = cyl(7.2, 7.2, 18.6, 14, acc, { metal: 0.45, rough: 0.32 });
+      arch.rotation.z = Math.PI / 2;
+      arch.scale.set(0.38, 1, 1);
+      arch.position.set(px, hH + 0.25, pz);
+      const glassDoor = box(12.5, hH * 0.72, 0.35, "#bae6fd", { emissive: "#38bdf8", emInt: 0.55, shadow: false });
+      glassDoor.position.set(px, hH * 0.38 + 0.2, pz + 7.15);
+      parentGrp.add(baseB, arch, glassDoor);
+    } else if (style === "factory") {
+      // Fındık Entegre / Çelik Döküm / Balık Şoklama / Kaynak Suyu Fabrikası
+      const fH = 5.0 + lvl * 0.8;
+      const plant = box(16.5, fH, 13.5, col, { rough: 0.65 });
+      plant.position.set(px - 1.5, fH / 2 + 0.2, pz);
+      const stripe = box(16.9, 0.45, 13.9, acc, { emissive: acc, emInt: 0.75, shadow: false });
+      stripe.position.set(px - 1.5, fH + 0.2, pz);
+      const chH = fH + 4.8 + lvl * 0.7;
+      const ch1 = cyl(0.85, 1.15, chH, 10, "#64748b", { rough: 0.7 });
+      ch1.position.set(px + 6.8, chH / 2 + 0.2, pz - 3.6);
+      const ch2 = cyl(0.85, 1.15, chH * 0.88, 10, "#64748b", { rough: 0.7 });
+      ch2.position.set(px + 6.8, (chH * 0.88) / 2 + 0.2, pz + 3.6);
+      const ring = cyl(0.92, 0.96, 0.9, 10, acc, { emissive: acc, emInt: 0.9, shadow: false });
+      ring.position.set(px + 6.8, chH - 0.8, pz - 3.6);
+      parentGrp.add(plant, stripe, ch1, ch2, ring);
+    } else if (style === "dome") {
+      // Kampüs / E-Spor Arenası / Fuar & Kongre Sarayı
+      const podH = 3.4 + lvl * 0.45;
+      const podium = box(18.2, podH, 15.2, col, { rough: 0.5 });
+      podium.position.set(px, podH / 2 + 0.2, pz);
+      const domeR = 6.8 + lvl * 0.35;
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(domeR, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+        getMat(acc, { emissive: acc, emInt: 0.38, metal: 0.45, rough: 0.25 })
+      );
+      dome.position.set(px, podH + 0.15, pz);
+      parentGrp.add(podium, dome);
+    } else if (style === "wind") {
+      // Dev Rüzgar Türbini Tarlası & Trafo
+      const sub = box(7.5, 3.2, 6.5, col, { rough: 0.55 });
+      sub.position.set(px, 1.8, pz + 5.2);
+      parentGrp.add(sub);
+      [-5.6, 5.6].forEach((tx) => {
+        const mastH = 11.5 + lvl * 1.4;
+        const mast = cyl(0.32, 0.62, mastH, 8, "#f8fafc", { metal: 0.35, rough: 0.3 });
+        mast.position.set(px + tx, mastH / 2 + 0.2, pz - 2.2);
+        const hub = new THREE.Group();
+        hub.position.set(px + tx, mastH + 0.2, pz - 1.6);
+        for (let bi = 0; bi < 3; bi++) {
+          const bGrp = new THREE.Group();
+          bGrp.rotation.z = (bi * Math.PI * 2) / 3;
+          const blade = box(0.42, 5.4, 0.14, "#ffffff", { emissive: acc, emInt: 0.25, shadow: false });
+          blade.position.y = 2.7;
+          bGrp.add(blade);
+          hub.add(bGrp);
+        }
+        parentGrp.add(mast, hub);
+        if (windList) windList.push(hub);
+      });
+    } else if (style === "twin") {
+      // İkiz Gökdelenler / Finans Kulesi
+      const tH = 8.8 + lvl * 2.9;
+      const winTex = createWindowFacadeTexture(col, "#0f172a", "#fde68a", 4, 4 + lvl, true);
+      const tMat = new THREE.MeshStandardMaterial({
+        map: winTex,
+        emissive: new THREE.Color("#fde047"),
+        emissiveMap: winTex,
+        emissiveIntensity: 0.38,
+        roughness: 0.28,
+        metalness: 0.45
+      });
+      [-4.8, 4.8].forEach((tx) => {
+        const tw = new THREE.Mesh(getBoxGeo(7.4, tH, 9.6), tMat);
+        tw.position.set(px + tx, tH / 2 + 0.2, pz);
+        tw.castShadow = true;
+        const cr = box(7.8, 0.48, 10.0, acc, { emissive: acc, emInt: 1.0, shadow: false });
+        cr.position.set(px + tx, tH + 0.35, pz);
+        parentGrp.add(tw, cr);
+      });
+      const skyBridge = box(5.2, 1.5, 4.2, "#bae6fd", { emissive: acc, emInt: 0.65, shadow: false });
+      skyBridge.position.set(px, tH * 0.62, pz);
+      parentGrp.add(skyBridge);
+    } else if (style === "low") {
+      // Alabalık Restoran / Aquapark / Güneş Santrali / İlçe İstasyon & Çarşı
+      const lH = 3.8 + lvl * 0.65;
+      const mainB = box(16.8, lH, 11.2, col, { rough: 0.55 });
+      mainB.position.set(px, lH / 2 + 0.2, pz - 1.8);
+      const canopy = box(17.8, 0.45, 5.2, acc, { emissive: acc, emInt: 0.75, shadow: false });
+      canopy.position.set(px, 3.2, pz + 5.2);
+      parentGrp.add(mainB, canopy);
+    } else {
+      // "tower" — Marina Otel / Kaplıca Otel / Teknokent Kulesi / Şehir Hastanesi
+      const twH = 7.4 + lvl * 2.6;
+      const winTex = createWindowFacadeTexture(col, "#1e293b", "#fef08a", 5, 3 + lvl, true);
+      const fMat = new THREE.MeshStandardMaterial({
+        map: winTex,
+        emissive: new THREE.Color("#fde047"),
+        emissiveMap: winTex,
+        emissiveIntensity: 0.34,
+        roughness: 0.32,
+        metalness: 0.35
+      });
+      const tower = new THREE.Mesh(getBoxGeo(13.2, twH, 11.8), fMat);
+      tower.position.set(px, twH / 2 + 0.2, pz);
+      tower.castShadow = true;
+      const crown = box(13.8, 0.5, 12.4, acc, { emissive: acc, emInt: 0.95, shadow: false });
+      crown.position.set(px, twH + 0.35, pz);
+      parentGrp.add(tower, crown);
+    }
+  }
+
+  function rebuildSingleDistrict3D(cDef, st, canUnlockNow) {
+    if (!provinceDistrictsGroup) return;
+    let dGrp = districtGroups[cDef.id];
+    if (!dGrp) {
+      dGrp = new THREE.Group();
+      dGrp.position.set(cDef.wx, 0, cDef.wz);
+      provinceDistrictsGroup.add(dGrp);
+      districtGroups[cDef.id] = dGrp;
+    }
+    clearGroup(dGrp);
+    districtWindRotors[cDef.id] = [];
+    districtUnlockHalos[cDef.id] = null;
+
+    const unlocked = !!(st && st.unlocked);
+    const padColor = unlocked ? cDef.padCol || "#1e293b" : "#111827";
+    const basePad = box(126, 0.24, 70, padColor, { rough: 0.92, shadow: false });
+    basePad.position.set(0, 0.02, 0);
+    dGrp.add(basePad);
+
+    // İlçe Çerçeve Bordürü (Kilit açılabilir durumdaysa altın sarısı parlar!)
+    const rimCol = unlocked ? "#38bdf8" : canUnlockNow ? "#facc15" : "#475569";
+    const rimN = box(127, 0.35, 0.9, rimCol, { emissive: rimCol, emInt: canUnlockNow && !unlocked ? 1.1 : 0.3, shadow: false });
+    rimN.position.set(0, 0.2, -35);
+    const rimS = box(127, 0.35, 0.9, rimCol, { emissive: rimCol, emInt: canUnlockNow && !unlocked ? 1.1 : 0.3, shadow: false });
+    rimS.position.set(0, 0.2, 35);
+    dGrp.add(rimN, rimS);
+
+    // İlçe İçi Ana Bulvar & Ara Sokaklar
+    const inRoad = box(122, 0.16, 6.2, unlocked ? "#27272a" : "#1e293b", { rough: 0.9, shadow: false });
+    inRoad.position.set(0, 0.14, 0);
+    dGrp.add(inRoad);
+    [-30, 0, 30].forEach((cx) => {
+      const cross = box(4.8, 0.15, 66, unlocked ? "#27272a" : "#1e293b", { rough: 0.9, shadow: false });
+      cross.position.set(cx, 0.135, 0);
+      dGrp.add(cross);
+    });
+
+    // İlçe Giriş Takı / Meydan Anıtı
+    const archL = box(1.4, 6.8, 1.4, unlocked ? "#e2e8f0" : "#475569", { shadow: false });
+    archL.position.set(-5.2, 3.5, 33.5);
+    const archR = box(1.4, 6.8, 1.4, unlocked ? "#e2e8f0" : "#475569", { shadow: false });
+    archR.position.set(5.2, 3.5, 33.5);
+    const archTop = box(12.6, 1.5, 1.8, unlocked ? "#0284c7" : canUnlockNow ? "#ca8a04" : "#334155", {
+      emissive: unlocked ? "#0ea5e9" : canUnlockNow ? "#facc15" : "#0f172a",
+      emInt: unlocked || canUnlockNow ? 0.75 : 0.15,
+      shadow: false
+    });
+    archTop.position.set(0, 7.1, 33.5);
+    dGrp.add(archL, archR, archTop);
+
+    const subPlots = (window.MetropolisV28 && window.MetropolisV28.SUBCITY_PLOTS) || [];
+
+    // 🔒 KİLİTLİ İLÇE GÖRÜNÜMÜ: Koyu Silüet Yapılar + Dev 3B Kilit / Kilit Açma Totemi!
+    if (!unlocked) {
+      subPlots.forEach((sp, idx) => {
+        const shH = 4.2 + (idx % 3) * 2.1;
+        const sil = box(15, shH, 13, "#1e293b", { op: 0.72, rough: 0.9, shadow: false });
+        sil.position.set(sp.dx, shH / 2 + 0.2, sp.dz);
+        dGrp.add(sil);
+      });
+
+      const totemGrp = new THREE.Group();
+      totemGrp.position.set(0, 0.3, 0);
+      if (canUnlockNow) {
+        const ped = cyl(6.5, 7.5, 1.6, 16, "#ca8a04", { emissive: "#facc15", emInt: 0.7, shadow: false });
+        ped.position.y = 0.8;
+        const beam = cyl(3.4, 4.2, 16.5, 14, "#fde047", { emissive: "#facc15", emInt: 1.25, op: 0.78, shadow: false });
+        beam.position.y = 9.0;
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(9.2, 0.75, 8, 24),
+          getMat("#fef08a", { emissive: "#facc15", emInt: 1.35, shadow: false })
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 2.4;
+        totemGrp.add(ped, beam, ring);
+        districtUnlockHalos[cDef.id] = totemGrp;
+      } else {
+        const lockBody = box(9.6, 8.2, 4.6, "#334155", { metal: 0.55, rough: 0.4, shadow: false });
+        lockBody.position.y = 5.2;
+        const keyHole = box(2.2, 3.2, 4.9, "#ef4444", { emissive: "#dc2626", emInt: 0.85, shadow: false });
+        keyHole.position.y = 5.0;
+        const shackle = new THREE.Mesh(
+          new THREE.TorusGeometry(3.4, 0.85, 8, 16, Math.PI),
+          getMat("#94a3b8", { metal: 0.75, rough: 0.25, shadow: false })
+        );
+        shackle.position.y = 9.3;
+        totemGrp.add(lockBody, keyHole, shackle);
+      }
+      dGrp.add(totemGrp);
+      return;
+    }
+
+    // 🔓 AÇIK İLÇE: 8 Harita Arsasının Tamamını Gerçek 3B Yapılarıyla Çiz!
+    subPlots.forEach((sp, idx) => {
+      const pSt = (st.plots && st.plots[idx]) || { owned: false, builtKey: null, lvl: 1 };
+      buildSingleSubPlot3D(dGrp, cDef, sp, pSt, districtWindRotors[cDef.id]);
+    });
+
+    // Köşe Peyzaj Ağaçları
+    [[-58, -30], [58, -30], [-58, 30], [58, 30]].forEach(([tx, tz]) => {
+      dGrp.add(cDef.wz > -50 ? createPalmTree(tx, tz, 1.0) : createPineTree(tx, tz, 1.05));
     });
   }
 
@@ -3416,7 +3906,18 @@ window.Engine3D = (function () {
     targetYaw = curYaw + dYaw;
     curYaw += dYaw * k;
 
-    const portraitFit = camera.aspect < 0.8 ? Math.min(1.45, 0.8 / Math.max(0.46, camera.aspect)) : 1.0;
+    // Kuşbakışı İl Haritası modunda geniş görüş açısı (FOV 42°) ve berrak atmosfer!
+    const isBirdseye = elevIdx === 3;
+    const targetFov = isBirdseye ? 42 : 28;
+    if (Math.abs(camera.fov - targetFov) > 0.05) {
+      camera.fov += (targetFov - camera.fov) * 0.22;
+      camera.updateProjectionMatrix();
+    }
+    if (fog) {
+      fog.density = isBirdseye ? 0.00014 : 0.00055;
+    }
+
+    const portraitFit = camera.aspect < 0.8 ? Math.min(1.48, 0.8 / Math.max(0.46, camera.aspect)) : 1.0;
     if (streetModeOn) {
       // 🚶 SOKAK SEVİYESİNDE GEZME MODU: Yaya/Sürücü göz hizasından caddelere ve binalara bakış!
       const streetDist = 26 * camZoom;
@@ -3450,7 +3951,7 @@ window.Engine3D = (function () {
     sunLight.position.set(sunX, sunY, sunZ);
     sunLight.target.updateMatrixWorld();
 
-    const isSkyOverview = elevIdx === 2 || camZoom > 1.75;
+    const isSkyOverview = elevIdx === 2 || elevIdx === 3 || camZoom > 1.75;
 
     // v27.0 Akıllı Ekran Dışı Mesafe Gizleme (Off-Screen Culling — FPS'yi 2.5 Katına Çıkarır!)
     const isLandNear = (lid) => {
@@ -4268,6 +4769,153 @@ window.Engine3D = (function () {
       if (s28.floats) {
         s28.floats.forEach((ft) => floats.push(ft));
       }
+
+      // 6) 🗺️ 10 KOMŞU İLÇE + BÖLGESEL TRAFİK + KİLİT ROZETLERİ & KUŞBAKIŞI ETİKETLER!
+      for (let pi = 0; pi < provinceCars.length; pi++) {
+        const pc = provinceCars[pi];
+        pc.pos += pc.dir * pc.speed * dt;
+        if (pc.pos > pc.max) pc.pos = pc.min;
+        if (pc.pos < pc.min) pc.pos = pc.max;
+        const cwx = pc.axis === "x" ? pc.pos : pc.fixed;
+        const cwz = pc.axis === "x" ? pc.fixed : pc.pos;
+        if (!isBirdseye && (isSkyOverview || Math.hypot(cwx - curLookAt.x, cwz - curLookAt.z) < 135)) {
+          vehList.push({
+            wx: cwx,
+            wz: cwz,
+            angle: pc.axis === "x" ? (pc.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (pc.dir > 0 ? 0 : Math.PI),
+            color: pc.color,
+            shape: pc.shape
+          });
+        }
+      }
+
+      const mainComp33 = window.ExtraLandsSystem
+        ? window.ExtraLandsSystem.getMainCityCompletion(data)
+        : { built: 1, total: 16, completed: false };
+      if (isBirdseye) {
+        overlayLabels.push({
+          wx: 0,
+          wz: -12,
+          h: 18,
+          text: mainComp33.completed ? `✅ ⛽ 1. İLÇE MERKEZ (16/16 TAMAM)` : `⛽ 1. SAHİL & OTOYOL İLÇESİ (${mainComp33.built}/16)`,
+          bg: mainComp33.completed ? "rgba(21, 128, 61, 0.95)" : "rgba(180, 83, 9, 0.95)",
+          brd: "#fef08a",
+          major: true,
+          provinceMajor: true
+        });
+      }
+
+      const cities33 = window.MetropolisV28.SURROUNDING_CITIES || [];
+      const subPlots33 = window.MetropolisV28.SUBCITY_PLOTS || [];
+      const canUnlockAny = (s28.unlockTokens || 0) > 0;
+      for (let ci = 0; ci < cities33.length; ci++) {
+        const cDef = cities33[ci];
+        const st = s28.v28.surroundingCities && s28.v28.surroundingCities[cDef.id];
+        if (!st) continue;
+        const plotSig = (st.plots || []).map((p) => `${p.owned ? 1 : 0}:${p.builtKey || "-"}:${p.lvl || 1}`).join("|");
+        const sig = `${st.unlocked ? 1 : 0}_${canUnlockAny && !st.unlocked ? 1 : 0}_${st.managerHired ? 1 : 0}_${plotSig}`;
+        if (districtSigs[cDef.id] !== sig) {
+          districtSigs[cDef.id] = sig;
+          rebuildSingleDistrict3D(cDef, st, canUnlockAny && !st.unlocked);
+        }
+
+        const dGrp = districtGroups[cDef.id];
+        const distFromCam = Math.hypot(cDef.wx - curLookAt.x, cDef.wz - curLookAt.z);
+        const nearDist = isBirdseye || isSkyOverview || distFromCam < 235;
+        if (dGrp) dGrp.visible = nearDist;
+        if (!nearDist) continue;
+
+        const wRotors = districtWindRotors[cDef.id];
+        if (wRotors && wRotors.length > 0) {
+          for (let wi = 0; wi < wRotors.length; wi++) wRotors[wi].rotation.z -= 1.8 * dt;
+        }
+        const halo = districtUnlockHalos[cDef.id];
+        if (halo) {
+          halo.rotation.y += 1.4 * dt;
+          halo.position.y = 0.4 + Math.sin(nowMs * 0.005 + ci) * 0.65;
+        }
+
+        const builtCnt = (st.plots || []).filter((p) => p.owned && p.builtKey).length;
+        const doneDist = builtCnt >= 8;
+        const shortName = cDef.name.replace(" İlçesi", "");
+
+        if (!st.unlocked) {
+          overlayLabels.push({
+            wx: cDef.wx,
+            wz: cDef.wz,
+            h: canUnlockAny ? 20 : 14,
+            text: canUnlockAny ? `🔓 ${cDef.emoji} ${cDef.num}. ${shortName} — DOKUN AÇ!` : `🔒 ${cDef.num}. ${shortName} (KİLİTLİ)`,
+            bg: canUnlockAny ? "rgba(202, 138, 4, 0.96)" : "rgba(15, 23, 42, 0.9)",
+            brd: canUnlockAny ? "#fef08a" : "#64748b",
+            major: true,
+            provinceMajor: true
+          });
+        } else if (isBirdseye) {
+          overlayLabels.push({
+            wx: cDef.wx,
+            wz: cDef.wz,
+            h: 18,
+            text: doneDist ? `✅ ${cDef.emoji} ${cDef.num}. ${shortName} (8/8)` : `🏗️ ${cDef.emoji} ${cDef.num}. ${shortName} (${builtCnt}/8)`,
+            bg: doneDist ? "rgba(21, 128, 61, 0.95)" : "rgba(3, 105, 161, 0.95)",
+            brd: doneDist ? "#4ade80" : "#bae6fd",
+            major: true,
+            provinceMajor: true
+          });
+        } else if (distFromCam < 165) {
+          overlayLabels.push({
+            wx: cDef.wx,
+            wz: cDef.wz - 36,
+            h: 10.5,
+            text: `${cDef.emoji} ${cDef.num}. ${cDef.name} (${builtCnt}/8)`,
+            bg: "rgba(9, 13, 26, 0.92)",
+            brd: "#facc15",
+            major: true
+          });
+          for (let pi = 0; pi < subPlots33.length; pi++) {
+            const sp = subPlots33[pi];
+            const pSt = st.plots[pi];
+            if (!pSt) continue;
+            const pCost = Math.round(cDef.basePlotCost * (1 + pi * 0.22));
+            let pTxt = "";
+            let pBg = "rgba(15, 23, 42, 0.9)";
+            let pBrd = "#38bdf8";
+            let pH = 6.5;
+            if (!pSt.owned) {
+              if (pSt.rivalOwner) {
+                pTxt = `⚔️ ${pSt.rivalOwner} (${Math.round(pCost / 1000)}B₺)`;
+                pBg = "rgba(153, 27, 27, 0.94)";
+                pBrd = "#fde047";
+                pH = 10.2;
+              } else {
+                pTxt = `🔑 ARSA ${pi + 1} (${Math.round(pCost / 1000)}B₺)`;
+                pBg = "rgba(21, 128, 61, 0.92)";
+                pBrd = "#fef08a";
+                pH = 5.2;
+              }
+            } else if (!pSt.builtKey) {
+              pTxt = `🏗️ ${pi + 1}. YAPI SEÇ`;
+              pBg = "rgba(2, 132, 199, 0.94)";
+              pBrd = "#fef08a";
+              pH = 6.0;
+            } else {
+              const bDef = window.MetropolisV28.findDistrictBuildDef(cDef, pSt.builtKey);
+              pTxt = `${bDef.emoji} ★${pSt.lvl}`;
+              pBg = "rgba(9, 13, 26, 0.88)";
+              pBrd = bDef.acc || "#4ade80";
+              pH = 10.5 + pSt.lvl * 1.8;
+            }
+            overlayLabels.push({
+              wx: cDef.wx + sp.dx,
+              wz: cDef.wz + sp.dz,
+              h: pH,
+              text: pTxt,
+              bg: pBg,
+              brd: pBrd,
+              major: true
+            });
+          }
+        }
+      }
     }
 
     // v29.0 — 🌸 4 MEVSİM, 🏗️ 3D KULE VİNÇ, 🌉 KÖRFEZ KÖPRÜSÜ, 🌲 TELEFERİK, 🏖️ PLAJ, ✈️ UÇAK, 🚌 BELEDİYE & NEON!
@@ -4697,7 +5345,8 @@ window.Engine3D = (function () {
       overlayCtx.clearRect(0, 0, cw, ch);
 
       overlayLabels.forEach((lbl) => {
-        if (isSkyOverview && !lbl.major) return;
+        if (isBirdseye && !lbl.provinceMajor) return;
+        if (!isBirdseye && isSkyOverview && !lbl.major) return;
         const sc = worldPosToScreen(lbl.wx, lbl.h || 3, lbl.wz);
         if (!sc.visible || sc.x < 2 || sc.x > cw - 2 || sc.y < 14 || sc.y > ch - 14) return;
 
@@ -4713,7 +5362,7 @@ window.Engine3D = (function () {
           overlayCtx.fillStyle = lbl.barCol || "#4ade80";
           overlayCtx.fillRect(bx - 21, sc.y - 2.8, 42 * Math.max(0.03, lbl.pct), 5);
         } else {
-          overlayCtx.font = isSkyOverview ? "900 9px sans-serif" : "900 10px sans-serif";
+          overlayCtx.font = isBirdseye ? "900 10px sans-serif" : isSkyOverview ? "900 9px sans-serif" : "900 10px sans-serif";
           const tw = overlayCtx.measureText(lbl.text).width + 13;
           const dx = Math.max(tw / 2 + 5, Math.min(cw - tw / 2 - 5, sc.x));
           overlayCtx.fillStyle = lbl.bg || "rgba(9, 13, 26, 0.88)";
@@ -4773,6 +5422,10 @@ window.Engine3D = (function () {
     rotateBy,
     tiltBy,
     focusLand,
+    focusDistrict,
+    focusWorldPoint,
+    enterProvinceBirdseyeMode,
+    isBirdseyeMode,
     followWorldPos,
     getFocusedLand,
     rotate90,

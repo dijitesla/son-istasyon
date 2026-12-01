@@ -876,7 +876,37 @@
           chip.textContent = !st.owned ? `${isRival ? "⚔️" : "🔒"} ${num}` : pDef ? `${pDef.emoji} ${num}` : `🏗️ ${num}`;
         }
       });
+
+      // v33.0: Açılan Komşu İlçeleri Üst Şeride Tek Dokunuşlu Kamera Geçiş Çipi Olarak Ekle!
+      if (M28 && Array.isArray(M28.SURROUNDING_CITIES)) {
+        const v28r = M28.ensureV28(data);
+        M28.SURROUNDING_CITIES.forEach((cDef) => {
+          const st = v28r.surroundingCities && v28r.surroundingCities[cDef.id];
+          let dChip = el.landRibbonTrack.querySelector(`.district-jump-chip[data-distid="${cDef.id}"]`);
+          if (st && st.unlocked) {
+            if (!dChip) {
+              dChip = document.createElement("button");
+              dChip.className = "land-chip district-jump-chip owned";
+              dChip.dataset.distid = cDef.id;
+              dChip.addEventListener("click", () => {
+                sfx.tap();
+                v28r.activeCityBanner = cDef.name;
+                if (is3DActive && E3D.focusDistrict) E3D.focusDistrict(cDef.wx, cDef.wz);
+                showToast(`📍 ${cDef.emoji} ${cDef.name} ilçesine geçildi!`);
+                updateHUD(true);
+              });
+              el.landRibbonTrack.appendChild(dChip);
+            }
+            const compD = M28.getSubCityCompletion(st);
+            dChip.textContent = `${cDef.emoji} ${cDef.name.split(" ")[0]} (${compD.built}/8)`;
+          } else if (dChip) {
+            dChip.remove();
+          }
+        });
+      }
     }
+
+    syncBirdseyeProvinceBanner();
 
     el.openPhoneBtn.classList.toggle("locked", !data.empire.electronics.phone);
     const phIco = el.openPhoneBtn.querySelector(".fab-ico");
@@ -1327,10 +1357,67 @@
     if (el.staffCountSub) el.staffCountSub.textContent = cfg.slot3.sub;
   }
 
-  function openLandsDirQuick() {
+  function syncBirdseyeProvinceBanner() {
+    const banner = document.getElementById("birdseyeProvinceBanner");
+    const bTitle = document.getElementById("birdseyeBannerTitle");
+    const bSub = document.getElementById("birdseyeBannerSub");
+    const radarBox = document.getElementById("miniRadarBox");
+    const isBird = !!(is3DActive && E3D && E3D.isBirdseyeMode && E3D.isBirdseyeMode());
+    if (radarBox) radarBox.classList.toggle("hidden", isBird);
+    if (!banner) return;
+    banner.classList.toggle("hidden", !isBird);
+    if (!isBird) return;
+    const tokens = M28 && M28.getAvailableDistrictUnlockTokens ? M28.getAvailableDistrictUnlockTokens(data) : 0;
+    banner.classList.toggle("unlock-ready", tokens > 0);
+    if (bTitle && bSub) {
+      if (tokens > 0) {
+        bTitle.textContent = "🎉 YENİ İLÇE KİLİT HAKKIN AÇILDI!";
+        bSub.textContent = "Haritada 🔓 işaretli kilitli ilçelerden dilediğinin üstüne dokun ve aç!";
+      } else {
+        bTitle.textContent = "🦅 11 İLÇE KUŞBAKIŞI İL HARİTASI";
+        bSub.textContent = "Açık ilçeye dokunup in • Tamamlanan ilçeler arkada kazanmaya devam eder!";
+      }
+    }
+  }
+
+  function toggleProvinceBirdseye() {
     sfx.tap();
+    ["landsDirectoryModal", "quickMenuModal", "metropolisModal", "realCityModal", "land3Modal"].forEach((id) => {
+      const m = document.getElementById(id);
+      if (m) m.classList.add("hidden");
+    });
+    if (is3DActive && E3D && E3D.isBirdseyeMode && E3D.enterProvinceBirdseyeMode) {
+      if (E3D.isBirdseyeMode()) {
+        E3D.focusDistrict(0, 0);
+        showToast("📍 1. Sahil & Otoyol İlçesine dönüldü!");
+      } else {
+        E3D.enterProvinceBirdseyeMode();
+        const tokens = M28 && M28.getAvailableDistrictUnlockTokens ? M28.getAvailableDistrictUnlockTokens(data) : 0;
+        showToast(
+          tokens > 0
+            ? "🎉 Haritada istediğin 🔓 kilitli ilçenin üstüne dokunup kilidini aç!"
+            : "🦅 11 İlçe Kuşbakışı İl Haritası! Açık ilçelere dokunup inebilirsin."
+        );
+      }
+      syncBirdseyeProvinceBanner();
+      return;
+    }
     if (XL) XL.renderLandsDirectory(data, activeLand, (selected) => switchLand(selected), empireHelpers);
     el.landsDirectoryModal.classList.remove("hidden");
+  }
+
+  window.addEventListener("provinceBirdseyeChanged", () => syncBirdseyeProvinceBanner());
+  const birdExitBtn = document.getElementById("birdseyeExitBtn");
+  if (birdExitBtn) {
+    birdExitBtn.addEventListener("click", () => {
+      sfx.tap();
+      if (is3DActive && E3D && E3D.focusDistrict) E3D.focusDistrict(0, 0);
+      syncBirdseyeProvinceBanner();
+    });
+  }
+
+  function openLandsDirQuick() {
+    toggleProvinceBirdseye();
   }
 
   function handleContextualDockClick(slotNum) {
@@ -3120,8 +3207,20 @@
       if (isCleanTap) {
         if (E3D.screenToWorldHit) {
           const hit = E3D.screenToWorldHit(e.clientX, e.clientY);
-          if (hit.landId && hit.landId !== activeLand) syncActiveLandFromCamera(hit.landId);
-          handleLogicalMapTap(hit, hit.landId || activeLand);
+          if (hit.districtId) {
+            if (hit.districtId === "main") {
+              if (E3D.focusDistrict) E3D.focusDistrict(0, 0);
+              sfx.tap();
+              showToast("📍 1. Sahil & Otoyol İlçesine inildi!");
+              syncBirdseyeProvinceBanner();
+            } else if (M28 && M28.handleDistrictMapTap) {
+              M28.handleDistrictMapTap(hit.districtId, hit.plotIdx, data, m28Helpers);
+              syncBirdseyeProvinceBanner();
+            }
+          } else {
+            if (hit.landId && hit.landId !== activeLand) syncActiveLandFromCamera(hit.landId);
+            handleLogicalMapTap(hit, hit.landId || activeLand);
+          }
         } else {
           const pt = E3D.screenToLogical(e.clientX, e.clientY);
           handleLogicalMapTap(pt, activeLand);
@@ -3991,11 +4090,7 @@
       }
     },
     openWorldCitiesMap() {
-      if (XL) {
-        XL.setDirectoryTab("world_cities");
-        XL.renderLandsDirectory(data, activeLand, (selected) => switchLand(selected), empireHelpers);
-        el.landsDirectoryModal.classList.remove("hidden");
-      }
+      toggleProvinceBirdseye();
     },
     openCivicServices() {
       if (M28 && el.metropolisModal) {
@@ -4186,9 +4281,7 @@
 
   if (el.openLandsDirBtn) {
     el.openLandsDirBtn.addEventListener("click", () => {
-      sfx.tap();
-      if (XL) XL.renderLandsDirectory(data, activeLand, (selected) => switchLand(selected), empireHelpers);
-      el.landsDirectoryModal.classList.remove("hidden");
+      toggleProvinceBirdseye();
     });
   }
   if (el.closeLandsDirBtn) {
@@ -4278,10 +4371,7 @@
   }
   if (el.quickOpenWorldBtn) {
     el.quickOpenWorldBtn.addEventListener("click", () => {
-      sfx.tap();
-      if (el.quickMenuModal) el.quickMenuModal.classList.add("hidden");
-      if (XL) XL.renderLandsDirectory(data, activeLand, (selected) => switchLand(selected), empireHelpers);
-      el.landsDirectoryModal.classList.remove("hidden");
+      toggleProvinceBirdseye();
     });
   }
   if (el.quickMenuModal) {

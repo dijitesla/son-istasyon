@@ -608,12 +608,21 @@ window.ExtraLandsSystem = (function () {
     return b;
   }
 
+  function hasZoneAffinity(landDef, projDef) {
+    if (!landDef || !projDef) return false;
+    if (landDef.district === "dist_north") return projDef.cat === "prestige" || projDef.key === "banktower" || projDef.key === "hospital";
+    if (landDef.district === "dist_south") return projDef.cat === "industry" || projDef.key === "stadium" || projDef.key === "techpark";
+    if (landDef.district === "dist_horizon") return projDef.cat === "tourism" || projDef.key === "twintower" || projDef.key === "mixedtower" || projDef.key === "airport";
+    return false;
+  }
+
   function getUnitPayout(landDef, projDef, st, data) {
     let val = projDef.basePay * landDef.mult * (1 + (st.floorsLvl - 1) * 0.22);
     if (st.vipUpgrade) val *= 1.35;
     if (st.heliUpgrade) val *= 1.25;
     if (st.staff.specialist) val *= 1.35;
     if (projDef.key === "mixedtower") val *= getMixedTowerBonus(st);
+    if (hasZoneAffinity(landDef, projDef)) val *= 1.25; // +%25 Bölge Uyumu Bonusu!
     if (data && landDef.district && isDistrictMastered(data, landDef.district)) {
       val *= 1.18; // +%18 Bölge Hakimiyet Bonusu!
     }
@@ -1308,7 +1317,8 @@ window.ExtraLandsSystem = (function () {
       const totalBudget = Math.floor((data.cash || 0) + ((data.empire && data.empire.personalCash) || 0));
       filtered.forEach((p) => {
         const buildPrice = Math.round(p.buildCost * lDef.mult * discMult);
-        const estPay = Math.round(p.basePay * lDef.mult);
+        const zoneMatch = hasZoneAffinity(lDef, p);
+        const estPay = Math.round(p.basePay * lDef.mult * (zoneMatch ? 1.25 : 1.0));
         const canAfford = totalBudget >= buildPrice;
         html += `
           <div class="mall-shop-card ${canAfford ? "rented" : ""}" style="border-color:${canAfford ? "#22c55e" : p.accent};">
@@ -1316,7 +1326,8 @@ window.ExtraLandsSystem = (function () {
               <div class="shop-title">${p.emoji} ${p.name}</div>
               <span class="shop-status-tag tag-sale">+${estPay.toLocaleString("tr-TR")} ₺</span>
             </div>
-            <div style="font-size:12.5px; color:#cbd5e1; line-height:1.38;">${p.desc}</div>
+            ${zoneMatch ? `<div style="margin-bottom:4px;"><span class="v32-pill gain">✨ +%25 Bölge Uyumu</span></div>` : ""}
+            <div style="font-size:12px; color:#cbd5e1; line-height:1.35;">${p.desc}</div>
             <div class="shop-btn-row">
               <button class="shop-action-btn ${canAfford ? "rent-fixed" : "buy-deed"} pick-proj-btn" data-proj="${p.key}">
                 ${canAfford ? "✅" : "🏗️"} ${p.name} Kur • ${buildPrice.toLocaleString("tr-TR")} ₺
@@ -1346,10 +1357,17 @@ window.ExtraLandsSystem = (function () {
             confirmDemolishLandId = null;
             if (window.RealCityV29) window.RealCityV29.startConstructionSite(activeManageLandId, pDef.name, data);
             helpers.sfx.perfectHit();
-            helpers.showToast(`🏗️ 3D Sarı Kule Vinç sahaya kuruldu; ${pDef.name} yükseliyor!`);
+            const mainCompNow = getMainCityCompletion(data);
+            if (mainCompNow.completed && window.MetropolisV28 && window.MetropolisV28.syncCityUnlocks) {
+              const mEl = document.getElementById("land3Modal");
+              if (mEl) mEl.classList.add("hidden");
+              window.MetropolisV28.syncCityUnlocks(data, helpers);
+            } else {
+              helpers.showToast(`🏗️ 3D Sarı Kule Vinç sahaya kuruldu; ${pDef.name} yükseliyor!`);
+              renderExtraLandModal(data, helpers);
+            }
             helpers.saveGame();
             helpers.updateHUD();
-            renderExtraLandModal(data, helpers);
           });
         });
       });
