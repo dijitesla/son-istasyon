@@ -144,6 +144,12 @@ window.Engine3D = (function () {
   let bossNeonMesh = null;
   const cranePool = [];
   const tourBoatMeshes = [];
+  let otogarGroup = null;
+  let fishHarborGroup = null;
+  let studentStreetGroup = null;
+  let trafficRadarGroup = null;
+  let plazaScreenGroup = null;
+  let healthNetGroup = null;
 
   // =========================================================================
   // PROSEDÜREL HD DOKU, GEOMETRİ ÖNBELLEĞİ & TABELA ÜRETİCİ (KRİSTAL NETLİK!)
@@ -1316,6 +1322,111 @@ window.Engine3D = (function () {
       panel.position.set(bx, 5.8, bz);
       billboardsGroup.add(pole, panel);
     }
+  }
+
+  // v32.0 — 🚌 OTOGAR, ⚓ BALIKÇI BARINAĞI, 🎓 YURT & KAFE SOKAĞI, 🚓 RADAR, 🎪 DEV EKRAN & 🏥 NÖBETÇİ SAĞLIK
+  function ensureOtogar3D() {
+    if (otogarGroup) return;
+    otogarGroup = new THREE.Group();
+    const custom = window.CustomModels3D && window.CustomModels3D.buildBuilding(THREE, "otogar");
+    if (custom) {
+      custom.position.set(-198, 0, -36);
+      otogarGroup.add(custom);
+    } else {
+      const pad = box(22, 0.22, 30, "#334155", { rough: 0.85, shadow: false });
+      pad.position.set(-198, 0.1, -36);
+      const mainHall = box(14, 5.2, 10, "#e2e8f0", { rough: 0.35 });
+      mainHall.position.set(-201, 2.7, -42);
+      const glassFront = box(13.2, 3.4, 0.3, "#0ea5e9", { emissive: "#38bdf8", emInt: 0.45 });
+      glassFront.position.set(-201, 2.3, -36.9);
+      const canopy = box(18, 0.38, 12, "#0f172a", { metal: 0.5 });
+      canopy.position.set(-196, 4.4, -30);
+      addDetailedRoof(otogarGroup, -201, 5.45, -42, 14.4, 10.4, "#0f172a", "#facc15", "ŞEHİR OTOGARI", "#f59e0b");
+      otogarGroup.add(pad, mainHall, glassFront, canopy);
+      for (let i = 0; i < 3; i++) {
+        const bayLine = box(0.22, 0.25, 7.5, "#facc15", { emissive: "#eab308", emInt: 0.5, shadow: false });
+        bayLine.position.set(-191 - i * 4.5, 0.14, -29);
+        otogarGroup.add(bayLine);
+      }
+    }
+    otogarGroup.visible = false;
+    scene.add(otogarGroup);
+  }
+
+  function ensureFishHarbor3D() {
+    if (fishHarborGroup) return;
+    fishHarborGroup = new THREE.Group();
+    const pier = box(22, 0.45, 8.5, "#78350f", { rough: 0.8 });
+    pier.position.set(-64, 0.25, 84);
+    const mezatHall = box(12, 3.6, 5.4, "#1e3a8a", { rough: 0.45 });
+    mezatHall.position.set(-64, 2.05, 82.2);
+    addDetailedRoof(fishHarborGroup, -64, 3.95, 82.2, 12.4, 5.8, "#0f172a", "#38bdf8", "BALIK MEZATI", "#0284c7");
+    fishHarborGroup.add(pier, mezatHall);
+    fishHarborGroup.visible = false;
+    scene.add(fishHarborGroup);
+  }
+
+  function ensureStudentStreet3D() {
+    if (studentStreetGroup) return;
+    studentStreetGroup = new THREE.Group();
+    const pad = box(24, 0.2, 16, "#334155", { shadow: false });
+    pad.position.set(142, 0.1, -82);
+    const dormA = box(9.5, 11.5, 7.5, "#f8fafc", { rough: 0.38 });
+    dormA.position.set(137, 5.85, -84);
+    const dormB = box(9.5, 11.5, 7.5, "#e0f2fe", { rough: 0.38 });
+    dormB.position.set(147.5, 5.85, -84);
+    addDetailedRoof(studentStreetGroup, 137, 11.75, -84, 9.9, 7.9, "#1e293b", "#38bdf8", "ÖĞRENCİ YURDU", "#0284c7");
+    const cafeRow = box(18, 3.2, 4.2, "#7c2d12", { emissive: "#f97316", emInt: 0.35 });
+    cafeRow.position.set(142, 1.7, -76.5);
+    studentStreetGroup.add(pad, dormA, dormB, cafeRow);
+    studentStreetGroup.visible = false;
+    scene.add(studentStreetGroup);
+  }
+
+  function ensureTrafficRadar3D() {
+    if (trafficRadarGroup) return;
+    trafficRadarGroup = new THREE.Group();
+    const gantry = cyl(0.18, 0.22, 4.8, 8, "#cbd5e1", { metal: 0.7 });
+    gantry.position.set(28, 2.4, -67.2);
+    const camBox = box(1.8, 0.9, 0.7, "#0f172a", { emissive: "#ef4444", emInt: 1.1 });
+    camBox.position.set(28, 4.85, -67.2);
+    trafficRadarGroup.add(gantry, camBox);
+    for (let c = 0; c < 3; c++) {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.72, 8), getMat("#f97316", { emissive: "#ea580c", emInt: 0.6 }));
+      cone.position.set(25 + c * 2.2, 0.38, -66.2);
+      trafficRadarGroup.add(cone);
+    }
+    trafficRadarGroup.visible = false;
+    scene.add(trafficRadarGroup);
+  }
+
+  function ensurePlazaScreen3D() {
+    if (plazaScreenGroup) return;
+    plazaScreenGroup = new THREE.Group();
+    const stage = box(11, 0.7, 5.5, "#1e1b4b", { emissive: "#6d28d9", emInt: 0.45 });
+    stage.position.set(-28, 0.38, -4.5);
+    const screenFrame = box(9.6, 5.4, 0.45, "#090d16");
+    screenFrame.position.set(-28, 3.8, -5.8);
+    const ledPitch = box(8.9, 4.7, 0.52, "#22c55e", { emissive: "#4ade80", emInt: 1.15 });
+    ledPitch.position.set(-28, 3.8, -5.8);
+    plazaScreenGroup.add(stage, screenFrame, ledPitch);
+    plazaScreenGroup.visible = false;
+    scene.add(plazaScreenGroup);
+  }
+
+  function ensureHealthNet3D() {
+    if (healthNetGroup) return;
+    healthNetGroup = new THREE.Group();
+    const clinic = box(13, 5.4, 8.5, "#f8fafc", { rough: 0.32 });
+    clinic.position.set(-142, 2.8, -83);
+    const redCross = box(3.2, 1.1, 0.35, "#ef4444", { emissive: "#ef4444", emInt: 1.6 });
+    redCross.position.set(-142, 4.6, -78.6);
+    const eSign = box(1.9, 1.9, 0.35, "#dc2626", { emissive: "#ef4444", emInt: 2.0 });
+    eSign.position.set(-134.5, 3.6, -79);
+    addDetailedRoof(healthNetGroup, -142, 5.65, -83, 13.4, 8.9, "#991b1b", "#f87171", "112 ACİL & ECZANE", "#dc2626");
+    healthNetGroup.add(clinic, redCross, eSign);
+    healthNetGroup.visible = false;
+    scene.add(healthNetGroup);
   }
 
   // Her Parsel İçin Komşuyla Çakışmayan Temiz Zemin Pedi + Bordür + Köşe Peyzajı!
@@ -2559,6 +2670,11 @@ window.Engine3D = (function () {
   // 3D ARAÇLAR (BOYANMIŞ TAVANLI, JANTLI, FARLI), KARAKTERLER & HELİKOPTER
   // =========================================================================
   function createVehicle3D(color, shape) {
+    // v32.0: Önce Gemini / Özel 3B Model Yuvasını kontrol et (Tak-Çalıştır!)
+    if (window.CustomModels3D && window.CustomModels3D.hasVehicle(shape)) {
+      const customVeh = window.CustomModels3D.buildVehicle(THREE, shape, color);
+      if (customVeh) return customVeh;
+    }
     const g = new THREE.Group();
     if (shape === "moto") {
       // 🛵 3D Motokurye & Sarı Paket Çantası (Sıfır Tahsisli Havuzda!)
@@ -4336,6 +4452,57 @@ window.Engine3D = (function () {
         }
       } else if (bossNeonMesh) {
         bossNeonMesh.visible = false;
+      }
+
+      // 8) v32.0 — 🚌 Otogar & Otobüs Firman, 🏭 OSB Tırları, ⚓ Balıkçı Mezatı, 🎓 Yurtlar, 🚓 Radar, 🏥 112 & 🎪 Dev Ekran
+      ensureOtogar3D();
+      otogarGroup.visible = !!s29.otogarUnlocked;
+      if (s29.otogarUnlocked && isSkyOverview) {
+        overlayLabels.push({ wx: -198, wz: -36, h: 9.5, text: "🚌 ŞEHİR OTOGARI", bg: "#0f172a", brd: "#facc15", major: false });
+      }
+      if (s29.intercityCoaches) {
+        s29.intercityCoaches.forEach((ic) => {
+          if (isSkyOverview || Math.hypot(ic.wx - curLookAt.x, ic.wz - curLookAt.z) < 135) {
+            vehList.push({ wx: ic.wx, wz: ic.wz, angle: ic.dir > 0 ? Math.PI / 2 : -Math.PI / 2, color: "#f8fafc", shape: "coach" });
+          }
+        });
+      }
+      if (s29.osbTrucks) {
+        s29.osbTrucks.forEach((ot) => {
+          if (isSkyOverview || Math.hypot(ot.wx - curLookAt.x, ot.wz - curLookAt.z) < 125) {
+            vehList.push({ wx: ot.wx, wz: ot.wz, angle: ot.dir > 0 ? Math.PI / 2 : -Math.PI / 2, color: "#16a34a", shape: "truck" });
+          }
+        });
+      }
+
+      ensureFishHarbor3D();
+      fishHarborGroup.visible = !!s29.fishHarborUnlocked;
+
+      ensureStudentStreet3D();
+      studentStreetGroup.visible = !!s29.studentStreetUnlocked;
+
+      ensureTrafficRadar3D();
+      const radarOn = (s29.trafficRadarLvl || 0) > 0;
+      trafficRadarGroup.visible = radarOn;
+      if (radarOn && (isSkyOverview || Math.hypot(28 - curLookAt.x, -67 - curLookAt.z) < 120)) {
+        vehList.push({ wx: 22.5, wz: -66.8, angle: Math.PI / 2, color: "#1d4ed8", shape: "police_car" });
+      }
+
+      ensurePlazaScreen3D();
+      plazaScreenGroup.visible = !!s29.plazaEventActive;
+      if (s29.plazaEventActive) {
+        overlayLabels.push({ wx: -28, wz: -4.5, h: 7.4, text: "🎪 MEYDAN DEV EKRAN & ŞENLİK", bg: "#6d28d9", brd: "#fde047", major: true });
+      }
+
+      ensureHealthNet3D();
+      const healthOn = (s29.healthNetLvl || 0) > 0;
+      healthNetGroup.visible = healthOn;
+      if (s29.healthAmbulances) {
+        s29.healthAmbulances.forEach((am) => {
+          if (isSkyOverview || Math.hypot(am.wx - curLookAt.x, am.wz - curLookAt.z) < 125) {
+            vehList.push({ wx: am.wx, wz: am.wz, angle: am.dir > 0 ? Math.PI / 2 : -Math.PI / 2, color: "#f8fafc", shape: "ambulance" });
+          }
+        });
       }
 
       if (s29.floats) {

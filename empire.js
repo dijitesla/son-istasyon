@@ -382,7 +382,9 @@ window.EmpireSystem = (function () {
 
   function getMallTotalCycleRent(emp) {
     if (!emp.mallUnlocked) return 0;
-    return MALL_SHOPS.reduce((sum, s) => sum + getShopCycleRent(s, emp.mallShops[s.key], emp), 0);
+    const osbMult = emp.v29 && emp.v29.osbChain && emp.v29.osbChain.textile ? 1.3 : 1.0;
+    const base = MALL_SHOPS.reduce((sum, s) => sum + getShopCycleRent(s, emp.mallShops[s.key], emp), 0);
+    return Math.round(base * osbMult);
   }
 
   function getMallCounts(emp) {

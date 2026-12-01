@@ -1048,6 +1048,18 @@ window.MetropolisV28 = (function () {
     if (tab) currentMetroTab = tab;
   }
 
+  function refreshCarLot(data) {
+    const v28 = ensureV28(data);
+    v28.carLot = v28.carLot.map((c, idx) => (c.owned ? c : rollUsedCarOffer(idx)));
+  }
+
+  function replaceSoldCar(data, idx) {
+    const v28 = ensureV28(data);
+    if (v28.carLot && v28.carLot[idx]) {
+      v28.carLot[idx] = rollUsedCarOffer(idx);
+    }
+  }
+
   function renderMetropolisModal(data, helpers) {
     const v28 = ensureV28(data);
     const body = document.getElementById("metropolisBody");
@@ -1056,6 +1068,10 @@ window.MetropolisV28 = (function () {
 
     const wMode = WEATHER_MODES[v28.weatherKey] || WEATHER_MODES.sunny;
     if (badge) badge.textContent = wMode.badge;
+
+    // Eski sekme adları için otomatik yönlendirme
+    if (currentMetroTab === "transit" || currentMetroTab === "market") currentMetroTab = "logistics";
+    if (currentMetroTab === "rivals") currentMetroTab = "trophies";
 
     const modalEl = document.getElementById("metropolisModal");
     if (modalEl) {
@@ -1066,114 +1082,30 @@ window.MetropolisV28 = (function () {
 
     const brand = (data.empire && data.empire.v23 && data.empire.v23.brandName) || "ŞEHİR PATRONU";
     const syn = calcSupplyChainSynergies(data);
+    const R29 = window.RealCityV29;
+    const card = R29 && R29.uiCard
+      ? R29.uiCard
+      : (o) => `<div class="upgrade-card"><div class="up-info"><h3>${o.emoji || ""} ${o.title}</h3><p>${o.gain || ""} ${o.desc || ""}</p></div><button ${o.id ? `id="${o.id}"` : ""} class="up-buy-btn ${o.cls || ""}" ${o.attrs || ""} ${o.disabled || o.done ? "disabled" : ""}>${o.btnText}</button></div>`;
 
-    // SEKME 1: 🚄 ULAŞIM, MOTOKURYE, BAYİLİK & ÜRETİM ZİNCİRİ (#1, #2, #6, #14)
-    if (currentMetroTab === "transit") {
-      const tramCost = !v28.tram.unlocked ? 24000 : Math.round(18000 * Math.pow(1.6, v28.tram.lvl));
-      const nextCourierCost = Math.round(3800 * Math.pow(1.38, v28.couriers.count));
-      const franCost = Math.round(28000 * Math.pow(1.26, v28.franchiseCount || 0));
-      const canFranchise = (data.reputation || 50) >= 55;
-
-      body.innerHTML = `
-        <div class="upgrade-card" style="border-color:#38bdf8;">
-          <div class="up-info">
-            <h3>🚄 3D Hızlı Tramvay &amp; Merkez İstasyon ${v28.tram.unlocked ? `(Sv.${v28.tram.lvl}/5)` : ""}</h3>
-            <p>Belediye bütçesiyle kurulur! Işıklı 3D tren her duruşta tesislere müşteri indirir, bilet geliri Belediye Kasasına akar! ${!v28.mayor.elected ? "<strong style='color:#fde047;'>(Belediye Başkanı seçilince açılır)</strong>" : ""}</p>
-          </div>
-          <button id="m28TramBtn" class="up-buy-btn" ${(!v28.mayor.elected && !v28.tram.unlocked) || (v28.tram.unlocked && v28.tram.lvl >= 5) ? "disabled" : ""}>
-            ${!v28.mayor.elected && !v28.tram.unlocked ? "🔒 Başkanlık" : !v28.tram.unlocked ? "🏛️ 24.000 ₺" : v28.tram.lvl >= 5 ? "MAKS ✓" : `🏛️ ${tramCost.toLocaleString("tr-TR")} ₺`}
-          </button>
-        </div>
-
-        <div class="upgrade-card" style="border-color:#facc15;">
-          <div class="up-info">
-            <h3>🛵 3D Motokurye &amp; Paket Servis Ağı (${v28.couriers.count}/10 Kurye)</h3>
-            <p>Market, Restoran ve AVM'den çıkan 3D sarı çantalı motokuryeler tüm şehre sipariş taşır (Yağmurda +%50 kâr)!</p>
-          </div>
-          <button id="m28CourierBtn" class="up-buy-btn" ${v28.couriers.count >= 10 ? "disabled" : ""}>
-            ${v28.couriers.count >= 10 ? "TAM FİLO ✓" : `${nextCourierCost.toLocaleString("tr-TR")} ₺`}
-          </button>
-        </div>
-
-        <div class="upgrade-card" style="border-color:#22c55e;">
-          <div class="up-info">
-            <h3>⛽ Ülke Çapında "${brand}" Bayilik Zinciri (${v28.franchiseCount}/25 Şube)</h3>
-            <p>Başka şehirlere kendi markanın isim hakkını (Franchise) ver; her şube düzenli isim hakkı ödesin! ${!canFranchise ? "(En az 55 İtibar gerekir)" : ""}</p>
-          </div>
-          <button id="m28FranBtn" class="up-buy-btn" ${(v28.franchiseCount >= 25 || !canFranchise) ? "disabled" : ""}>
-            ${v28.franchiseCount >= 25 ? "25 ŞUBE ✓" : `${franCost.toLocaleString("tr-TR")} ₺`}
-          </button>
-        </div>
-
-        <div class="rep-section" style="border-color:#a855f7; margin-top:8px;">
-          <h4>🏭 TESİSLER ARASI ÜRETİM ZİNCİRİ (OTOMATİK SİNERJİ)</h4>
-          <div class="rep-row"><span>🌾 Organik Çiftlik ➔ Market &amp; Restoran +%35</span><strong style="color:${syn.hasFarm ? "#4ade80" : "#94a3b8"};">${syn.hasFarm ? "AKTİF ✅" : "Çiftlik Kur"}</strong></div>
-          <div class="rep-row"><span>🚗 Oto Fabrika ➔ Taksi, Çekici &amp; Oto Pazarı +%35</span><strong style="color:${syn.hasAuto ? "#4ade80" : "#94a3b8"};">${syn.hasAuto ? "AKTİF ✅" : "Fabrika Kur"}</strong></div>
-          <div class="rep-row"><span>🏭 Rafineri ➔ Bedava Tanker + Bayilik +%30</span><strong style="color:${syn.hasRefinery ? "#4ade80" : "#94a3b8"};">${syn.hasRefinery ? "AKTİF ✅" : "3. Arazide Kur"}</strong></div>
-          <div class="rep-row"><span>💻 Teknokent ➔ Motokurye +%30 &amp; Sıfır Komisyon</span><strong style="color:${syn.hasTech ? "#4ade80" : "#94a3b8"};">${syn.hasTech ? "AKTİF ✅" : "Teknokent Kur"}</strong></div>
-          <div class="rep-row"><span>🎬 Film Stüdyosu ➔ AVM &amp; Bayilik Geliri +%30</span><strong style="color:${syn.hasStudio ? "#4ade80" : "#94a3b8"};">${syn.hasStudio ? "AKTİF ✅" : "Stüdyo Kur"}</strong></div>
-          <div class="rep-row"><span>⚡ Enerji Santrali ➔ Fatura -%50 &amp; EV/Tren +%35</span><strong style="color:${syn.hasPower ? "#4ade80" : "#94a3b8"};">${syn.hasPower ? "AKTİF ✅" : "Santral Kur"}</strong></div>
-        </div>
-      `;
-
-      const tBtn = document.getElementById("m28TramBtn");
-      if (tBtn) {
-        tBtn.addEventListener("click", () => {
-          const payFn = window.RealCityV29 && window.RealCityV29.payFromMunicipalBudget
-            ? (c, lbl, cb) => window.RealCityV29.payFromMunicipalBudget(c, lbl, data, helpers, cb)
-            : helpers.payForBusiness;
-          payFn(tramCost, !v28.tram.unlocked ? "3D Hızlı Tramvay Hattı" : "Tramvay Hattı Yükseltme", () => {
-            if (!v28.tram.unlocked) {
-              v28.tram.unlocked = true;
-              v28.tram.lvl = 1;
-              addHeadline(v28, `📰 ULAŞIM DEVRİMİ: Büyükşehir Belediyesi 3D Hızlı Tramvay hattını hizmete açtı!`);
-              helpers.showToast("🚄 3D Hızlı Tramvay Belediye Bütçesiyle açıldı! Tren bulvarda sefere başladı!");
-            } else {
-              v28.tram.lvl += 1;
-              helpers.showToast(`🚄 Hızlı Tramvay Belediye Bütçesiyle Sv.${v28.tram.lvl} seviyesine yükseldi!`);
-            }
-            helpers.sfx.perfectHit();
-            helpers.saveGame();
-            helpers.updateHUD();
-            renderMetropolisModal(data, helpers);
-          });
-        });
-      }
-
-      const cBtn = document.getElementById("m28CourierBtn");
-      if (cBtn && v28.couriers.count < 10) {
-        cBtn.addEventListener("click", () => {
-          helpers.payForBusiness(nextCourierCost, "Yeni 3D Motokurye", () => {
-            v28.couriers.count += 1;
-            helpers.sfx.carHorn();
-            helpers.showToast(`🛵 ${v28.couriers.count}. Motokurye 3D şehir caddelerinde paket dağıtımına çıktı!`);
-            helpers.saveGame();
-            helpers.updateHUD();
-            renderMetropolisModal(data, helpers);
-          });
-        });
-      }
-
-      const fBtn = document.getElementById("m28FranBtn");
-      if (fBtn && v28.franchiseCount < 25 && canFranchise) {
-        fBtn.addEventListener("click", () => {
-          helpers.payForBusiness(franCost, `${brand} Yeni Şehir Bayiliği`, () => {
-            v28.franchiseCount += 1;
-            helpers.sfx.cashRegister();
-            helpers.showToast(`⛽ ${v28.franchiseCount}. "${brand}" bayisi açıldı! Düzenli isim hakkı geliri başladı!`);
-            helpers.saveGame();
-            helpers.updateHUD();
-            renderMetropolisModal(data, helpers);
-          });
-        });
+    // =====================================================================
+    // SEKME 2: 🚌 KAMU HİZMETLERİ (Tamamı Belediye Bütçesinden!)
+    // =====================================================================
+    if (currentMetroTab === "services") {
+      if (R29 && R29.renderCivicServicesInto) {
+        R29.renderCivicServicesInto(body, data, helpers, () => renderMetropolisModal(data, helpers));
       }
       return;
     }
 
-    // SEKME 2: 🏛️ BELEDİYE BAŞKANLIĞI, HAVA DURUMU, RALLİ/KONSER & KALICI ESERLER (#3, #4, #10, #15)
+    // =====================================================================
+    // SEKME 1: 🏛️ BAŞKANLIK, BELEDİYE BÜTÇESİ & VERGİ, MEYDAN ŞENLİĞİ & ESERLER
+    // =====================================================================
     if (currentMetroTab === "mayor") {
-      const mStatus = window.RealCityV29
-        ? window.RealCityV29.getMayorElectionStatus(data)
+      const v29 = R29 ? R29.ensureV29(data) : null;
+      const m = v29 ? v29.municipal : { budget: 72000, taxPolicy: "balanced" };
+      const mf = R29 ? R29.calcMunicipalBudgetFlow(data) : { pop: 45000, netCycle: 450, propTax: 250, bizTax: 180, transitAndUtil: 120, maintOut: 100, dailyGrantEst: 5000, pol: { desc: "" } };
+      const mStatus = R29
+        ? R29.getMayorElectionStatus(data)
         : {
             elected: !!v28.mayor.elected,
             incumbentName: "Başkan Ekrem Çetin",
@@ -1186,101 +1118,212 @@ window.MetropolisV28 = (function () {
             canRun: (data.reputation || 50) >= 75,
             campaignCost: 75000
           };
-      const canRunMayor = mStatus.canRun;
-      const mayorHtml = !v28.mayor.elected
+
+      const mayorTopHtml = !mStatus.elected
         ? `
           <div class="rep-section" style="border-color:#facc15; margin-bottom:10px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-              <h4 style="margin:0;">🏛️ MEVCUT BAŞKAN: ${mStatus.incumbentName}</h4>
-              <span class="shift-pill" style="color:#86efac;">Halk Oyun: %${mStatus.support}</span>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+              <strong style="font-size:13.5px; color:#fde047;">🏛️ Görevdeki Başkan: ${mStatus.incumbentName}</strong>
+              <span class="shift-pill" style="color:#86efac;">Oyun: %${mStatus.support}</span>
             </div>
-            <p style="font-size:11.5px; color:#cbd5e1; margin-bottom:7px;">
-              Hemen başkan olunmaz! Önce şehirde iş kurup eser bırakmalı ve vatandaş taleplerini çözerek halkın oyunu %51'in üstüne çıkarmalısın:
-            </p>
+            <div style="width:100%; height:9px; background:#1e293b; border-radius:999px; overflow:hidden; display:flex; margin-bottom:7px; border:1px solid #475569;">
+              <div style="width:${mStatus.support}%; background:linear-gradient(90deg,#22c55e,#4ade80);"></div>
+              <div style="width:${mStatus.rivalSupport}%; background:#ef4444;"></div>
+            </div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; font-size:11px; font-weight:800; margin-bottom:8px;">
               <span style="color:${mStatus.dayOk ? "#4ade80" : "#fca5a5"};">${mStatus.dayOk ? "✅" : "⏳"} Gün 8+ / 4 Arazi</span>
               <span style="color:${mStatus.repOk ? "#4ade80" : "#fca5a5"};">${mStatus.repOk ? "✅" : "⏳"} İtibar ≥ 75 (${Math.round(data.reputation || 50)})</span>
-              <span style="color:${mStatus.monOk ? "#4ade80" : "#fca5a5"};">${mStatus.monOk ? "✅" : "⏳"} En Az 1 Şehir Eseri</span>
-              <span style="color:${mStatus.supOk ? "#4ade80" : "#fca5a5"};">${mStatus.supOk ? "✅" : "⏳"} Halk Oyu ≥ %51 (%${mStatus.support})</span>
+              <span style="color:${mStatus.monOk ? "#4ade80" : "#fca5a5"};">${mStatus.monOk ? "✅" : "⏳"} 1 Şehir Eseri</span>
+              <span style="color:${mStatus.supOk ? "#4ade80" : "#fca5a5"};">${mStatus.supOk ? "✅" : "⏳"} Halk Oyu ≥ %51</span>
             </div>
-            <button id="m28RunMayorBtn" class="primary-btn" style="padding:10px; font-size:13px; margin-bottom:6px;" ${canRunMayor ? "" : "disabled"}>
-              ${canRunMayor ? `🗳️ SEÇİME GİR & BAŞKAN OL (${mStatus.campaignCost.toLocaleString("tr-TR")} ₺)` : "🔒 Önce 4 Adaylık Şartını Tamamla"}
-            </button>
-            <button id="m28JumpCivicBtn" class="sal-btn" style="width:100%; padding:8px; font-size:12px; border-color:#38bdf8; color:#bae6fd;">
-              🗣️ Vatandaş Talepleri, Otobüs, Teleferik &amp; Körfez Köprüsü Ekranını Aç ➔
+            <button id="m28RunMayorBtn" class="v32-btn ${mStatus.canRun ? "gold" : "locked"}" ${mStatus.canRun ? "" : "disabled"}>
+              ${mStatus.canRun ? `🗳️ Seçime Gir & Hazinedeki ${Math.round(m.budget || 72000).toLocaleString("tr-TR")} ₺'yi Devral (${mStatus.campaignCost.toLocaleString("tr-TR")} ₺)` : "🔒 Önce 4 Adaylık Şartını Tamamla"}
             </button>
           </div>
         `
         : `
-          <div class="rep-section" style="border-color:#22c55e; margin-bottom:10px;">
+          <div class="rep-section" style="border-color:#22c55e; background:rgba(20,83,45,0.28); margin-bottom:10px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-              <h4 style="margin:0;">🏛️ BELEDİYE BÜTÇESİ: ${Math.round((data.empire && data.empire.v29 && data.empire.v29.municipal && data.empire.v29.municipal.budget) || 0).toLocaleString("tr-TR")} ₺</h4>
-              <button id="m28JumpCivicBtn" class="sal-btn" style="font-size:11px; padding:4px 8px; border-color:#38bdf8;">⚖️ Vergi &amp; Hizmetler ➔</button>
+              <strong style="color:#4ade80; font-size:14px;">🏛️ BELEDİYE BÜTÇESİ &amp; VERGİ</strong>
+              <span class="shift-pill" style="color:#fde047; font-size:13px;">🏛️ ${Math.round(m.budget || 0).toLocaleString("tr-TR")} ₺</span>
             </div>
-            <div style="display:grid; gap:6px; margin-top:6px;">
-              ${MAYOR_DECREES.map((d) => {
-                const act = v28.mayor.activeDecree === d.key;
-                return `
-                  <div class="upgrade-card" style="padding:8px 10px; border-color:${act ? "#4ade80" : "#334155"};">
-                    <div class="up-info">
-                      <h3 style="font-size:13.5px;">${d.title}</h3>
-                      <p style="font-size:11.5px;">${d.desc}</p>
-                    </div>
-                    <button class="up-buy-btn m28-decree-btn" data-dkey="${d.key}" style="font-size:11.5px; padding:6px 10px;" ${act ? "disabled" : ""}>
-                      ${act ? "YÜRÜRLÜKTE ✓" : "İmzala"}
-                    </button>
-                  </div>
-                `;
-              }).join("")}
+            <div class="mall-summary-bar" style="margin-bottom:7px;">
+              <div class="mall-stat-pill"><span class="lbl">👥 NÜFUS</span><span class="val" style="color:#fff;">${mf.pop.toLocaleString("tr-TR")}</span></div>
+              <div class="mall-stat-pill"><span class="lbl">📊 DÖNGÜ GELİR</span><span class="val" style="color:#4ade80;">+${mf.netCycle.toLocaleString("tr-TR")} ₺</span></div>
+              <div class="mall-stat-pill"><span class="lbl">🏛️ GÜNLÜK ÖDENEK</span><span class="val" style="color:#38bdf8;">+${mf.dailyGrantEst.toLocaleString("tr-TR")} ₺</span></div>
+            </div>
+            <div style="font-size:11.5px; font-weight:900; color:#fde68a; margin-bottom:4px;">⚖️ Şehir Vergi Oranı:</div>
+            <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:5px; margin-bottom:6px;">
+              ${(R29 ? R29.TAX_POLICIES : []).map((tp) => `
+                <button class="sal-btn m28-tax-btn ${m.taxPolicy === tp.key ? "active" : ""}" data-tkey="${tp.key}" style="font-size:11px; padding:6px 4px;">${tp.short}</button>
+              `).join("")}
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+              <button id="m28DonateMuniBtn" class="sal-btn" style="font-size:11px; padding:6px; border-color:#facc15; color:#fde047;">🤝 Kasadan +25B₺ Bağış</button>
+              <button id="m28GoServicesBtn" class="sal-btn" style="font-size:11px; padding:6px; border-color:#38bdf8; color:#bae6fd;">🚌 Kamu İşlerini Aç ➔</button>
             </div>
           </div>
+
+          <div class="v32-sec-hdr">📜 BAŞKANLIK KARARNAMELERİ</div>
+          ${MAYOR_DECREES.map((d) => card({
+            emoji: "📜",
+            title: d.title.replace(/^[^\s]+\s/, ""),
+            gain: d.bonusText,
+            desc: d.desc,
+            done: v28.mayor.activeDecree === d.key,
+            muni: true,
+            cls: "m28-decree-btn",
+            attrs: `data-dkey="${d.key}"`,
+            btnText: v28.mayor.activeDecree === d.key ? "YÜRÜRLÜKTE ✓" : "Kararnameyi İmzala"
+          })).join("")}
         `;
 
+      const reqHtml = v29 && Array.isArray(v29.citizenRequests)
+        ? v29.citizenRequests.map((rq, idx) => card({
+            emoji: "🗣️",
+            title: rq.who,
+            gain: `+%${rq.support} Halk Oyu`,
+            sub: `+${rq.reward} ₺ Katkı`,
+            desc: rq.text,
+            done: rq.done,
+            muni: mStatus.elected,
+            cls: "m28-req-btn",
+            attrs: `data-ridx="${idx}"`,
+            btnText: rq.done ? "ÇÖZÜLDÜ ✓" : `${mStatus.elected ? "🏛️ Belediyeden" : "💵 Cebinden"} Çöz • ${rq.cost.toLocaleString("tr-TR")} ₺`
+          })).join("")
+        : "";
+
+      const plazaOn = R29 && R29.isPlazaEventActive && R29.isPlazaEventActive();
       const monCards = CIVIC_MONUMENTS.map((cm) => {
         const built = !!v28.monuments[cm.key];
-        return `
-          <div class="upgrade-card" style="border-color:${built ? "#22c55e" : "#334155"};">
-            <div class="up-info">
-              <h3>${cm.emoji} "${brand}" ${cm.name}</h3>
-              <p>${cm.desc}</p>
-            </div>
-            <button class="up-buy-btn m28-mon-btn" data-mkey="${cm.key}" ${built ? "disabled" : ""}>
-              ${built ? "3D ŞEHİRDE ✓" : `${cm.cost.toLocaleString("tr-TR")} ₺`}
-            </button>
-          </div>
-        `;
+        return card({
+          emoji: cm.emoji,
+          title: `"${brand}" ${cm.name}`,
+          gain: `+${cm.rep} İtibar • +%${Math.round(cm.loveBonus * 100)} Şehir Geliri`,
+          sub: "+%9 Halk Oyu",
+          done: built,
+          cls: "m28-mon-btn",
+          attrs: `data-mkey="${cm.key}"`,
+          btnText: built ? "3D ŞEHİRDE KURULU ✓" : `Eser İnşa Et • ${cm.cost.toLocaleString("tr-TR")} ₺`
+        });
       }).join("");
 
       body.innerHTML = `
-        <div class="rep-section" style="border-color:#38bdf8; margin-bottom:10px;">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong style="font-size:13.5px; color:#fff;">${wMode.badge}</strong>
-            <span style="font-size:11px; color:#86efac; font-weight:800;">Halk Sevgisi: +%${Math.round((getMonumentLoveMult(v28) - 1) * 100)}</span>
-          </div>
-          <p style="font-size:12px; color:#cbd5e1; margin:4px 0 8px;">${wMode.desc}</p>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px;">
-            <button id="m28StartRallyBtn" class="up-buy-btn" style="background:#dc2626; color:#fff;" ${rallyTimer > 0 ? "disabled" : ""}>
-              ${rallyTimer > 0 ? `🏎️ Ralli (${Math.ceil(rallyTimer)}sn)` : `🏎️ Bulvar Rallisi (${v28.mayor.elected ? "🏛️" : "💵"} 4.500₺)`}
-            </button>
-            <button id="m28StartConcertBtn" class="up-buy-btn" style="background:#7c3aed; color:#fff;" ${concertTimer > 0 ? "disabled" : ""}>
-              ${concertTimer > 0 ? `🎤 Konser (${Math.ceil(concertTimer)}sn)` : `🎤 Dev Konser (${v28.mayor.elected ? "🏛️" : "💵"} 6.000₺)`}
-            </button>
-          </div>
+        ${mayorTopHtml}
+
+        <div class="v32-sec-hdr">🎪 ŞEHİR MEYDANI DEV EKRAN &amp; ETKİNLİKLER</div>
+        ${card({
+          id: "m28PlazaMatchBtn",
+          emoji: "🎪",
+          title: "Meydan Dev Ekran Maç Yayını & Halk Şenliği",
+          gain: "60 sn Çarşı & Market +%50 • +%5 Oy",
+          desc: "Meydana 3B dev LED ekran kurup takımının maçını tüm şehre izlet!",
+          muni: mStatus.elected,
+          gold: !mStatus.elected && !plazaOn,
+          disabled: plazaOn,
+          btnText: plazaOn ? "📺 MEYDANDA CANLI YAYINDA!" : `${mStatus.elected ? "🏛️ Belediyeden" : "💵 Sponsorlu"} Başlat • 5.500 ₺`
+        })}
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:10px;">
+          <button id="m28StartRallyBtn" class="v32-btn ${rallyTimer > 0 ? "locked" : mStatus.elected ? "muni" : "buy"}" ${rallyTimer > 0 ? "disabled" : ""}>
+            ${rallyTimer > 0 ? `🏎️ Ralli (${Math.ceil(rallyTimer)}sn)` : `🏎️ Ralli • 4.500₺`}
+          </button>
+          <button id="m28StartConcertBtn" class="v32-btn ${concertTimer > 0 ? "locked" : mStatus.elected ? "muni" : "buy"}" ${concertTimer > 0 ? "disabled" : ""}>
+            ${concertTimer > 0 ? `🎤 Konser (${Math.ceil(concertTimer)}sn)` : `🎤 Konser • 6.000₺`}
+          </button>
         </div>
-        ${mayorHtml}
-        <div class="rep-section" style="border-color:#fde047;">
-          <h4>🏫 ŞEHRE ADINI TAŞIYAN 3D ESERLER BIRAK</h4>
-          ${monCards}
-        </div>
+
+        <div class="v32-sec-hdr">🗣️ VATANDAŞ TALEPLERİ (OY KAZANDIRIR)</div>
+        ${reqHtml}
+
+        <div class="v32-sec-hdr">🏫 KALICI 3B ŞEHİR ESERLERİ</div>
+        ${monCards}
       `;
+
+      const runM = document.getElementById("m28RunMayorBtn");
+      if (runM && mStatus.canRun) {
+        runM.addEventListener("click", () => {
+          helpers.payForBusiness(mStatus.campaignCost, "Belediye Başkanlığı Seçim Kampanyası", () => {
+            v28.mayor.elected = true;
+            if (v29 && v29.municipal) {
+              v29.municipal.budget = Math.max(125000, Math.round((v29.municipal.budget || 72000) + 55000));
+            }
+            data.reputation = 100;
+            addHeadline(v28, `📰 SEÇİM ZAFERİ: ${brand} Patronu yeni Belediye Başkanı seçildi!`);
+            helpers.sfx.stadiumGoal();
+            helpers.showToast("🏛️ BAŞKAN SEÇİLDİN! Belediye Hazinesi ve Kamu İşleri açıldı!");
+            helpers.saveGame();
+            helpers.updateHUD();
+            renderMetropolisModal(data, helpers);
+          });
+        });
+      }
+
+      body.querySelectorAll(".m28-tax-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (v29 && v29.municipal) v29.municipal.taxPolicy = btn.dataset.tkey;
+          helpers.sfx.tap();
+          helpers.saveGame();
+          helpers.updateHUD();
+          renderMetropolisModal(data, helpers);
+        });
+      });
+
+      const donB = document.getElementById("m28DonateMuniBtn");
+      if (donB && v29) {
+        donB.addEventListener("click", () => {
+          helpers.payForBusiness(25000, "Belediye Hazinesine Bağış", () => {
+            v29.municipal.budget = Math.round((v29.municipal.budget || 0) + 25000);
+            v29.publicSupport = Math.min(98, (v29.publicSupport || 55) + 3);
+            helpers.sfx.perfectHit();
+            helpers.showToast("🤝 Belediyeye +25.000 ₺ bağışlandı!");
+            helpers.saveGame();
+            helpers.updateHUD();
+            renderMetropolisModal(data, helpers);
+          });
+        });
+      }
+
+      const goSrv = document.getElementById("m28GoServicesBtn");
+      if (goSrv) {
+        goSrv.addEventListener("click", () => {
+          currentMetroTab = "services";
+          renderMetropolisModal(data, helpers);
+        });
+      }
+
+      body.querySelectorAll(".m28-decree-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          v28.mayor.activeDecree = btn.dataset.dkey;
+          helpers.sfx.perfectHit();
+          helpers.showToast("📜 Kararname yürürlüğe girdi!");
+          helpers.saveGame();
+          helpers.updateHUD();
+          renderMetropolisModal(data, helpers);
+        });
+      });
+
+      const plBtn = document.getElementById("m28PlazaMatchBtn");
+      if (plBtn && R29 && !plazaOn) {
+        plBtn.addEventListener("click", () => {
+          const isMayorNow = !!(v28.mayor && v28.mayor.elected);
+          const payFn = isMayorNow
+            ? (c, l, cb) => R29.payFromMunicipalBudget(c, l, data, helpers, cb)
+            : helpers.payForBusiness;
+          payFn(5500, "Meydan Dev Ekran Maç Yayını & Şenlik", () => {
+            R29.triggerPlazaEvent(data, helpers);
+            renderMetropolisModal(data, helpers);
+          });
+        });
+      }
 
       const ralB = document.getElementById("m28StartRallyBtn");
       if (ralB && rallyTimer <= 0) {
         ralB.addEventListener("click", () => {
-          const payFn = v28.mayor.elected && window.RealCityV29
-            ? (c, l, cb) => window.RealCityV29.payFromMunicipalBudget(c, l, data, helpers, cb)
+          const isMayorNow = !!(v28.mayor && v28.mayor.elected);
+          const payFn = isMayorNow && R29
+            ? (c, l, cb) => R29.payFromMunicipalBudget(c, l, data, helpers, cb)
             : helpers.payForBusiness;
-          payFn(4500, "3D Bulvar Süper Spor Rallisi", () => {
+          payFn(4500, "3D Bulvar Rallisi", () => {
             triggerBoulevardRally(data, helpers);
             renderMetropolisModal(data, helpers);
           });
@@ -1289,51 +1332,50 @@ window.MetropolisV28 = (function () {
       const conB = document.getElementById("m28StartConcertBtn");
       if (conB && concertTimer <= 0) {
         conB.addEventListener("click", () => {
-          const payFn = v28.mayor.elected && window.RealCityV29
-            ? (c, l, cb) => window.RealCityV29.payFromMunicipalBudget(c, l, data, helpers, cb)
+          const isMayorNow = !!(v28.mayor && v28.mayor.elected);
+          const payFn = isMayorNow && R29
+            ? (c, l, cb) => R29.payFromMunicipalBudget(c, l, data, helpers, cb)
             : helpers.payForBusiness;
-          payFn(6000, "Stadyum Dev Halk Konseri", () => {
+          payFn(6000, "Stadyum Dev Konseri", () => {
             triggerMegaConcert(data, helpers);
             renderMetropolisModal(data, helpers);
           });
         });
       }
-      const jumpCiv = document.getElementById("m28JumpCivicBtn");
-      if (jumpCiv) {
-        jumpCiv.addEventListener("click", () => {
-          document.getElementById("metropolisModal").classList.add("hidden");
-          if (helpers && helpers.openCivicServices) helpers.openCivicServices();
-        });
-      }
-      const runM = document.getElementById("m28RunMayorBtn");
-      if (runM && canRunMayor) {
-        runM.addEventListener("click", () => {
-          helpers.payForBusiness(mStatus.campaignCost, "Belediye Başkanlığı Seçim Kampanyası", () => {
-            v28.mayor.elected = true;
-            if (data.empire && data.empire.v29 && data.empire.v29.municipal) {
-              const m29 = data.empire.v29.municipal;
-              m29.budget = Math.max(125000, Math.round((m29.budget || 72000) + 55000));
-            }
-            data.reputation = 100;
-            addHeadline(v28, `📰 SEÇİM ZAFERİ: ${brand} Holding Patronu, ${mStatus.incumbentName}'i sandıkta yenerek Belediye Başkanı seçildi!`);
-            helpers.sfx.stadiumGoal();
-            helpers.showToast("🏛️ TEBRİKLER BAŞKAN! Belediye Hazinesi ve vergi yetkisi emrinde!");
-            helpers.saveGame();
-            helpers.updateHUD();
-            renderMetropolisModal(data, helpers);
-          });
-        });
-      }
-      body.querySelectorAll(".m28-decree-btn").forEach((btn) => {
+
+      body.querySelectorAll(".m28-req-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
-          v28.mayor.activeDecree = btn.dataset.dkey;
-          helpers.sfx.perfectHit();
-          helpers.showToast("📜 Yeni Belediye Kararnamesi yürürlüğe girdi!");
-          helpers.saveGame();
-          helpers.updateHUD();
-          renderMetropolisModal(data, helpers);
+          if (!v29) return;
+          const rq = v29.citizenRequests[Number(btn.dataset.ridx)];
+          if (!rq || rq.done) return;
+          if (mStatus.elected) {
+            R29.payFromMunicipalBudget(rq.cost, rq.who, data, helpers, () => {
+              rq.done = true;
+              R29.addMunicipalRevenue(data, rq.reward, "tax");
+              data.reputation = Math.min(100, (data.reputation || 50) + rq.rep);
+              v29.publicSupport = Math.min(98, (v29.publicSupport || 55) + rq.support);
+              v29.citizenRequestsSolved = (v29.citizenRequestsSolved || 0) + 1;
+              helpers.sfx.perfectHit();
+              helpers.showToast(`🏛️ Vatandaş talebi çözüldü! Oy: %${v29.publicSupport}`);
+              renderMetropolisModal(data, helpers);
+            });
+          } else {
+            helpers.payForBusiness(rq.cost, rq.who, () => {
+              rq.done = true;
+              data.cash += rq.reward;
+              data.reputation = Math.min(100, (data.reputation || 50) + rq.rep);
+              v29.publicSupport = Math.min(96, (v29.publicSupport || 14) + rq.support);
+              v29.citizenRequestsSolved = (v29.citizenRequestsSolved || 0) + 1;
+              helpers.sfx.perfectHit();
+              helpers.showToast(`🗣️ Mahalle talebi çözüldü! Halk Oyun: %${v29.publicSupport}`);
+              helpers.saveGame();
+              helpers.updateHUD();
+              renderMetropolisModal(data, helpers);
+            });
+          }
         });
       });
+
       body.querySelectorAll(".m28-mon-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           const cm = CIVIC_MONUMENTS.find((x) => x.key === btn.dataset.mkey);
@@ -1342,12 +1384,10 @@ window.MetropolisV28 = (function () {
             v28.monuments[cm.key] = true;
             data.reputation = Math.min(100, (data.reputation || 50) + cm.rep);
             if (cm.sec) data.security = Math.min(100, (data.security || 65) + cm.sec);
-            if (data.empire && data.empire.v29) {
-              data.empire.v29.publicSupport = Math.min(96, (data.empire.v29.publicSupport || 14) + 9);
-            }
-            addHeadline(v28, `📰 HAYIRSEVER PATRON: "${brand} ${cm.name}" törenle açıldı!`);
+            if (v29) v29.publicSupport = Math.min(96, (v29.publicSupport || 14) + 9);
+            addHeadline(v28, `📰 HAYIRSEVER PATRON: "${brand} ${cm.name}" açıldı!`);
             helpers.sfx.perfectHit();
-            helpers.showToast(`🏫 "${brand} ${cm.name}" 3D şehre inşa edildi! (+%9 Halk Oyu)`);
+            helpers.showToast(`🏫 "${brand} ${cm.name}" kuruldu! (+%9 Halk Oyu)`);
             helpers.saveGame();
             helpers.updateHUD();
             renderMetropolisModal(data, helpers);
@@ -1357,91 +1397,72 @@ window.MetropolisV28 = (function () {
       return;
     }
 
-    // SEKME 3: 🚗 2. EL OTO PAZARI, 🛡️ ZIRHLI KASA & 🛳️ KRUVAZİYER / BALIKÇI (#7, #12, #13)
-    if (currentMetroTab === "market") {
-      const hasWashAndGarage = !!(data.carWashUnlocked && data.garageUnlocked);
-      const ekspertizMult = window.RealCityV29 ? window.RealCityV29.getEkspertizCarMult(data) : 1.0;
-      const autoBonus = (syn.hasAuto ? 1.35 : 1.0) * ekspertizMult;
+    // =====================================================================
+    // SEKME 3: 🛵 KURYE FİLOSU, BAYİLİK, ZIRHLI KASA & DEV KRUVAZİYER
+    // =====================================================================
+    if (currentMetroTab === "logistics") {
+      const nextCourierCost = Math.round(3800 * Math.pow(1.38, v28.couriers.count));
+      const franCost = Math.round(28000 * Math.pow(1.26, v28.franchiseCount || 0));
+      const canFranchise = (data.reputation || 50) >= 55;
 
       const heistHtml = activeHeist
         ? `
-          <div class="rep-section" style="border-color:#ef4444; background:rgba(127,29,29,0.35); margin-bottom:10px;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <strong style="color:#fef08a;">🚨 GECE HIRSIZI KOVALAMACASI (${Math.ceil(activeHeist.timeLeft)}sn)</strong>
-              <button id="m28CatchThiefBtn" class="up-buy-btn" style="background:#16a34a; color:#fff;">🚓 Yakala (+${activeHeist.bounty}₺)</button>
-            </div>
+          <div class="v32-alert-strip danger">
+            <strong>🚨 GECE HIRSIZI (${Math.ceil(activeHeist.timeLeft)}sn)</strong>
+            <button id="m28CatchThiefBtn" class="up-buy-btn" style="background:#16a34a; color:#fff;">🚓 Yakala (+${activeHeist.bounty}₺)</button>
           </div>
         `
         : "";
 
-      const carCards = v28.carLot.map((car, idx) => {
-        const effRepair = hasWashAndGarage ? Math.round(car.repairCost * 0.5) : car.repairCost;
-        const sellVal = Math.round((car.buyPrice + car.repairCost) * car.sellMult * (hasWashAndGarage ? 1.15 : 1.0) * autoBonus);
-        let btnHtml = "";
-        if (!car.owned) {
-          btnHtml = `<button class="up-buy-btn m28-car-act" data-cidx="${idx}" data-act="buy">Al (${car.buyPrice.toLocaleString("tr-TR")}₺)</button>`;
-        } else if (!car.repaired) {
-          btnHtml = `<button class="up-buy-btn m28-car-act" data-cidx="${idx}" data-act="repair" style="background:#0284c7; color:#fff;">🔧 Yenile (${effRepair.toLocaleString("tr-TR")}₺)</button>`;
-        } else {
-          btnHtml = `<button class="up-buy-btn m28-car-act" data-cidx="${idx}" data-act="sell" style="background:#16a34a; color:#fff;">💰 Sat (+${sellVal.toLocaleString("tr-TR")}₺)</button>`;
-        }
-        return `
-          <div class="upgrade-card" style="border-color:${car.repaired ? "#22c55e" : car.owned ? "#38bdf8" : "#334155"};">
-            <div class="up-info">
-              <h3>${car.name}</h3>
-              <p>${!car.owned ? `Tahmini Yenilenmiş Satış: <strong style="color:#4ade80;">${sellVal.toLocaleString("tr-TR")} ₺</strong>` : car.repaired ? `✨ Pırıl pırıl hazır! Hemen kârla sat!` : `Tamir & Yıkama ile değerini katla!`}</p>
-            </div>
-            ${btnHtml}
-          </div>
-        `;
-      }).join("");
-
-      const fishCost = Math.round(6500 * Math.pow(1.45, v28.sea.fishingBoats || 0));
-
       body.innerHTML = `
         ${heistHtml}
+        <div class="v32-sec-hdr">🛡️ MERKEZ KASA (+%4/GÜN FAİZ)</div>
         <div class="rep-section" style="border-color:#facc15; margin-bottom:10px;">
-          <h4>🛡️ ZIRHLI KASA ARACI &amp; MERKEZ BANKASI KASASI (+%4/GÜN FAİZ)</h4>
-          <div class="rep-row"><span>🔐 Vadeli Kasadaki Paran:</span><strong style="color:#4ade80; font-size:15px;">${Math.round(v28.vaultBalance || 0).toLocaleString("tr-TR")} ₺</strong></div>
-          <div class="rep-row"><span>💰 Yarınki Faiz Getirisi:</span><span class="val-pos">+${Math.round((v28.vaultBalance || 0) * 0.04).toLocaleString("tr-TR")} ₺</span></div>
-          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:8px;">
+          <div class="rep-row"><span>🔐 Vadeli Kasa:</span><strong style="color:#4ade80; font-size:15px;">${Math.round(v28.vaultBalance || 0).toLocaleString("tr-TR")} ₺</strong></div>
+          <div class="rep-row"><span>💰 Yarınki Faiz:</span><span class="val-pos">+${Math.round((v28.vaultBalance || 0) * 0.04).toLocaleString("tr-TR")} ₺</span></div>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:7px;">
             <button id="m28VaultDep10" class="sal-btn">🛡️ 10B₺ Yatır</button>
             <button id="m28VaultDepHalf" class="sal-btn">🛡️ Yarısını Yatır</button>
-            <button id="m28VaultWithdraw" class="sal-btn" style="border-color:#22c55e; color:#86efac;">💵 Tümünü Çek</button>
+            <button id="m28VaultWithdraw" class="sal-btn" style="border-color:#22c55e; color:#86efac;">💵 Hepsini Çek</button>
           </div>
         </div>
 
-        <div class="rep-section" style="border-color:#38bdf8; margin-bottom:10px;">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <h4>🚗 2. EL ARAÇ AL - TAMİR ET - SAT (Satılan: ${v28.carsFlipped || 0})</h4>
-            <button id="m28RefreshCars" class="sal-btn" style="font-size:11px; padding:3px 7px;">🔄 İlan Yenile</button>
-          </div>
-          <p style="font-size:11.5px; color:#93c5fd; margin-bottom:6px;">
-            ${hasWashAndGarage ? "✅ Kendi Tamirhane & Oto Yıkama'n aktif: Yenileme %50 ucuz ve satış +%15 değerli!" : "💡 İstasyonda Tamirhane ve Oto Yıkama açarsan yenileme yarı fiyatına düşer!"}
-          </p>
-          ${carCards}
-        </div>
+        <div class="v32-sec-hdr">🛵 KURYE, BAYİLİK &amp; 🛳️ KRUVAZİYER</div>
+        ${card({
+          id: "m28CourierBtn",
+          emoji: "🛵",
+          title: `3D Motokurye Filosu (${v28.couriers.count}/10 Kurye)`,
+          gain: "Yağmurda +%50 Paket Kârı",
+          desc: "Market, Restoran ve AVM siparişlerini evlere taşır.",
+          done: v28.couriers.count >= 10,
+          btnText: v28.couriers.count >= 10 ? "10 KURYE TAMAM ✓" : `Kurye Ekle • ${nextCourierCost.toLocaleString("tr-TR")} ₺`
+        })}
+        ${card({
+          id: "m28FranBtn",
+          emoji: "⛽",
+          title: `"${brand}" Ülke Çapı Bayilik (${v28.franchiseCount}/25 Şube)`,
+          gain: "Düzenli İsim Hakkı Geliri",
+          done: v28.franchiseCount >= 25,
+          disabled: !canFranchise,
+          btnText: v28.franchiseCount >= 25 ? "25 ŞUBE ✓" : !canFranchise ? "🔒 İtibar 55 Gerekli" : `Bayilik Ver • ${franCost.toLocaleString("tr-TR")} ₺`
+        })}
+        ${card({
+          id: "m28CruiseBtn",
+          emoji: "🛳️",
+          title: "Dev 3D Kruvaziyer Turist Gemisi",
+          gain: "Yüksek Turist & Döviz Geliri",
+          desc: "Güney limanına 4 katlı dev yolcu gemisi yanaşır.",
+          gold: v28.sea.cruiseUnlocked && !cruiseShip,
+          disabled: v28.sea.cruiseUnlocked && !!cruiseShip,
+          btnText: !v28.sea.cruiseUnlocked ? "İskeleyi Aç • 54.000 ₺" : cruiseShip ? "🛳️ Gemi Limanda" : "🛳️ Kruvaziyer Çağır"
+        })}
 
-        <div class="rep-section" style="border-color:#0ea5e9;">
-          <h4>🛳️ DEV KRUVAZİYER TURİST GEMİSİ &amp; 🛥️ BALIKÇI TEKNELERİ</h4>
-          <div class="upgrade-card" style="margin-top:6px;">
-            <div class="up-info">
-              <h3>🛳️ Dev 3D Kruvaziyer Yolcu İskelesi</h3>
-              <p>${v28.sea.cruiseUnlocked ? "Aktif! Dev yolcu gemisi düzenli yanaşıp turist ve döviz bırakır!" : "Güney denizine 4 katlı dev 3D Turist Gemisi yanaşır, tüm otel/AVM gelirini coşturur!"}</p>
-            </div>
-            <button id="m28CruiseBtn" class="up-buy-btn" ${v28.sea.cruiseUnlocked && cruiseShip ? "disabled" : ""}>
-              ${!v28.sea.cruiseUnlocked ? "54.000 ₺" : cruiseShip ? "Denizde 🛳️" : "🛳️ Gemi Çağır"}
-            </button>
-          </div>
-          <div class="upgrade-card">
-            <div class="up-info">
-              <h3>🛥️ Karadeniz Balıkçı Tekneleri (${v28.sea.fishingBoats || 0}/6 Tekne)</h3>
-              <p>Denizde avlanıp Yol Restoranı'na taze balık sağlar (Restoran kârı tekne başı +%6 artar)!</p>
-            </div>
-            <button id="m28FishBtn" class="up-buy-btn" ${(v28.sea.fishingBoats || 0) >= 6 ? "disabled" : ""}>
-              ${(v28.sea.fishingBoats || 0) >= 6 ? "6 TEKNE ✓" : `${fishCost.toLocaleString("tr-TR")} ₺`}
-            </button>
-          </div>
+        <div class="rep-section" style="border-color:#a855f7; margin-top:6px;">
+          <div style="font-size:12px; font-weight:900; color:#e9d5ff; margin-bottom:5px;">🏭 AKTİF SİNERJİ ZİNCİRLERİ</div>
+          <div class="rep-row"><span>🌾 Çiftlik ➔ Market/Restoran +%35</span><strong style="color:${syn.hasFarm ? "#4ade80" : "#64748b"};">${syn.hasFarm ? "AKTİF ✅" : "Kapalı"}</strong></div>
+          <div class="rep-row"><span>🚗 Oto Fabrika ➔ Taksi/Galeri +%35</span><strong style="color:${syn.hasAuto ? "#4ade80" : "#64748b"};">${syn.hasAuto ? "AKTİF ✅" : "Kapalı"}</strong></div>
+          <div class="rep-row"><span>🏭 Rafineri ➔ Bedava Tanker</span><strong style="color:${syn.hasRefinery ? "#4ade80" : "#64748b"};">${syn.hasRefinery ? "AKTİF ✅" : "Kapalı"}</strong></div>
+          <div class="rep-row"><span>⚡ Enerji Santrali ➔ Fatura -%50</span><strong style="color:${syn.hasPower ? "#4ade80" : "#64748b"};">${syn.hasPower ? "AKTİF ✅" : "Kapalı"}</strong></div>
         </div>
       `;
 
@@ -1452,13 +1473,12 @@ window.MetropolisV28 = (function () {
           v28.heistsStopped = (v28.heistsStopped || 0) + 1;
           activeHeist = null;
           helpers.sfx.policeSiren();
-          helpers.showToast("🚓 Hırsız kıskıvrak yakalandı! Kasa korundu ve ödül alındı!");
+          helpers.showToast("🚓 Hırsız yakalandı!");
           helpers.saveGame();
           helpers.updateHUD();
           renderMetropolisModal(data, helpers);
         });
       }
-
       document.getElementById("m28VaultDep10").addEventListener("click", () => {
         if ((data.cash || 0) < 10000) return helpers.showToast("Kasada en az 10.000 ₺ olmalı!");
         sendArmoredDeposit(10000, data, helpers);
@@ -1466,7 +1486,7 @@ window.MetropolisV28 = (function () {
       });
       document.getElementById("m28VaultDepHalf").addEventListener("click", () => {
         const half = Math.floor((data.cash || 0) * 0.5);
-        if (half < 500) return helpers.showToast("Yatırılacak yeterli nakit yok!");
+        if (half < 500) return helpers.showToast("Yeterli nakit yok!");
         sendArmoredDeposit(half, data, helpers);
         renderMetropolisModal(data, helpers);
       });
@@ -1476,62 +1496,41 @@ window.MetropolisV28 = (function () {
         v28.vaultBalance = 0;
         data.cash += amt;
         helpers.sfx.cashRegister();
-        helpers.showToast(`💵 Vadeli kasadaki ${amt.toLocaleString("tr-TR")} ₺ şirket kasasına aktarıldı!`);
+        helpers.showToast(`💵 ${amt.toLocaleString("tr-TR")} ₺ kasaya çekildi!`);
         helpers.saveGame();
         helpers.updateHUD();
         renderMetropolisModal(data, helpers);
       });
 
-      document.getElementById("m28RefreshCars").addEventListener("click", () => {
-        v28.carLot = v28.carLot.map((c, idx) => (c.owned ? c : rollUsedCarOffer(idx)));
-        helpers.sfx.tap();
-        renderMetropolisModal(data, helpers);
-      });
-
-      body.querySelectorAll(".m28-car-act").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const idx = Number(btn.dataset.cidx);
-          const act = btn.dataset.act;
-          const car = v28.carLot[idx];
-          if (!car) return;
-          const effRepair = hasWashAndGarage ? Math.round(car.repairCost * 0.5) : car.repairCost;
-          const sellVal = Math.round((car.buyPrice + car.repairCost) * car.sellMult * (hasWashAndGarage ? 1.15 : 1.0) * autoBonus);
-
-          if (act === "buy") {
-            helpers.payForBusiness(car.buyPrice, `${car.name} Alımı`, () => {
-              car.owned = true;
-              helpers.sfx.tap();
-              helpers.saveGame();
-              helpers.updateHUD();
-              renderMetropolisModal(data, helpers);
-            });
-          } else if (act === "repair") {
-            helpers.payForBusiness(effRepair, `${car.name} Tamir & Parlatma`, () => {
-              car.repaired = true;
-              helpers.sfx.perfectHit();
-              helpers.saveGame();
-              helpers.updateHUD();
-              renderMetropolisModal(data, helpers);
-            });
-          } else if (act === "sell") {
-            data.cash += sellVal;
-            if (data.daily) data.daily.carFlipIncome = (data.daily.carFlipIncome || 0) + (sellVal - car.buyPrice - effRepair);
-            v28.carsFlipped = (v28.carsFlipped || 0) + 1;
-            v28.carLot[idx] = rollUsedCarOffer(idx);
-            helpers.sfx.cashRegister();
-            helpers.showToast(`🚗 Araç satıldı! Kasaya +${sellVal.toLocaleString("tr-TR")} ₺ girdi!`);
+      const cBtn = document.getElementById("m28CourierBtn");
+      if (cBtn && v28.couriers.count < 10) {
+        cBtn.addEventListener("click", () => {
+          helpers.payForBusiness(nextCourierCost, "Yeni 3D Motokurye", () => {
+            v28.couriers.count += 1;
+            helpers.sfx.carHorn();
             helpers.saveGame();
             helpers.updateHUD();
             renderMetropolisModal(data, helpers);
-          }
+          });
         });
-      });
-
+      }
+      const fBtn = document.getElementById("m28FranBtn");
+      if (fBtn && v28.franchiseCount < 25 && canFranchise) {
+        fBtn.addEventListener("click", () => {
+          helpers.payForBusiness(franCost, `${brand} Bayiliği`, () => {
+            v28.franchiseCount += 1;
+            helpers.sfx.cashRegister();
+            helpers.saveGame();
+            helpers.updateHUD();
+            renderMetropolisModal(data, helpers);
+          });
+        });
+      }
       const crBtn = document.getElementById("m28CruiseBtn");
       if (crBtn) {
         crBtn.addEventListener("click", () => {
           if (!v28.sea.cruiseUnlocked) {
-            helpers.payForBusiness(54000, "Dev Kruvaziyer Turist İskelesi", () => {
+            helpers.payForBusiness(54000, "Dev Kruvaziyer İskelesi", () => {
               v28.sea.cruiseUnlocked = true;
               startCruiseArrival(data, helpers, false);
               helpers.sfx.shipHorn();
@@ -1546,192 +1545,149 @@ window.MetropolisV28 = (function () {
           }
         });
       }
-
-      const fsBtn = document.getElementById("m28FishBtn");
-      if (fsBtn && (v28.sea.fishingBoats || 0) < 6) {
-        fsBtn.addEventListener("click", () => {
-          helpers.payForBusiness(fishCost, "Yeni Balıkçı Teknesi", () => {
-            v28.sea.fishingBoats = (v28.sea.fishingBoats || 0) + 1;
-            helpers.sfx.shipHorn();
-            helpers.showToast(`🛥️ ${v28.sea.fishingBoats}. Balıkçı Teknesi denize açıldı!`);
-            helpers.saveGame();
-            helpers.updateHUD();
-            renderMetropolisModal(data, helpers);
-          });
-        });
-      }
       return;
     }
 
-    // SEKME 4: 📰 RAKİP HAMLELERİ, SÜRELİ FIRSATLAR & BAŞ MÜDÜR AKADEMİSİ (#8, #11, #16)
-    if (currentMetroTab === "rivals") {
-      const flashHtml = activeFlashQuest
-        ? `
-          <div class="rep-section" style="border-color:#22c55e; background:rgba(20,83,45,0.28); margin-bottom:10px;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span style="font-size:12px; font-weight:900; color:#86efac;">⏱️ ANLIK FIRSAT GÖREVİ</span>
-              <span class="shift-pill" style="color:#fde047;">${Math.ceil(activeFlashQuest.timeLeft)} sn</span>
-            </div>
-            <h3 style="font-size:15px; color:#fff; margin:4px 0;">${activeFlashQuest.emoji} ${activeFlashQuest.title}</h3>
-            <p style="font-size:12px; color:#cbd5e1; margin-bottom:8px;">${activeFlashQuest.desc}</p>
-            <button id="m28DoFlashBtn" class="primary-btn" style="padding:9px; font-size:13px;">
-              ⚡ Fırsatı Değerlendir (${activeFlashQuest.cost.toLocaleString("tr-TR")}₺ ➔ +${activeFlashQuest.reward.toLocaleString("tr-TR")}₺!)
-            </button>
-          </div>
-        `
-        : `<div class="rep-section" style="margin-bottom:10px; font-size:12px; color:#93c5fd;">⏱️ Yeni anlık fırsat görevi birazdan telsize düşecek!</div>`;
+    // =====================================================================
+    // SEKME 4: 🏆 1+10 ŞEHİR HARİTASI, BAŞ MÜDÜRLER, KAYIT & KUPALAR
+    // =====================================================================
+    const flashHtml = activeFlashQuest
+      ? card({
+          id: "m28DoFlashBtn",
+          emoji: activeFlashQuest.emoji,
+          title: `⏱️ Fırsat: ${activeFlashQuest.title} (${Math.ceil(activeFlashQuest.timeLeft)}sn)`,
+          gain: `+${activeFlashQuest.reward.toLocaleString("tr-TR")} ₺ Ödül`,
+          desc: activeFlashQuest.desc,
+          gold: true,
+          btnText: `⚡ Değerlendir • ${activeFlashQuest.cost.toLocaleString("tr-TR")} ₺`
+        })
+      : "";
 
-      const rivalAttackHtml = activeRivalMove
-        ? `
-          <div class="rep-section" style="border-color:#ef4444; background:rgba(127,29,29,0.28); margin-bottom:10px;">
-            <div style="font-size:12px; font-weight:900; color:#fca5a5;">🔥 RAKİP HAMLESİ • ${activeRivalMove.boss}</div>
-            <h3 style="font-size:15px; color:#fff; margin:3px 0;">${activeRivalMove.title}</h3>
-            <p style="font-size:12px; color:#cbd5e1; margin-bottom:8px;">${activeRivalMove.desc}</p>
-            <button id="m28CounterRivalBtn" class="primary-btn" style="padding:9px; font-size:13px; background:linear-gradient(180deg,#dc2626,#991b1b);">
-              🔥 Karşı Kampanya Başlat (${activeRivalMove.counterCost.toLocaleString("tr-TR")}₺ ➔ +${activeRivalMove.reward.toLocaleString("tr-TR")}₺ Ciro!)
-            </button>
-          </div>
-        `
-        : `<div class="rep-section" style="border-color:#22c55e; margin-bottom:10px; font-size:12px; color:#86efac;">✅ Rakipler şu an sessiz! Şehirde üstünlük tamamen sende.</div>`;
+    const rivalAttackHtml = activeRivalMove
+      ? card({
+          id: "m28CounterRivalBtn",
+          emoji: "🔥",
+          title: `${activeRivalMove.boss}: ${activeRivalMove.title}`,
+          gain: `+${activeRivalMove.reward.toLocaleString("tr-TR")} ₺ Ciro`,
+          desc: activeRivalMove.desc,
+          gold: true,
+          btnText: `🔥 Karşı Kampanya • ${activeRivalMove.counterCost.toLocaleString("tr-TR")} ₺`
+        })
+      : "";
 
-      const dirCards = HEAD_DIRECTORS.map((hd) => {
-        const st = v28.directors[hd.key] || { lvl: 0, xp: 0 };
-        const cost = Math.round(hd.baseCost * Math.pow(1.65, st.lvl));
-        return `
-          <div class="upgrade-card" style="border-color:${st.lvl > 0 ? "#facc15" : "#334155"};">
-            <div class="up-info">
-              <h3>${hd.emoji} ${hd.name} ${st.lvl > 0 ? `(Sv.${st.lvl}/5)` : ""}</h3>
-              <p>${hd.superpower}</p>
-            </div>
-            <button class="up-buy-btn m28-dir-btn" data-dkey="${hd.key}" ${st.lvl >= 5 ? "disabled" : ""}>
-              ${st.lvl === 0 ? `Ata ${cost.toLocaleString("tr-TR")}₺` : st.lvl >= 5 ? "UZMAN ✓" : `Eğit ${cost.toLocaleString("tr-TR")}₺`}
-            </button>
-          </div>
-        `;
-      }).join("");
-
-      const newsHtml = (v28.headlines || [])
-        .slice(0, 4)
-        .map((n) => `<div class="social-post" style="font-size:12px; margin-bottom:5px;">${n}</div>`)
-        .join("");
-
-      body.innerHTML = `
-        ${flashHtml}
-        ${rivalAttackHtml}
-        <div class="rep-section" style="border-color:#facc15; margin-bottom:10px;">
-          <h4>⭐ ÖZEL YETENEKLİ BAŞ MÜDÜRLER (ÇALIŞTIKÇA SEVİYE ATLAR)</h4>
-          ${dirCards}
-        </div>
-        <div class="rep-section" style="border-color:#94a3b8;">
-          <h4>📰 ŞEHİR POSTASI GAZETESİ MANŞETLERİ</h4>
-          ${newsHtml}
-        </div>
-      `;
-
-      const fqBtn = document.getElementById("m28DoFlashBtn");
-      if (fqBtn && activeFlashQuest) {
-        fqBtn.addEventListener("click", () => {
-          const fq = activeFlashQuest;
-          helpers.payForBusiness(fq.cost, fq.title, () => {
-            data.cash += fq.reward;
-            if (data.daily) data.daily.eventIncome = (data.daily.eventIncome || 0) + (fq.reward - fq.cost);
-            if (fq.fillTank && helpers.fillMainTankFull) helpers.fillMainTankFull();
-            if (fq.vipRush && helpers.triggerVipRush) helpers.triggerVipRush(fq.vipRush);
-            if (fq.rep) data.reputation = Math.min(100, (data.reputation || 50) + fq.rep);
-            activeFlashQuest = null;
-            helpers.sfx.perfectHit();
-            helpers.showToast(`⚡ Fırsat tamamlandı! Kasaya +${fq.reward.toLocaleString("tr-TR")} ₺ girdi!`);
-            helpers.saveGame();
-            helpers.updateHUD();
-            renderMetropolisModal(data, helpers);
-          });
-        });
-      }
-
-      const cntBtn = document.getElementById("m28CounterRivalBtn");
-      if (cntBtn && activeRivalMove) {
-        cntBtn.addEventListener("click", () => {
-          const rm = activeRivalMove;
-          helpers.payForBusiness(rm.counterCost, "Rakibe Karşı Kampanya", () => {
-            data.cash += rm.reward;
-            if (data.daily) data.daily.eventIncome = (data.daily.eventIncome || 0) + (rm.reward - rm.counterCost);
-            addHeadline(v28, `📰 ZAFER: ${brand} Holding karşı kampanyayla ${rm.boss}'i piyasada geride bıraktı!`);
-            activeRivalMove = null;
-            helpers.sfx.perfectHit();
-            helpers.showToast(`🔥 Karşı hamle tuttu! Müşteriler akın etti (+${rm.reward.toLocaleString("tr-TR")} ₺)!`);
-            helpers.saveGame();
-            helpers.updateHUD();
-            renderMetropolisModal(data, helpers);
-          });
-        });
-      }
-
-      body.querySelectorAll(".m28-dir-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const hd = HEAD_DIRECTORS.find((x) => x.key === btn.dataset.dkey);
-          const st = v28.directors[hd.key];
-          if (!hd || !st || st.lvl >= 5) return;
-          const cost = Math.round(hd.baseCost * Math.pow(1.65, st.lvl));
-          helpers.payForBusiness(cost, hd.name, () => {
-            st.lvl += 1;
-            st.xp = 0;
-            helpers.sfx.perfectHit();
-            helpers.showToast(`⭐ ${hd.name} Sv.${st.lvl} olarak göreve başladı!`);
-            helpers.saveGame();
-            helpers.updateHUD();
-            renderMetropolisModal(data, helpers);
-          });
-        });
+    const dirCards = HEAD_DIRECTORS.map((hd) => {
+      const st = v28.directors[hd.key] || { lvl: 0, xp: 0 };
+      const cost = Math.round(hd.baseCost * Math.pow(1.65, st.lvl));
+      return card({
+        emoji: hd.emoji,
+        title: `${hd.name} ${st.lvl > 0 ? `(Sv.${st.lvl}/5)` : ""}`,
+        gain: st.lvl > 0 ? `Sv.${st.lvl} Aktif` : "Baş Müdür",
+        desc: hd.superpower,
+        done: st.lvl >= 5,
+        cls: "m28-dir-btn",
+        attrs: `data-dkey="${hd.key}"`,
+        btnText: st.lvl === 0 ? `Ata • ${cost.toLocaleString("tr-TR")} ₺` : st.lvl >= 5 ? "UZMAN ✓" : `Eğit • ${cost.toLocaleString("tr-TR")} ₺`
       });
-      return;
-    }
+    }).join("");
 
-    // SEKME 5: 🏆 12 KUPA VİTRİNİ, 🌍 1+10 ŞEHİR KISAYOLU & 💾 KAYIT TAŞIMA (#5, #17)
     const achCards = ACHIEVEMENTS.map((a) => {
       const claimed = !!v28.claimedAchievements[a.id];
       const ready = a.check(data, v28);
-      return `
-        <div class="upgrade-card" style="border-color:${claimed ? "#22c55e" : ready ? "#facc15" : "#334155"};">
-          <div class="up-info">
-            <h3>${a.icon} ${a.title}</h3>
-            <p>${a.desc} • Ödül: <strong style="color:#4ade80;">+${a.reward.toLocaleString("tr-TR")} ₺</strong> + ${a.xp} XP</p>
-          </div>
-          <button class="up-buy-btn m28-ach-btn" data-aid="${a.id}" ${claimed || !ready ? "disabled" : ""}>
-            ${claimed ? "ALINDI ✓" : ready ? "🎁 ÖDÜL AL" : "Kilitli"}
-          </button>
-        </div>
-      `;
+      return card({
+        emoji: a.icon,
+        title: a.title,
+        gain: `+${a.reward.toLocaleString("tr-TR")} ₺`,
+        sub: `+${a.xp} XP`,
+        desc: a.desc,
+        done: claimed,
+        gold: ready && !claimed,
+        disabled: !ready && !claimed,
+        cls: "m28-ach-btn",
+        attrs: `data-aid="${a.id}"`,
+        btnText: claimed ? "ALINDI ✓" : ready ? "🎁 ÖDÜLÜ TAHSİL ET" : "🔒 Henüz Tamamlanmadı"
+      });
     }).join("");
 
     body.innerHTML = `
-      <div class="rep-section" style="border-color:#38bdf8; margin-bottom:10px; text-align:center;">
-        <h4>🌍 1 MERKEZ + 10 ÇEVRE ŞEHİR HARİTASI</h4>
-        <p style="font-size:12px; color:#cbd5e1; margin-bottom:8px;">
-          Şehirdeki yapıları tamamladıkça etraftaki 10 yeni şehrin kilidini aç ve rakiplerin bölgelerini satın al!
-        </p>
-        <button id="m28JumpWorldMapBtn" class="primary-btn" style="padding:10px; font-size:13.5px; background:linear-gradient(180deg,#0284c7,#0369a1);">
-          🌍 1 + 10 ŞEHİR ÜLKE HARİTASINI AÇ ➔
-        </button>
-      </div>
+      ${flashHtml}
+      ${rivalAttackHtml}
 
+      <button id="m28JumpWorldMapBtn" class="v32-btn muni" style="margin-bottom:10px; padding:11px; font-size:13.5px;">
+        🌍 1 MERKEZ + 10 KOMŞU ŞEHİR HARİTASINI AÇ ➔
+      </button>
+
+      <div class="v32-sec-hdr">⭐ ÖZEL BAŞ MÜDÜRLER</div>
+      ${dirCards}
+
+      <div class="v32-sec-hdr">💾 CİHAZLAR ARASI KAYIT TAŞIMA</div>
       <div class="rep-section" style="border-color:#22c55e; margin-bottom:10px;">
-        <h4>💾 CİHAZLAR ARASI KAYIT TAŞIMA (TELEFON ⇄ MAC / WINDOWS)</h4>
-        <p style="font-size:11.5px; color:#cbd5e1; margin-bottom:6px;">
-          İlerlemeni kopyalayıp (<strong>Mac: Cmd+C / Cmd+V</strong>, <strong>Windows: Ctrl+C / Ctrl+V</strong>) diğer bilgisayar veya telefonuna yapıştırabilirsin:
+        <p style="font-size:11px; color:#cbd5e1; margin-bottom:6px;">
+          Kodu kopyala (<strong>Mac: Cmd+C / Windows: Ctrl+C</strong>) veya diğer cihazdan yapıştır:
         </p>
-        <textarea id="m28SaveCodeArea" rows="2" placeholder="Kayıt kodu burada görünür veya başka cihazdaki kodu buraya yapıştır..."
+        <textarea id="m28SaveCodeArea" rows="2" placeholder="Kayıt kodu burada görünür veya buraya yapıştır..."
           style="width:100%; background:#090d1a; color:#fde68a; border:1.5px solid #334155; border-radius:9px; padding:7px; font-size:11px; margin-bottom:6px;"></textarea>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-          <button id="m28ExportSaveBtn" class="up-buy-btn" style="font-size:12px;">📋 Kayıt Kodunu Üret</button>
-          <button id="m28ImportSaveBtn" class="up-buy-btn" style="background:#16a34a; color:#fff; font-size:12px;">📥 Kodu Yükle</button>
+          <button id="m28ExportSaveBtn" class="sal-btn">📋 Kodu Üret</button>
+          <button id="m28ImportSaveBtn" class="sal-btn" style="border-color:#22c55e; color:#86efac;">📥 Kodu Yükle</button>
         </div>
       </div>
 
-      <div class="rep-section" style="border-color:#facc15;">
-        <h4>🏆 KUPA VİTRİNİ &amp; BAŞARIMLAR (${Object.keys(v28.claimedAchievements).length}/${ACHIEVEMENTS.length})</h4>
-        ${achCards}
-      </div>
+      <div class="v32-sec-hdr">🏆 KUPALAR (${Object.keys(v28.claimedAchievements).length}/${ACHIEVEMENTS.length})</div>
+      ${achCards}
     `;
+
+    const fqBtn = document.getElementById("m28DoFlashBtn");
+    if (fqBtn && activeFlashQuest) {
+      fqBtn.addEventListener("click", () => {
+        const fq = activeFlashQuest;
+        helpers.payForBusiness(fq.cost, fq.title, () => {
+          data.cash += fq.reward;
+          if (data.daily) data.daily.eventIncome = (data.daily.eventIncome || 0) + (fq.reward - fq.cost);
+          if (fq.fillTank && helpers.fillMainTankFull) helpers.fillMainTankFull();
+          if (fq.vipRush && helpers.triggerVipRush) helpers.triggerVipRush(fq.vipRush);
+          if (fq.rep) data.reputation = Math.min(100, (data.reputation || 50) + fq.rep);
+          activeFlashQuest = null;
+          helpers.sfx.perfectHit();
+          helpers.showToast(`⚡ Fırsat alındı: +${fq.reward.toLocaleString("tr-TR")} ₺!`);
+          helpers.saveGame();
+          helpers.updateHUD();
+          renderMetropolisModal(data, helpers);
+        });
+      });
+    }
+    const cntBtn = document.getElementById("m28CounterRivalBtn");
+    if (cntBtn && activeRivalMove) {
+      cntBtn.addEventListener("click", () => {
+        const rm = activeRivalMove;
+        helpers.payForBusiness(rm.counterCost, "Rakibe Karşı Kampanya", () => {
+          data.cash += rm.reward;
+          if (data.daily) data.daily.eventIncome = (data.daily.eventIncome || 0) + (rm.reward - rm.counterCost);
+          activeRivalMove = null;
+          helpers.sfx.perfectHit();
+          helpers.showToast(`🔥 Karşı hamle kazandırdı: +${rm.reward.toLocaleString("tr-TR")} ₺!`);
+          helpers.saveGame();
+          helpers.updateHUD();
+          renderMetropolisModal(data, helpers);
+        });
+      });
+    }
+
+    body.querySelectorAll(".m28-dir-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const hd = HEAD_DIRECTORS.find((x) => x.key === btn.dataset.dkey);
+        const st = v28.directors[hd.key];
+        if (!hd || !st || st.lvl >= 5) return;
+        const cost = Math.round(hd.baseCost * Math.pow(1.65, st.lvl));
+        helpers.payForBusiness(cost, hd.name, () => {
+          st.lvl += 1;
+          st.xp = 0;
+          helpers.sfx.perfectHit();
+          helpers.saveGame();
+          helpers.updateHUD();
+          renderMetropolisModal(data, helpers);
+        });
+      });
+    });
 
     document.getElementById("m28JumpWorldMapBtn").addEventListener("click", () => {
       document.getElementById("metropolisModal").classList.add("hidden");
@@ -1752,14 +1708,14 @@ window.MetropolisV28 = (function () {
           navigator.clipboard.writeText(encoded).catch(() => {});
         }
         helpers.sfx.perfectHit();
-        helpers.showToast("📋 Kayıt kodun kutuya hazırlandı! Kopyalayıp (Mac: Cmd+C / Windows: Ctrl+C) saklayabilirsin.");
+        helpers.showToast("📋 Kayıt kodun kutuya hazırlandı!");
       } catch (_) {}
     });
 
     document.getElementById("m28ImportSaveBtn").addEventListener("click", () => {
       const area = document.getElementById("m28SaveCodeArea");
-      const raw = (area && area.value || "").trim();
-      if (!raw) return helpers.showToast("Önce kayıt kodunu kutuya yapıştır!");
+      const raw = ((area && area.value) || "").trim();
+      if (!raw) return helpers.showToast("Önce kayıt kodunu yapıştır!");
       try {
         const parsed = JSON.parse(decodeURIComponent(escape(atob(raw))));
         if (!parsed || typeof parsed.cash !== "number") throw new Error("Invalid");
@@ -1769,7 +1725,7 @@ window.MetropolisV28 = (function () {
         renderMetropolisModal(data, helpers);
       } catch (_) {
         helpers.sfx.burnFail();
-        helpers.showToast("⚠️ Geçersiz veya eksik kayıt kodu!");
+        helpers.showToast("⚠️ Geçersiz kayıt kodu!");
       }
     });
 
@@ -1781,7 +1737,7 @@ window.MetropolisV28 = (function () {
         data.cash += a.reward;
         if (data.empire && data.empire.v16) data.empire.v16.xp = (data.empire.v16.xp || 0) + a.xp;
         helpers.sfx.stadiumGoal();
-        helpers.showToast(`🏆 "${a.title}" kupasını kazandın! +${a.reward.toLocaleString("tr-TR")} ₺!`);
+        helpers.showToast(`🏆 "${a.title}" kupası alındı: +${a.reward.toLocaleString("tr-TR")} ₺!`);
         helpers.saveGame();
         helpers.updateHUD();
         renderMetropolisModal(data, helpers);
@@ -1824,6 +1780,8 @@ window.MetropolisV28 = (function () {
     getBuildDiscountMult,
     getUtilityDiscountMult,
     onRivalPlotConquered,
+    refreshCarLot,
+    replaceSoldCar,
     updateV28,
     onDayRollover,
     setMetroTab,

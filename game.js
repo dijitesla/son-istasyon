@@ -3998,7 +3998,11 @@
       }
     },
     openCivicServices() {
-      if (R29 && el.realCityModal) {
+      if (M28 && el.metropolisModal) {
+        M28.setMetroTab("services");
+        M28.renderMetropolisModal(data, m28Helpers);
+        el.metropolisModal.classList.remove("hidden");
+      } else if (R29 && el.realCityModal) {
         R29.setRcTab("civic");
         R29.renderRealCityModal(data, m28Helpers);
         el.realCityModal.classList.remove("hidden");
@@ -4253,6 +4257,24 @@
   }
   if (el.closeQuickMenuBtn && el.quickMenuModal) {
     el.closeQuickMenuBtn.addEventListener("click", () => el.quickMenuModal.classList.add("hidden"));
+  }
+  const qBizBtn = document.getElementById("quickOpenBizBtn");
+  if (qBizBtn && R29 && el.realCityModal) {
+    qBizBtn.addEventListener("click", () => {
+      sfx.tap();
+      if (el.quickMenuModal) el.quickMenuModal.classList.add("hidden");
+      R29.renderRealCityModal(data, m28Helpers);
+      el.realCityModal.classList.remove("hidden");
+    });
+  }
+  const qMuniBtn = document.getElementById("quickOpenMuniBtn");
+  if (qMuniBtn && M28 && el.metropolisModal) {
+    qMuniBtn.addEventListener("click", () => {
+      sfx.tap();
+      if (el.quickMenuModal) el.quickMenuModal.classList.add("hidden");
+      M28.renderMetropolisModal(data, m28Helpers);
+      el.metropolisModal.classList.remove("hidden");
+    });
   }
   if (el.quickOpenWorldBtn) {
     el.quickOpenWorldBtn.addEventListener("click", () => {
