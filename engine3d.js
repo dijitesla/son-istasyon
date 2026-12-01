@@ -9,15 +9,17 @@ window.Engine3D = (function () {
 
   // v28.0 BÜYÜKŞEHİR HARİTASI: 4 Bölge, 16 Arazi (Rakip Arsaları Dahil), Kuzey Malikane Tepesi & Güney Deniz Limanı!
   const LAND_IDS = [
-    "mansion",
+    "mansion", "district_hall", "metro_hall",
     "station", "land2", "land3", "land4", "land5",
     "land6", "land7", "land8", "land9", "land10",
     "land11", "land12", "land13", "land14", "land15", "land16",
     "port"
   ];
   const LAND_LAYOUT = {
-    mansion: { ox:    0, oz: -104, title: "PATRON MALİKANESİ" },
-    station: { ox: -112, oz:  -36, title: "1. İSTASYON" },
+    mansion:       { ox:    0, oz: -104, title: "PATRON MALİKANESİ" },
+    district_hall: { ox:  -50, oz:  -88, title: "MERKEZ İLÇE BELEDİYESİ" },
+    metro_hall:    { ox:   48, oz: -100, title: "BÜYÜKŞEHİR BELEDİYESİ" },
+    station:       { ox: -112, oz:  -36, title: "1. İSTASYON" },
     land2:   { ox:  -56, oz:  -36, title: "2. GRAND AVM" },
     land3:   { ox:    0, oz:  -36, title: "3. LUNAPARK" },
     land4:   { ox:   56, oz:  -36, title: "4. ARAZİ" },
@@ -3605,6 +3607,196 @@ window.Engine3D = (function () {
   }
 
   // =========================================================================
+  // 🏛️ v33.1 — MERKEZ İLÇEDE HALİHAZIRDA KURULU İKİ RESMİ BELEDİYE BAŞKANLIK BİNASI!
+  // 1) Merkez İlçe Belediye Binası (-50, -88) • 2) Büyükşehir Belediye Sarayı (+48, -100)
+  // =========================================================================
+  function buildDistrictHallScene(group, data) {
+    const m28 = (data.empire && data.empire.v28 && data.empire.v28.mayor) || {};
+    const elected = !!m28.elected;
+
+    const custom = window.CustomModels3D && window.CustomModels3D.buildBuilding(THREE, "district_hall");
+    if (custom) {
+      group.add(custom);
+      return;
+    }
+
+    // Ana Bulvara (-63) İnen Resmi Asfalt Giriş Yolu & Mermer Tören Meydanı
+    const drive = box(5.8, 0.16, 15.5, "#2b2f36", { rough: 0.88, shadow: false });
+    drive.position.set(0, 0.04, 15.8);
+    const plaza = box(28.5, 0.24, 19.5, "#cbd5e1", { rough: 0.65, shadow: false });
+    plaza.position.set(0, 0.08, 0);
+    const plazaRim = box(29.2, 0.3, 20.2, elected ? "#facc15" : "#38bdf8", {
+      emissive: elected ? "#eab308" : "#0284c7",
+      emInt: elected ? 0.85 : 0.35,
+      shadow: false
+    });
+    plazaRim.position.set(0, 0.04, 0);
+    group.add(plazaRim, plaza, drive);
+
+    // 4 Katlı Klasik-Modern İlçe Belediye Hizmet Binası
+    const winTex = createWindowFacadeTexture(elected ? "#fef9c3" : "#e2e8f0", "#1e293b", "#fde68a", 6, 4, true);
+    const hallMat = new THREE.MeshStandardMaterial({
+      map: winTex,
+      emissive: new THREE.Color(elected ? "#facc15" : "#bae6fd"),
+      emissiveMap: winTex,
+      emissiveIntensity: elected ? 0.45 : 0.28,
+      roughness: 0.38,
+      metalness: 0.22
+    });
+    const mainHall = new THREE.Mesh(getBoxGeo(18.2, 7.2, 9.6), hallMat);
+    mainHall.position.set(0, 3.72, -2.2);
+    mainHall.castShadow = true;
+    group.add(mainHall);
+
+    // Tören Merdiveni, 4 Beyaz Mermer Sütunlu Giriş Portikosu & Alınlık
+    const steps = box(9.4, 0.48, 3.2, "#f8fafc", { rough: 0.5 });
+    steps.position.set(0, 0.32, 3.8);
+    const porticoRoof = box(9.8, 0.7, 3.4, elected ? "#ca8a04" : "#0369a1", {
+      emissive: elected ? "#facc15" : "#0284c7",
+      emInt: 0.55
+    });
+    porticoRoof.position.set(0, 5.4, 3.6);
+    group.add(steps, porticoRoof);
+    [-3.6, -1.2, 1.2, 3.6].forEach((cx) => {
+      const col = cyl(0.32, 0.36, 4.9, 10, "#ffffff", { rough: 0.3 });
+      col.position.set(cx, 2.75, 4.6);
+      group.add(col);
+    });
+
+    addDetailedRoof(
+      group,
+      0,
+      7.45,
+      -2.2,
+      18.6,
+      10.0,
+      "#0f172a",
+      elected ? "#fde047" : "#38bdf8",
+      "İLÇE BELEDİYESİ",
+      elected ? "#15803d" : "#0284c7"
+    );
+
+    // Çift Bayrak Direği (Türk Bayrağı + Belediye Sancağı) & Siyah Makam Aracı
+    [-5.8, 5.8].forEach((fx, idx) => {
+      const pole = cyl(0.1, 0.14, 6.8, 8, "#f8fafc", { metal: 0.65 });
+      pole.position.set(fx, 3.5, 6.8);
+      const flag = box(1.9, 1.1, 0.12, idx === 0 ? "#dc2626" : elected ? "#22c55e" : "#0284c7", {
+        emissive: idx === 0 ? "#ef4444" : elected ? "#4ade80" : "#38bdf8",
+        emInt: 0.75,
+        shadow: false
+      });
+      flag.position.set(fx + 0.95, 6.25, 6.8);
+      group.add(pole, flag);
+    });
+
+    const officialCar = createVehicle3D("#0f172a", "sedan");
+    officialCar.position.set(7.2, 0.22, 5.6);
+    officialCar.rotation.y = Math.PI * 0.5;
+    group.add(officialCar, createPineTree(-11.8, -6.5, 1.0), createPineTree(11.8, -6.5, 1.0));
+  }
+
+  function buildMetroHallScene(group, data) {
+    const m28 = (data.empire && data.empire.v28 && data.empire.v28.mayor) || {};
+    const metroElected = !!m28.metroMayorElected;
+
+    const custom = window.CustomModels3D && window.CustomModels3D.buildBuilding(THREE, "metro_hall");
+    if (custom) {
+      group.add(custom);
+      return;
+    }
+
+    // Ana Bulvara İnen Geniş Protokol Yolu, Mermer Meydan & Işıklı Süs Havuzu
+    const drive = box(7.2, 0.16, 26.5, "#2b2f36", { rough: 0.88, shadow: false });
+    drive.position.set(0, 0.04, 23.0);
+    const plaza = box(35.0, 0.28, 23.5, "#e2e8f0", { rough: 0.55, shadow: false });
+    plaza.position.set(0, 0.1, 0);
+    const goldRim = box(35.8, 0.34, 24.3, metroElected ? "#fde047" : "#a855f7", {
+      emissive: metroElected ? "#facc15" : "#7e22ce",
+      emInt: metroElected ? 1.05 : 0.45,
+      shadow: false
+    });
+    goldRim.position.set(0, 0.05, 0);
+
+    const fountainBase = cyl(3.4, 3.8, 0.75, 18, "#f8fafc", { rough: 0.35 });
+    fountainBase.position.set(0, 0.55, 6.8);
+    const fountainWater = cyl(3.0, 3.0, 0.88, 18, "#38bdf8", { emissive: "#0ea5e9", emInt: 0.9, shadow: false });
+    fountainWater.position.set(0, 0.62, 6.8);
+    group.add(goldRim, plaza, drive, fountainBase, fountainWater);
+
+    // İki Yan Cam Kanat + Merkezde Saat Kuleli ve Altın Kubbeli Büyükşehir Belediye Sarayı!
+    const wingTex = createWindowFacadeTexture("#0f172a", "#1e3a8a", "#fef08a", 6, 5, true);
+    const wingMat = new THREE.MeshStandardMaterial({
+      map: wingTex,
+      emissive: new THREE.Color(metroElected ? "#fde047" : "#38bdf8"),
+      emissiveMap: wingTex,
+      emissiveIntensity: metroElected ? 0.5 : 0.32,
+      roughness: 0.25,
+      metalness: 0.5
+    });
+    const mainPalace = new THREE.Mesh(getBoxGeo(25.6, 8.8, 10.8), wingMat);
+    mainPalace.position.set(0, 4.55, -3.4);
+    mainPalace.castShadow = true;
+
+    const centerTower = new THREE.Mesh(getBoxGeo(9.6, 13.4, 11.6), wingMat);
+    centerTower.position.set(0, 6.85, -3.2);
+    centerTower.castShadow = true;
+
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(4.6, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+      getMat(metroElected ? "#facc15" : "#cbd5e1", {
+        emissive: metroElected ? "#eab308" : "#38bdf8",
+        emInt: metroElected ? 0.95 : 0.35,
+        metal: 0.72,
+        rough: 0.18
+      })
+    );
+    dome.position.set(0, 13.55, -3.2);
+
+    const clockFace = cyl(1.45, 1.45, 0.35, 16, "#fef9c3", { emissive: "#fde047", emInt: 1.4, shadow: false });
+    clockFace.rotation.x = Math.PI / 2;
+    clockFace.position.set(0, 11.2, 2.65);
+    group.add(mainPalace, centerTower, dome, clockFace);
+
+    // 6 Mermer Sütunlu Protokol Girişi & Tören Basamakları
+    const grandSteps = box(13.2, 0.55, 3.4, "#ffffff", { rough: 0.4 });
+    grandSteps.position.set(0, 0.36, 3.2);
+    group.add(grandSteps);
+    [-5.0, -3.0, -1.0, 1.0, 3.0, 5.0].forEach((cx) => {
+      const col = cyl(0.34, 0.38, 6.2, 10, "#f8fafc", { rough: 0.25 });
+      col.position.set(cx, 3.4, 3.4);
+      group.add(col);
+    });
+
+    addDetailedRoof(
+      group,
+      0,
+      9.05,
+      -3.4,
+      26.0,
+      11.2,
+      "#090d1a",
+      "#fde047",
+      "BÜYÜKŞEHİR BELEDİYESİ",
+      metroElected ? "#ca8a04" : "#6d28d9"
+    );
+
+    // 3 Tören Bayrak Direği & Siyah Protokol Makam Aracı
+    [-9.5, -7.2, 9.5].forEach((fx, idx) => {
+      const pole = cyl(0.11, 0.15, 7.8, 8, "#f8fafc", { metal: 0.7 });
+      pole.position.set(fx, 4.0, 8.2);
+      const fCol = idx === 0 ? "#dc2626" : "#facc15";
+      const flag = box(2.1, 1.2, 0.12, fCol, { emissive: fCol, emInt: 0.8, shadow: false });
+      flag.position.set(fx + 1.05, 7.2, 8.2);
+      group.add(pole, flag);
+    });
+
+    const metroLimousine = createVehicle3D("#090d1a", "sedan");
+    metroLimousine.position.set(-9.2, 0.24, 4.8);
+    metroLimousine.rotation.y = Math.PI * 0.38;
+    group.add(metroLimousine, createPalmTree(-15.2, -7.5, 1.05), createPalmTree(15.2, -7.5, 1.05));
+  }
+
+  // =========================================================================
   // KUZEY TEPESİ — 🏡 3D PATRON MALİKANESİ, SONSUZLUK HAVUZU & ÖZEL GARAJ
   // =========================================================================
   function buildMansionScene(group, data) {
@@ -3790,6 +3982,14 @@ window.Engine3D = (function () {
       const m24 = v24.mansion || {};
       return `mn_${bSig}_${pSig}_${cSig}_${hSig}_${m24.infinityPool}_${m24.vipGuesthouse}`;
     }
+    if (activeLand === "district_hall") {
+      const m28 = (data.empire && data.empire.v28 && data.empire.v28.mayor) || {};
+      return `dh_${bSig}_${!!m28.elected}`;
+    }
+    if (activeLand === "metro_hall") {
+      const m28 = (data.empire && data.empire.v28 && data.empire.v28.mayor) || {};
+      return `mh_${bSig}_${!!m28.metroMayorElected}`;
+    }
     if (activeLand === "port") {
       const e = data.empire || {};
       const ySig = e.v16 && e.v16.vipAssets && e.v16.vipAssets.yacht ? 1 : 0;
@@ -3839,6 +4039,8 @@ window.Engine3D = (function () {
     };
     landAnimRefs[lid] = animRefs;
     if (lid === "mansion") buildMansionScene(grp, data);
+    else if (lid === "district_hall") buildDistrictHallScene(grp, data);
+    else if (lid === "metro_hall") buildMetroHallScene(grp, data);
     else if (lid === "port") buildPortScene(grp, data);
     else if (lid === "station") buildStationScene(grp, data, stMeta);
     else if (lid === "land2") buildLand2Scene(grp, data);
@@ -4797,12 +4999,36 @@ window.Engine3D = (function () {
           wx: 0,
           wz: -12,
           h: 18,
-          text: mainComp33.completed ? `✅ ⛽ 1. İLÇE MERKEZ (16/16 TAMAM)` : `⛽ 1. SAHİL & OTOYOL İLÇESİ (${mainComp33.built}/16)`,
+          text: mainComp33.completed ? `✅ ⛽ 1. MERKEZ İLÇE (16/16 TAMAM)` : `⛽ 1. MERKEZ İLÇE (${mainComp33.built}/16)`,
           bg: mainComp33.completed ? "rgba(21, 128, 61, 0.95)" : "rgba(180, 83, 9, 0.95)",
           brd: "#fef08a",
           major: true,
           provinceMajor: true
         });
+      } else {
+        const mayorObj = (s28.v28 && s28.v28.mayor) || {};
+        if (isLandNear("district_hall")) {
+          overlayLabels.push({
+            wx: LAND_LAYOUT.district_hall.ox,
+            wz: LAND_LAYOUT.district_hall.oz,
+            h: 10.2,
+            text: mayorObj.elected ? "🏛️ MERKEZ İLÇE BELEDİYESİ • MAKAMIN ✓" : "🏛️ İLÇE BELEDİYESİ • Bşk. Ekrem Çetin",
+            bg: mayorObj.elected ? "rgba(21, 128, 61, 0.94)" : "rgba(3, 105, 161, 0.94)",
+            brd: mayorObj.elected ? "#fde047" : "#7dd3fc",
+            major: true
+          });
+        }
+        if (isLandNear("metro_hall")) {
+          overlayLabels.push({
+            wx: LAND_LAYOUT.metro_hall.ox,
+            wz: LAND_LAYOUT.metro_hall.oz,
+            h: 15.6,
+            text: mayorObj.metroMayorElected ? "👑 BÜYÜKŞEHİR SARAYI • MAKAMIN ✓" : "👑 BÜYÜKŞEHİR BELEDİYESİ • Bşk. Kemal Soylu",
+            bg: mayorObj.metroMayorElected ? "rgba(161, 98, 7, 0.95)" : "rgba(88, 28, 135, 0.94)",
+            brd: "#fde047",
+            major: true
+          });
+        }
       }
 
       const cities33 = window.MetropolisV28.SURROUNDING_CITIES || [];

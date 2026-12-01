@@ -7,9 +7,11 @@
 window.CityV24 = (function () {
   // Şehir Bölgeleri Dünya Koordinatları (Mini Radar + Kamera Uçuşu İçin)
   const CITY_ZONES = [
-    { id: "land15",  ox: -96,  oz: -104, w: 42, d: 34, label: "15",          row: "north" },
-    { id: "mansion", ox: 0,    oz: -104, w: 68, d: 34, label: "🏡 Malikane", row: "north" },
-    { id: "land16",  ox: 96,   oz: -104, w: 42, d: 34, label: "16",          row: "north" },
+    { id: "land15",        ox: -96,  oz: -104, w: 42, d: 34, label: "15",          row: "north" },
+    { id: "district_hall", ox: -50,  oz: -88,  w: 28, d: 22, label: "🏛️",          row: "north" },
+    { id: "mansion",       ox: 0,    oz: -104, w: 44, d: 34, label: "🏡",          row: "north" },
+    { id: "metro_hall",    ox: 48,   oz: -100, w: 32, d: 24, label: "👑",          row: "north" },
+    { id: "land16",        ox: 96,   oz: -104, w: 42, d: 34, label: "16",          row: "north" },
     { id: "taxi_hq", ox: -140, oz: -69,  w: 16, d: 16, label: "🚕 Taksi",    row: "mid" },
     { id: "land12",  ox: -168, oz: -36,  w: 44, d: 52, label: "12",          row: "upper" },
     { id: "station", ox: -112, oz: -36,  w: 44, d: 52, label: "1",           row: "upper" },
@@ -510,7 +512,7 @@ window.CityV24 = (function () {
   function isZoneOwned(zoneId, data) {
     const emp = data.empire || {};
     const v24 = ensureV24(data);
-    if (zoneId === "station") return true;
+    if (zoneId === "station" || zoneId === "district_hall" || zoneId === "metro_hall") return true;
     if (zoneId === "mansion") return !!(emp.properties && (emp.properties.villa || emp.properties.residence || emp.properties.city2p1 || emp.properties.studio));
     if (zoneId === "port") return !!v24.port.unlocked;
     if (zoneId === "taxi_hq") return !!v24.taxi.unlocked;

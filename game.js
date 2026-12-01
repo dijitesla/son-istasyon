@@ -681,6 +681,8 @@
 
   const LAND_ORDER = [
     "mansion",
+    "district_hall",
+    "metro_hall",
     "station",
     "land2",
     "land3",
@@ -846,6 +848,16 @@
           chip.classList.toggle("owned", hasHome);
           chip.classList.toggle("locked", !hasHome);
           chip.textContent = "🏡 Tepe";
+        } else if (lid === "district_hall") {
+          const isDMayor = !!(data.empire.v28 && data.empire.v28.mayor && data.empire.v28.mayor.elected);
+          chip.classList.add("owned");
+          chip.classList.remove("locked");
+          chip.textContent = isDMayor ? "🏛️ Makamım" : "🏛️ İlçe Bld.";
+        } else if (lid === "metro_hall") {
+          const isMMayor = !!(data.empire.v28 && data.empire.v28.mayor && data.empire.v28.mayor.metroMayorElected);
+          chip.classList.add("owned");
+          chip.classList.remove("locked");
+          chip.textContent = isMMayor ? "👑 Sarayım" : "👑 Büyükşehir";
         } else if (lid === "port") {
           const owned = !!(data.empire.v24 && data.empire.v24.port && data.empire.v24.port.unlocked);
           chip.classList.toggle("owned", owned);
@@ -1266,6 +1278,30 @@
       };
     }
 
+    if (activeLand === "district_hall") {
+      const isDMayor = !!(data.empire.v28 && data.empire.v28.mayor && data.empire.v28.mayor.elected);
+      return {
+        badge: isDMayor ? "🏛️ MERKEZ İLÇE BELEDİYESİ • MAKAMIN" : "🏛️ MERKEZ İLÇE BELEDİYESİ (KURULU)",
+        hint: isDMayor ? "İlçe bütçesi, vergi ve kamu hizmetleri" : "Görevde: Başkan Ekrem Çetin • Seçimle devral!",
+        accent: "mansion",
+        slot1: { emoji: "🏛️", title: "İlçe Makamı", sub: isDMayor ? "Bütçe & Vergi" : "Seçim Durumu" },
+        slot2: { emoji: "🚌", title: "Kamu İşleri", sub: "Hizmet Filosu" },
+        slot3: { emoji: "👑", title: "Büyükşehir", sub: "Üst Saraya Git" }
+      };
+    }
+
+    if (activeLand === "metro_hall") {
+      const isMMayor = !!(data.empire.v28 && data.empire.v28.mayor && data.empire.v28.mayor.metroMayorElected);
+      return {
+        badge: isMMayor ? "👑 BÜYÜKŞEHİR SARAYI • MAKAMIN" : "👑 BÜYÜKŞEHİR BELEDİYESİ (KURULU)",
+        hint: isMMayor ? "11 ilçe hazinesi ve mega projeler" : "Görevde: Bşk. Kemal Soylu • 11 ilçe üst makamı!",
+        accent: "mansion",
+        slot1: { emoji: "👑", title: "Büyükşehir", sub: isMMayor ? "11 İlçe Hazine" : "İl Oy Durumu" },
+        slot2: { emoji: "🚇", title: "Mega Proje", sub: "Metro & Baraj" },
+        slot3: { emoji: "🦅", title: "11 İlçe Harita", sub: "Kuşbakışı Gör" }
+      };
+    }
+
     if (activeLand === "mansion") {
       const carCnt = Object.keys(data.empire.cars || {}).filter((k) => data.empire.cars[k]).length;
       return {
@@ -1467,6 +1503,31 @@
           if (!l3.resortUnlocked && st3 && st3.RESORT_BOX) L3.handleLand3Click({ x: st3.RESORT_BOX.x + 10, y: st3.RESORT_BOX.y + 10 }, data, empireHelpers);
           else L3.openLand3Modal("resort", data, empireHelpers);
         }
+      }
+      return;
+    }
+
+    if (activeLand === "district_hall") {
+      sfx.tap();
+      if (M28 && M28.openCityHallModal) {
+        if (slotNum === 1) M28.openCityHallModal("district_hall", data, m28Helpers);
+        else if (slotNum === 2) {
+          M28.setMetroTab("services");
+          M28.renderMetropolisModal(data, m28Helpers);
+          el.metropolisModal.classList.remove("hidden");
+        } else {
+          switchLand("metro_hall");
+        }
+      }
+      return;
+    }
+
+    if (activeLand === "metro_hall") {
+      sfx.tap();
+      if (slotNum === 3) {
+        toggleProvinceBirdseye();
+      } else if (M28 && M28.openCityHallModal) {
+        M28.openCityHallModal("metro_hall", data, m28Helpers);
       }
       return;
     }
@@ -3268,6 +3329,16 @@
   }
 
   function handleLogicalMapTap(pt, targetLand = activeLand) {
+    if (targetLand === "district_hall" && M28 && M28.openCityHallModal) {
+      sfx.tap();
+      M28.openCityHallModal("district_hall", data, m28Helpers);
+      return;
+    }
+    if (targetLand === "metro_hall" && M28 && M28.openCityHallModal) {
+      sfx.tap();
+      M28.openCityHallModal("metro_hall", data, m28Helpers);
+      return;
+    }
     if (targetLand === "mansion" && C24) {
       C24.openDistrictModal("mansion", data, v24Helpers);
       return;
@@ -4140,7 +4211,11 @@
         }
       });
     }
-    if (land === "mansion") {
+    if (land === "district_hall") {
+      el.liveHintText.textContent = "🏛️ Merkez İlçe Belediye Binası (Kurulu): Dokunup İlçe Başkanlığı makamını aç!";
+    } else if (land === "metro_hall") {
+      el.liveHintText.textContent = "👑 Büyükşehir Belediye Sarayı (Kurulu): Dokunup 11 İlçe Büyükşehir makamını aç!";
+    } else if (land === "mansion") {
       el.liveHintText.textContent = "🏡 Kuzey Malikane Tepesi: Dokunup Havuz, VIP Davet ve Garajını yönet!";
     } else if (land === "port") {
       el.liveHintText.textContent = "⚓ Güney Deniz Limanı: Dokunup 3D İhracat Gemisi yükle & Marina'yı gör!";
@@ -4184,7 +4259,11 @@
   function syncActiveLandFromCamera(land) {
     if (!land || land === activeLand) return;
     activeLand = land;
-    if (land === "mansion") {
+    if (land === "district_hall") {
+      el.liveHintText.textContent = "🏛️ Merkez İlçe Belediyesi — dokunup makamı incele!";
+    } else if (land === "metro_hall") {
+      el.liveHintText.textContent = "👑 Büyükşehir Belediye Sarayı — dokunup 11 ilçe üst makamını gör!";
+    } else if (land === "mansion") {
       el.liveHintText.textContent = "🏡 Patron Malikanesi Tepesi — dokunup yönet!";
     } else if (land === "port") {
       el.liveHintText.textContent = "⚓ Uluslararası İhracat Limanı — dokunup gemi gönder!";

@@ -111,8 +111,8 @@ window.MetropolisV28 = (function () {
       ]
     },
     {
-      id: "city10", num: 11, emoji: "👑", name: "Merkez Büyükşehir İlçesi", wx: 0, wz: -235, padCol: "#172033",
-      specialty: "Büyükşehir Kalbi, Hızlı Tren & İkiz Kuleler (+%40 İl Çarpanı!)",
+      id: "city10", num: 11, emoji: "🏙️", name: "Yenişehir & Gökdelenler İlçesi", wx: 0, wz: -235, padCol: "#172033",
+      specialty: "Prestij İkiz Kuleler, Hızlı Tren & Bölge Hastanesi (+%40 İl Çarpanı!)",
       basePlotCost: 3500000, cycleBase: 9100,
       rivals: ["Cemil Soylu", "Turgut Bey"],
       uniqueBuilds: [
@@ -1335,6 +1335,17 @@ window.MetropolisV28 = (function () {
   // =========================================================================
   // 🌐 BÜYÜKŞEHİR & İMPARATORLUK MERKEZİ MODALI (5 SEKME — TÜM 17 YENİLİK!)
   // =========================================================================
+  function openCityHallModal(hallKind, data, helpers) {
+    currentMetroTab = hallKind === "metro_hall" ? "metro_hall" : "mayor";
+    const modalEl = document.getElementById("metropolisModal");
+    if (modalEl) {
+      modalEl.classList.remove("hidden");
+      const box = modalEl.querySelector(".modal-box");
+      if (box) box.scrollTop = 0;
+    }
+    renderMetropolisModal(data, helpers);
+  }
+
   function setMetroTab(tab) {
     if (tab) currentMetroTab = tab;
   }
@@ -1389,7 +1400,141 @@ window.MetropolisV28 = (function () {
     }
 
     // =====================================================================
-    // SEKME 1: 🏛️ BAŞKANLIK, BELEDİYE BÜTÇESİ & VERGİ, MEYDAN ŞENLİĞİ & ESERLER
+    // SEKME 1B: 👑 BÜYÜKŞEHİR BELEDİYE BAŞKANLIĞI SARAYI (MERKEZ İLÇEDE HALİHAZIRDA KURULU ÜST MAKAM!)
+    // =====================================================================
+    if (currentMetroTab === "metro_hall") {
+      const v29 = R29 ? R29.ensureV29(data) : null;
+      const m = v29 ? v29.municipal : { budget: 72000, taxPolicy: "balanced" };
+      const mf = R29 ? R29.calcMunicipalBudgetFlow(data) : { pop: 45000, netCycle: 450, dailyGrantEst: 5000 };
+      const metroSt = getMetroMayorStatus(data);
+
+      const distRecogHtml = SURROUNDING_CITIES.map((c) => {
+        const st = v28.surroundingCities[c.id];
+        const comp = getSubCityCompletion(st);
+        const stColor = comp.completed ? "#4ade80" : st.unlocked ? "#38bdf8" : "#64748b";
+        const stLbl = comp.completed ? "✅ %100 Destek" : st.unlocked ? `🏗️ Açık (${comp.built}/8)` : "🔒 Henüz Girilmedi";
+        return `<div class="rep-row" style="font-size:11.5px;"><span>${c.emoji} ${c.num}. ${c.name}</span><strong style="color:${stColor};">${stLbl}</strong></div>`;
+      }).join("");
+
+      const megaCardsHtml = METRO_MEGA_PROJECTS.map((mp) => {
+        const done = !!(v28.mayor.metroProjects && v28.mayor.metroProjects[mp.key]);
+        return card({
+          emoji: mp.emoji,
+          title: mp.title,
+          gain: mp.gain,
+          desc: mp.desc,
+          done,
+          muni: metroSt.metroElected,
+          disabled: !metroSt.metroElected,
+          cls: "m28-metro-mega-btn",
+          attrs: `data-mpkey="${mp.key}"`,
+          btnText: done
+            ? "11 İLÇEDE AKTİF ✓"
+            : !metroSt.metroElected
+            ? `🔒 Büyükşehir Başkanı Olunca Açılır (${mp.cost.toLocaleString("tr-TR")} ₺)`
+            : `🏛️ Büyükşehir Bütçesi • ${mp.cost.toLocaleString("tr-TR")} ₺`
+        });
+      }).join("");
+
+      body.innerHTML = `
+        <div class="rep-section" style="border-color:#facc15; background:linear-gradient(180deg, rgba(120,53,15,0.38), rgba(15,23,42,0.95)); margin-bottom:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:5px;">
+            <strong style="font-size:13.5px; color:#fde047;">👑 BÜYÜKŞEHİR BELEDİYE SARAYI (MERKEZ İLÇE)</strong>
+            <span class="shift-pill" style="color:${metroSt.metroElected ? "#4ade80" : "#fef08a"};">
+              ${metroSt.metroElected ? "SENİN MAKAMIN ✓" : `İl Oyu: %${metroSt.provSupport}`}
+            </span>
+          </div>
+          <p style="font-size:11.5px; color:#e2e8f0; margin-bottom:7px;">
+            ${
+              metroSt.metroElected
+                ? `Tebrikler Başkan! Merkez İlçedeki <strong>Büyükşehir Belediye Sarayı</strong> artık senin makamın. 11 ilçenin tamamından vergi payı alıyor ve Büyükşehir Mega Projelerini yönetiyorsun!`
+                : `Merkez İlçedeki bu dev <strong>Büyükşehir Belediye Sarayı</strong> halihazırda kuruludur ve şu an koltukta <strong>${metroSt.incumbentMetroMayor}</strong> oturuyor. Önce <strong>Merkez İlçe Belediye Başkanı</strong> ol, ardından komşu ilçelerde tanınırlığını artırıp bu makamı devral!`
+            }
+          </p>
+          ${
+            !metroSt.metroElected
+              ? `
+                <div style="width:100%; height:9px; background:#1e293b; border-radius:999px; overflow:hidden; display:flex; margin-bottom:7px; border:1px solid #facc15;">
+                  <div style="width:${metroSt.provSupport}%; background:linear-gradient(90deg,#f59e0b,#fde047);"></div>
+                  <div style="width:${metroSt.rivalSup}%; background:#ef4444;"></div>
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; font-size:11px; font-weight:800; margin-bottom:8px;">
+                  <span style="color:${metroSt.districtMayor ? "#4ade80" : "#fca5a5"};">${metroSt.districtMayor ? "✅" : "⏳"} Merkez İlçe Başkanı Ol</span>
+                  <span style="color:${metroSt.distOk ? "#4ade80" : "#fca5a5"};">${metroSt.distOk ? "✅" : "⏳"} Açık Komşu İlçe ≥ 3 (${metroSt.unlockedOther}/3)</span>
+                  <span style="color:${metroSt.repOk ? "#4ade80" : "#fca5a5"};">${metroSt.repOk ? "✅" : "⏳"} İtibar ≥ 88 (${Math.round(data.reputation || 50)})</span>
+                  <span style="color:${metroSt.supOk ? "#4ade80" : "#fca5a5"};">${metroSt.supOk ? "✅" : "⏳"} İl Geneli Oy ≥ %51 (%${metroSt.provSupport})</span>
+                </div>
+                <button id="m28RunMetroMayorBtn" class="v32-btn ${metroSt.canRunMetro ? "gold" : "locked"}" ${metroSt.canRunMetro ? "" : "disabled"}>
+                  ${
+                    metroSt.canRunMetro
+                      ? `👑 Büyükşehir Seçimine Gir & +350.000 ₺ Hazine Devral (${metroSt.campaignCost.toLocaleString("tr-TR")} ₺)`
+                      : !metroSt.districtMayor
+                      ? "🔒 Önce Merkez İlçe Belediye Başkanı Olmalısın"
+                      : "🔒 Komşu İlçeleri Açıp İl Geneli Oyunu %51'e Çıkar"
+                  }
+                </button>
+              `
+              : `
+                <div class="mall-summary-bar">
+                  <div class="mall-stat-pill"><span class="lbl">🏛️ BÜYÜKŞEHİR HAZİNE</span><span class="val" style="color:#fde047;">${Math.round(m.budget || 0).toLocaleString("tr-TR")} ₺</span></div>
+                  <div class="mall-stat-pill"><span class="lbl">👥 İL NÜFUSU</span><span class="val">${mf.pop.toLocaleString("tr-TR")}</span></div>
+                  <div class="mall-stat-pill"><span class="lbl">📊 DÖNGÜ VERGİ</span><span class="val" style="color:#4ade80;">+${mf.netCycle.toLocaleString("tr-TR")} ₺</span></div>
+                </div>
+              `
+          }
+        </div>
+
+        <div class="v32-sec-hdr">🚇 11 İLÇE BÜYÜKŞEHİR MEGA PROJELERİ</div>
+        ${megaCardsHtml}
+
+        <div class="rep-section" style="border-color:#38bdf8; margin-top:8px;">
+          <div style="font-size:12px; font-weight:900; color:#bae6fd; margin-bottom:5px;">🗺️ 11 İLÇE BÜYÜKŞEHİR TANINIRLIK TABLOSU</div>
+          <div class="rep-row" style="font-size:11.5px;"><span>⛽ 1. Merkez İlçe (Başlangıç)</span><strong style="color:#4ade80;">${metroSt.districtMayor ? "🏛️ İlçe Başkanı Sensin ✓" : "Merkez Üssün"}</strong></div>
+          ${distRecogHtml}
+        </div>
+      `;
+
+      const runMetroM = document.getElementById("m28RunMetroMayorBtn");
+      if (runMetroM && metroSt.canRunMetro) {
+        runMetroM.addEventListener("click", () => {
+          helpers.payForBusiness(metroSt.campaignCost, "Büyükşehir Belediye Başkanlığı Seçim Kampanyası", () => {
+            v28.mayor.metroMayorElected = true;
+            if (v29 && v29.municipal) {
+              v29.municipal.budget = Math.round((v29.municipal.budget || 125000) + 350000);
+            }
+            data.reputation = 100;
+            addHeadline(v28, `📰 TARİHİ ZAFER: ${brand} Patronu 11 İlçenin 👑 BÜYÜKŞEHİR BELEDİYE BAŞKANI seçildi!`);
+            helpers.sfx.stadiumGoal();
+            helpers.showToast("👑 BÜYÜKŞEHİR BELEDİYE BAŞKANI OLDUN! Saray ve +350.000 ₺ Büyükşehir Hazinesi devralındı!");
+            helpers.saveGame();
+            helpers.updateHUD();
+            renderMetropolisModal(data, helpers);
+          });
+        });
+      }
+
+      body.querySelectorAll(".m28-metro-mega-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const mp = METRO_MEGA_PROJECTS.find((x) => x.key === btn.dataset.mpkey);
+          if (!mp || !v28.mayor.metroMayorElected || !R29) return;
+          if (!v28.mayor.metroProjects) v28.mayor.metroProjects = { metroLine: false, coastalHighway: false, megaDam: false };
+          if (v28.mayor.metroProjects[mp.key]) return;
+          R29.payFromMunicipalBudget(mp.cost, mp.title, data, helpers, () => {
+            v28.mayor.metroProjects[mp.key] = true;
+            addHeadline(v28, `📰 BÜYÜKŞEHİR YATIRIMI: "${mp.title}" 11 ilçede hizmete girdi!`);
+            helpers.sfx.stadiumGoal();
+            helpers.showToast(`${mp.emoji} ${mp.title} Büyükşehir Bütçesinden tamamlandı!`);
+            helpers.saveGame();
+            helpers.updateHUD();
+            renderMetropolisModal(data, helpers);
+          });
+        });
+      });
+      return;
+    }
+
+    // =====================================================================
+    // SEKME 1: 🏛️ MERKEZ İLÇE BELEDİYE BİNASI (HALİHAZIRDA KURULU İLÇE MAKAMI!)
     // =====================================================================
     if (currentMetroTab === "mayor") {
       const v29 = R29 ? R29.ensureV29(data) : null;
@@ -1461,9 +1606,12 @@ window.MetropolisV28 = (function () {
         ? `
           <div class="rep-section" style="border-color:#facc15; margin-bottom:10px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-              <strong style="font-size:13px; color:#fde047;">🏛️ 1. AŞAMA: İLÇE BELEDİYE BAŞKANLIĞI (${mStatus.incumbentName})</strong>
+              <strong style="font-size:13px; color:#fde047;">🏛️ MERKEZ İLÇE BELEDİYESİ (${mStatus.incumbentName})</strong>
               <span class="shift-pill" style="color:#86efac;">İlçe Oyu: %${mStatus.support}</span>
             </div>
+            <p style="font-size:11px; color:#cbd5e1; margin-bottom:6px;">
+              Merkez İlçedeki <strong>İlçe Belediye Binası</strong> halihazırda kuruludur; şu an makamda <strong>${mStatus.incumbentName}</strong> oturuyor. Halk oyunu %51'e çıkarıp makamı devral!
+            </p>
             <div style="width:100%; height:9px; background:#1e293b; border-radius:999px; overflow:hidden; display:flex; margin-bottom:7px; border:1px solid #475569;">
               <div style="width:${mStatus.support}%; background:linear-gradient(90deg,#22c55e,#4ade80);"></div>
               <div style="width:${mStatus.rivalSupport}%; background:#ef4444;"></div>
@@ -1475,7 +1623,10 @@ window.MetropolisV28 = (function () {
               <span style="color:${mStatus.supOk ? "#4ade80" : "#fca5a5"};">${mStatus.supOk ? "✅" : "⏳"} İlçe Oyu ≥ %51</span>
             </div>
             <button id="m28RunMayorBtn" class="v32-btn ${mStatus.canRun ? "gold" : "locked"}" ${mStatus.canRun ? "" : "disabled"}>
-              ${mStatus.canRun ? `🗳️ 1. İlçe Seçimine Gir & ${Math.round(m.budget || 72000).toLocaleString("tr-TR")} ₺ Hazineyi Devral (${mStatus.campaignCost.toLocaleString("tr-TR")} ₺)` : "🔒 Önce 4 Adaylık Şartını Tamamla"}
+              ${mStatus.canRun ? `🗳️ Merkez İlçe Seçimine Gir & ${Math.round(m.budget || 72000).toLocaleString("tr-TR")} ₺ Hazineyi Devral (${mStatus.campaignCost.toLocaleString("tr-TR")} ₺)` : "🔒 Önce 4 Adaylık Şartını Tamamla"}
+            </button>
+            <button id="m28SwitchToMetroHallBtn" class="sal-btn" style="width:100%; margin-top:6px; font-size:11px; border-color:#facc15; color:#fde047;">
+              👑 Büyükşehir Belediye Sarayı Makamına Göz At ➔
             </button>
           </div>
         `
@@ -1580,6 +1731,14 @@ window.MetropolisV28 = (function () {
         <div class="v32-sec-hdr">🏫 KALICI 3B ŞEHİR ESERLERİ</div>
         ${monCards}
       `;
+
+      const swMetro = document.getElementById("m28SwitchToMetroHallBtn");
+      if (swMetro) {
+        swMetro.addEventListener("click", () => {
+          currentMetroTab = "metro_hall";
+          renderMetropolisModal(data, helpers);
+        });
+      }
 
       const runM = document.getElementById("m28RunMayorBtn");
       if (runM && mStatus.canRun) {
@@ -2178,6 +2337,7 @@ window.MetropolisV28 = (function () {
     updateV28,
     onDayRollover,
     setMetroTab,
+    openCityHallModal,
     renderMetropolisModal,
     renderWorldCitiesTab,
     get3DRenderState

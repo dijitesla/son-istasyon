@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./assets/app-icon.png" type="image/png" />
   <link rel="apple-touch-icon" href="./assets/app-icon.png" />
-  <link rel="stylesheet" href="./style.css?v=33.0" />
+  <link rel="stylesheet" href="./style.css?v=33.1" />
 </head>
 <body>
   <main class="phone-stage">
@@ -80,6 +80,8 @@
       <button id="btnPrevLand" class="ribbon-arrow" title="Önceki Arazi">◀</button>
       <div id="landRibbonTrack" class="land-ribbon-track">
         <button class="land-chip" data-land="mansion">🏡 Tepe</button>
+        <button class="land-chip" data-land="district_hall">🏛️ İlçe Bld.</button>
+        <button class="land-chip" data-land="metro_hall">👑 Büyükşehir</button>
         <button id="tabStationBtn" class="land-chip active" data-land="station">⛽ 1</button>
         <button id="tabLand2Btn" class="land-chip" data-land="land2">🏬 2</button>
         <button id="tabLand3Btn" class="land-chip" data-land="land3">🎡 3</button>
@@ -455,7 +457,8 @@
           <span id="metropolisBadge" class="shift-pill" style="color:#fde047;">☀️ Güneşli</span>
         </div>
         <div class="pill-tabs-scroll">
-          <button class="metro28-tab-btn pill-tab active" data-mtab="mayor">🏛️ Başkan &amp; Vergi</button>
+          <button class="metro28-tab-btn pill-tab active" data-mtab="mayor">🏛️ İlçe Makamı</button>
+          <button class="metro28-tab-btn pill-tab" data-mtab="metro_hall">👑 Büyükşehir</button>
           <button class="metro28-tab-btn pill-tab" data-mtab="services">🚌 Kamu İşleri</button>
           <button class="metro28-tab-btn pill-tab" data-mtab="logistics">🛵 Kurye &amp; Deniz</button>
           <button class="metro28-tab-btn pill-tab" data-mtab="trophies">🏆 Harita &amp; Kayıt</button>
@@ -544,21 +547,21 @@
     </div>
   </main>
 
-  <script src="./lib/three.min.js?v=33.0"></script>
-  <script src="./audio.js?v=33.0"></script>
-  <script src="./visuals.js?v=33.0"></script>
-  <script src="./map_renderer.js?v=33.0"></script>
-  <script src="./story_events.js?v=33.0"></script>
-  <script src="./land3.js?v=33.0"></script>
-  <script src="./lands_4_10.js?v=33.0"></script>
-  <script src="./holding_v16.js?v=33.0"></script>
-  <script src="./mechanics_v23.js?v=33.0"></script>
-  <script src="./city_v24.js?v=33.0"></script>
-  <script src="./metropolis_v28.js?v=33.0"></script>
-  <script src="./realcity_v29.js?v=33.0"></script>
-  <script src="./empire.js?v=33.0"></script>
-  <script src="./custom_models3d.js?v=33.0"></script>
-  <script src="./engine3d.js?v=33.0"></script>
-  <script src="./game.js?v=33.0"></script>
+  <script src="./lib/three.min.js?v=33.1"></script>
+  <script src="./audio.js?v=33.1"></script>
+  <script src="./visuals.js?v=33.1"></script>
+  <script src="./map_renderer.js?v=33.1"></script>
+  <script src="./story_events.js?v=33.1"></script>
+  <script src="./land3.js?v=33.1"></script>
+  <script src="./lands_4_10.js?v=33.1"></script>
+  <script src="./holding_v16.js?v=33.1"></script>
+  <script src="./mechanics_v23.js?v=33.1"></script>
+  <script src="./city_v24.js?v=33.1"></script>
+  <script src="./metropolis_v28.js?v=33.1"></script>
+  <script src="./realcity_v29.js?v=33.1"></script>
+  <script src="./empire.js?v=33.1"></script>
+  <script src="./custom_models3d.js?v=33.1"></script>
+  <script src="./engine3d.js?v=33.1"></script>
+  <script src="./game.js?v=33.1"></script>
 </body>
 </html>
