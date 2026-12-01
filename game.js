@@ -1013,7 +1013,7 @@
       angle: Math.PI / 2,
       pumpIdx: -1,
       color: EV_COLORS[Math.floor(Math.random() * EV_COLORS.length)],
-      shape: "ev",
+      shape: Math.random() < 0.48 ? "ev_suv" : "ev",
       state: "going_ev",
       waypoints: [
         { x: ENTRY_X, y: HIGHWAY_IN_Y, speed: 140 },
@@ -1039,7 +1039,7 @@
       angle: Math.PI / 2,
       pumpIdx: -1,
       color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)],
-      shape: "truck",
+      shape: ["truck", "container_truck", "dump_truck", "mixer"][Math.floor(Math.random() * 4)],
       state: "going_scale",
       waypoints: [
         { x: ENTRY_X, y: HIGHWAY_IN_Y, speed: 118 },
@@ -1105,7 +1105,11 @@
     let basePay = Math.round((p.isVip ? 64 : isVip ? 48 : isBig ? 40 : 26) + (data.pumpSpeedLvl - 1) * 7);
     if (vipRushTimer > 0) basePay = Math.round(basePay * 1.4);
 
-    const shapes = isBig ? ["truck"] : isVip ? ["sport", "suv"] : ["sedan", "suv", "taxi"];
+    const shapes = isBig
+      ? ["truck", "fridge_truck", "flatbed", "camper", "school_bus"]
+      : isVip
+      ? ["sport", "cabrio", "supercar", "lux_suv", "classic_cabrio", "limo", "vip_van"]
+      : ["sedan", "hatch", "suv", "taxi", "retro", "pickup_4x4", "dolmus", "van"];
     const shape = shapes[Math.floor(Math.random() * shapes.length)];
 
     const shopBoost = M23 ? M23.getFuelPolicy(data).shopBonus : 0;

@@ -1,8 +1,4 @@
-// Şehir Patronu v32.0 — Tak-Çalıştır 3B Model Kayıt Sistemi (Gemini 3B Araç & Bina Yuvaları)
-// Gemini ile ürettiğin `createAsset3D(THREE)` fonksiyonlarını buraya tek satırla ekleyebilirsin:
-//   CustomModels3D.registerVehicle("taxi", function(THREE, color) { ... return group; });
-//   CustomModels3D.registerBuilding("market", function(THREE, opts) { ... return group; });
-
+// Şehir Patronu v34.0 — 82 Özel 3B Model Köprüsü (50 Araç + 32 Bina -> Oyun Motoru Tam Entegrasyonu)
 window.CustomModels3D = (function () {
   const vehicleFactories = {};
   const buildingFactories = {};
@@ -17,20 +13,30 @@ window.CustomModels3D = (function () {
     buildingFactories[buildingKey] = factoryFn;
   }
 
+  function getAsset(assetId) {
+    return (window.SEHIR_PATRONU_ASSETS && window.SEHIR_PATRONU_ASSETS[assetId]) || null;
+  }
+
   function hasVehicle(shapeKey) {
-    return typeof vehicleFactories[shapeKey] === "function";
+    return typeof vehicleFactories[shapeKey] === "function" || !!(getAsset(shapeKey) && shapeKey.indexOf("arac_") === 0);
   }
 
   function hasBuilding(buildingKey) {
-    return typeof buildingFactories[buildingKey] === "function";
+    return typeof buildingFactories[buildingKey] === "function" || !!(getAsset(buildingKey) && buildingKey.indexOf("bina_") === 0);
   }
 
   function buildVehicle(THREE, shapeKey, color) {
-    const fn = vehicleFactories[shapeKey];
-    if (!fn) return null;
     try {
-      const grp = fn(THREE, color);
-      if (grp && grp.isObject3D) return grp;
+      const fn = vehicleFactories[shapeKey];
+      if (fn) {
+        const grp = fn(THREE, color);
+        if (grp && grp.isObject3D) return grp;
+      }
+      const direct = getAsset(shapeKey);
+      if (direct) {
+        const grp = direct.createAsset3D(THREE, color);
+        if (grp && grp.isObject3D) return grp;
+      }
     } catch (err) {
       console.warn("[CustomModels3D] Araç modeli hatası:", shapeKey, err);
     }
@@ -38,179 +44,148 @@ window.CustomModels3D = (function () {
   }
 
   function buildBuilding(THREE, buildingKey, opts) {
-    const fn = buildingFactories[buildingKey];
-    if (!fn) return null;
     try {
-      const grp = fn(THREE, opts || {});
-      if (grp && grp.isObject3D) return grp;
+      const fn = buildingFactories[buildingKey];
+      if (fn) {
+        const grp = fn(THREE, opts || {});
+        if (grp && grp.isObject3D) return grp;
+      }
+      const direct = getAsset(buildingKey);
+      if (direct) {
+        const grp = direct.createAsset3D(THREE, opts || {});
+        if (grp && grp.isObject3D) return grp;
+      }
     } catch (err) {
       console.warn("[CustomModels3D] Bina modeli hatası:", buildingKey, err);
     }
     return null;
   }
 
-  // Yardımcı: Türkçe ışıklı plaka/hat tabelası dokusu üretir (Çevrimdışı %100 uyumlu)
-  function makeSignTexture(THREE, text, bgHex, fgHex, w, h) {
-    if (typeof document === "undefined") return null;
-    const cv = document.createElement("canvas");
-    cv.width = w || 256;
-    cv.height = h || 64;
-    const ctx = cv.getContext("2d");
-    if (!ctx) return null;
-    ctx.fillStyle = bgHex || "#0f172a";
-    ctx.fillRect(0, 0, cv.width, cv.height);
-    ctx.strokeStyle = fgHex || "#fde047";
-    ctx.lineWidth = 4;
-    ctx.strokeRect(3, 3, cv.width - 6, cv.height - 6);
-    ctx.fillStyle = fgHex || "#fde047";
-    ctx.font = "900 28px system-ui, -apple-system, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(String(text || "ŞEHİR PATRONU").slice(0, 18), cv.width / 2, cv.height / 2);
-    const tex = new THREE.CanvasTexture(cv);
-    tex.needsUpdate = true;
-    return tex;
+  function bindVeh(shapeKey, assetId, forceDefaultColor) {
+    registerVehicle(shapeKey, function (THREE, color) {
+      const a = getAsset(assetId);
+      if (!a) return null;
+      const g = a.createAsset3D(THREE, forceDefaultColor ? undefined : color);
+      if (g) {
+        g.userData = g.userData || {};
+        g.userData.shape = shapeKey;
+        g.userData.assetId = assetId;
+        g.userData.color = color || "";
+      }
+      return g;
+    });
+  }
+
+  function bindBldg(buildingKey, assetId, defaultOpts) {
+    registerBuilding(buildingKey, function (THREE, opts) {
+      const a = getAsset(assetId);
+      if (!a) return null;
+      const merged = Object.assign({}, defaultOpts || {}, opts || {});
+      const g = a.createAsset3D(THREE, merged);
+      if (g) {
+        g.userData = g.userData || {};
+        g.userData.buildingKey = buildingKey;
+        g.userData.assetId = assetId;
+      }
+      return g;
+    });
   }
 
   // =========================================================================
-  // HAZIR DETAYLI 3B MODEL 1: 🚌 ŞEHİRLERARASI YOLCU OTOBÜSÜ ("coach")
-  // (Ön yön -Z, zemin y=0, panoramik cam, bagaj kapakları, çift klima, LED hat tabelası)
+  // 🚗 50 ARAÇ MODELİNİN TAMAMININ OYUN MOTORUNA EŞLEŞTİRİLMESİ (arac_01 .. arac_50)
   // =========================================================================
-  registerVehicle("coach", function (THREE, color) {
-    const g = new THREE.Group();
-    const mainHex = color || "#f8fafc";
-    const bodyMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(mainHex), metalness: 0.42, roughness: 0.22 });
-    const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.35, metalness: 0.5, roughness: 0.25 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x0b1324, metalness: 0.9, roughness: 0.08 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.4, roughness: 0.5 });
-    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.88 });
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.18 });
-
-    // Alt gövde ve bagaj bölümü
-    const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(2.48, 1.15, 6.2), bodyMat);
-    lowerBody.position.set(0, 0.96, 0);
-    lowerBody.castShadow = true;
-    g.add(lowerBody);
-
-    // Altın/kehribar kuşak şeridi
-    const belt = new THREE.Mesh(new THREE.BoxGeometry(2.52, 0.22, 6.22), stripeMat);
-    belt.position.set(0, 1.42, 0);
-    g.add(belt);
-
-    // Panoramik yolcu cam kuşağı
-    const glassBand = new THREE.Mesh(new THREE.BoxGeometry(2.44, 0.82, 5.96), glassMat);
-    glassBand.position.set(0, 1.92, 0.02);
-    g.add(glassBand);
-
-    // Eğimli ön cam ve dijital hat tabelası (-Z ön yön)
-    const frontSignTex = makeSignTexture(THREE, "EKSPRES TURİZM", "#090d16", "#fde047", 256, 56);
-    const signMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      map: frontSignTex || null,
-      emissive: 0xfacc15,
-      emissiveIntensity: 0.55
-    });
-    const destBoard = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.28, 0.08), signMat);
-    destBoard.position.set(0, 2.28, -3.02);
-    g.add(destBoard);
-
-    // Üst tavan ve 2 adet tavan kliması
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.22, 6.05), bodyMat);
-    roof.position.set(0, 2.42, 0);
-    roof.castShadow = true;
-    g.add(roof);
-
-    [-1.1, 1.15].forEach((az) => {
-      const ac = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.22, 1.25), darkMat);
-      ac.position.set(0, 2.62, az);
-      g.add(ac);
-    });
-
-    // Ön/arka tampon, beyaz LED farlar (-Z) ve kırmızı stoplar (+Z)
-    const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.54, 0.26, 6.32), darkMat);
-    bumper.position.set(0, 0.46, 0);
-    g.add(bumper);
-
-    const headMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfef08a, emissiveIntensity: 1.8 });
-    const tailMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 1.6 });
-    [-0.88, 0.88].forEach((lx) => {
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.08), headMat);
-      hl.position.set(lx, 0.74, -3.14);
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.22, 0.08), tailMat);
-      tl.position.set(lx, 0.82, 3.14);
-      g.add(hl, tl);
-    });
-
-    // Boynuz yan aynalar (-Z ön köşelerde)
-    [-1.34, 1.34].forEach((mx) => {
-      const mir = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.34, 0.22), bodyMat);
-      mir.position.set(mx, 1.88, -2.92);
-      g.add(mir);
-    });
-
-    // 6 Tekerlekli (Çift arka dingilli) şehirlerarası otobüs yürüyen aksamı (y=0 tam temas)
-    const whGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.3, 12);
-    const rimGeo = new THREE.CylinderGeometry(0.25, 0.25, 0.33, 10);
-    const axlesZ = [-2.05, 1.35, 2.28];
-    axlesZ.forEach((wz) => {
-      [-1.24, 1.24].forEach((wx) => {
-        const wh = new THREE.Mesh(whGeo, wheelMat);
-        wh.rotation.z = Math.PI / 2;
-        wh.position.set(wx, 0.44, wz);
-        const rim = new THREE.Mesh(rimGeo, rimMat);
-        rim.rotation.z = Math.PI / 2;
-        rim.position.set(wx, 0.44, wz);
-        g.add(wh, rim);
-      });
-    });
-
-    g.userData = { color: mainHex, shape: "coach", bodyMat, roofMat: bodyMat };
-    return g;
-  });
+  bindVeh("sedan",           "arac_01", false); // #01 Şehir Sedan Otomobil
+  bindVeh("taxi",            "arac_02", true);  // #02 Sarı Taksi (ŞEHİR TAKSİ)
+  bindVeh("police_car",      "arac_03", true);  // #03 Polis Aracı (POLİS • 112)
+  bindVeh("ambulance",       "arac_04", true);  // #04 112 Acil Ambulans
+  bindVeh("fire",            "arac_05", true);  // #05 110 İtfaiye Aracı
+  bindVeh("bus",             "arac_06", true);  // #06 Belediye Otobüsü (MERKEZ • SAHİL • AVM)
+  bindVeh("city_bus",        "arac_06", true);
+  bindVeh("tanker",          "arac_07", true);  // #07 Akaryakıt Tankeri (ŞEHİR PETROL)
+  bindVeh("garbage",         "arac_08", true);  // #08 Belediye Çöp Kamyonu
+  bindVeh("official_sedan",  "arac_09", true);  // #09 Lüks Siyah Makam Arabası (Bayraklı)
+  bindVeh("hatch",           "arac_10", false); // #10 Kompakt Hatchback
+  bindVeh("suv",             "arac_11", false); // #11 Aile SUV
+  bindVeh("sport",           "arac_12", false); // #12 Spor Coupe
+  bindVeh("coupe",           "arac_12", false);
+  bindVeh("cabrio",          "arac_13", false); // #13 Üstü Açık Cabrio
+  bindVeh("ev",              "arac_14", false); // #14 Elektrikli Şehir Otomobili
+  bindVeh("retro",           "arac_15", false); // #15 Klasik Retro Otomobil
+  bindVeh("zabita",          "arac_16", true);  // #16 Belediye Zabıta Aracı
+  bindVeh("sweeper",         "arac_17", true);  // #17 Yol Süpürme Aracı (Dönen Fırçalı)
+  bindVeh("fen_isleri",      "arac_18", true);  // #18 Fen İşleri Bakım Kamyoneti
+  bindVeh("cenaze",          "arac_19", true);  // #19 Belediye Cenaze Hizmeti Aracı
+  bindVeh("boom_truck",      "arac_20", true);  // #20 Sepetli Aydınlatma Kamyonu
+  bindVeh("water_tanker",    "arac_21", true);  // #21 Parklar ve Bahçeler Sulama Tankeri
+  bindVeh("snowplow",        "arac_22", true);  // #22 Kar Küreme & Tuzlama Kamyonu
+  bindVeh("van",             "arac_23", true);  // #23 Şehir Kargo Minibüsü
+  bindVeh("delivery_van",    "arac_23", true);
+  bindVeh("flatbed",         "arac_24", true);  // #24 Açık Kasa Nakliye Kamyoneti
+  bindVeh("tow",             "arac_25", true);  // #25 Oto Çekici
+  bindVeh("fridge_truck",    "arac_26", true);  // #26 Soğutuculu Gıda Aracı
+  bindVeh("mixer",           "arac_27", true);  // #27 Beton Mikseri (Dönen Kazan)
+  bindVeh("truck",           "arac_28", true);  // #28 Uzun Yol Lojistik Tırı
+  bindVeh("container_truck", "arac_29", true);  // #29 Konteyner Taşıyıcı Tır
+  bindVeh("dolmus",          "arac_30", true);  // #30 Şehir İçi Dolmuş
+  bindVeh("school_bus",      "arac_31", true);  // #31 Okul Servisi
+  bindVeh("coach",           "arac_32", true);  // #32 Şehirlerarası Otobüs (ORDU • İSTANBUL)
+  bindVeh("vip_van",         "arac_33", true);  // #33 VIP Transfer Minibüsü
+  bindVeh("tour_bus",        "arac_34", true);  // #34 Üstü Açık Çift Katlı Turist Otobüsü
+  bindVeh("airport_bus",     "arac_35", true);  // #35 Havalimanı Ring Otobüsü
+  bindVeh("staff_bus",       "arac_36", true);  // #36 Personel Servis Midibüsü
+  bindVeh("armored",         "arac_37", true);  // #37 Şehir Bankası Zırhlı Araç
+  bindVeh("dump_truck",      "arac_38", true);  // #38 Damperli Hafriyat Kamyonu
+  bindVeh("moto",            "arac_39", true);  // #39 Hızlı Kurye Motosikleti
+  bindVeh("pickup_4x4",      "arac_40", false); // #40 4x4 Arazi Pikabı
+  bindVeh("foodtruck",       "arac_41", true);  // #41 Sokak Lezzetleri Food Truck
+  bindVeh("tv_van",          "arac_42", true);  // #42 Şehir TV 360 Canlı Yayın Aracı
+  bindVeh("camper",          "arac_43", true);  // #43 Doğa Kamp Karavanı
+  bindVeh("limo",            "arac_44", true);  // #44 Lüks Uzun Limuzin
+  bindVeh("supercar",        "arac_45", false); // #45 Süper Spor Araba
+  bindVeh("lux_suv",         "arac_46", false); // #46 Lüks Arazi Jipi
+  bindVeh("classic_cabrio",  "arac_47", false); // #47 Üstü Açık Klasik
+  bindVeh("ev_suv",          "arac_48", false); // #48 Fütüristik Elektrikli SUV
+  bindVeh("mayor_suv",       "arac_49", true);  // #49 Başkanlık Makam SUV (52 BSK 49)
+  bindVeh("boss_gold",       "arac_50", true);  // #50 Altın Kaplama Patron Özel (52 PATRON)
 
   // =========================================================================
-  // HAZIR DETAYLI 3B MODEL 2: 🚓 TRAFİK DENETİM / POLİS DEVRİYE ARACI ("police_car")
+  // 🏢 32 BİNA MODELİNİN TAMAMININ OYUN MOTORUNA EŞLEŞTİRİLMESİ (bina_01 .. bina_32)
   // =========================================================================
-  registerVehicle("police_car", function (THREE) {
-    const g = new THREE.Group();
-    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.45, roughness: 0.2 });
-    const blueMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.5, roughness: 0.22 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.88, roughness: 0.1 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
-
-    const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.62, 3.85), whiteMat);
-    chassis.position.set(0, 0.68, 0);
-    chassis.castShadow = true;
-    const blueDoor = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.32, 1.95), blueMat);
-    blueDoor.position.set(0, 0.68, 0.05);
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.5, 1.95), glassMat);
-    cabin.position.set(0, 1.18, 0.1);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 1.65), whiteMat);
-    roof.position.set(0, 1.46, 0.1);
-
-    const sirenRed = new THREE.Mesh(
-      new THREE.BoxGeometry(0.52, 0.16, 0.26),
-      new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 2.2 })
-    );
-    sirenRed.position.set(-0.28, 1.58, 0.08);
-    const sirenBlue = new THREE.Mesh(
-      new THREE.BoxGeometry(0.52, 0.16, 0.26),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 2.2 })
-    );
-    sirenBlue.position.set(0.28, 1.58, 0.08);
-
-    const whGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.26, 10);
-    [[-1.0, -1.18], [1.0, -1.18], [-1.0, 1.18], [1.0, 1.18]].forEach(([wx, wz]) => {
-      const wh = new THREE.Mesh(whGeo, darkMat);
-      wh.rotation.z = Math.PI / 2;
-      wh.position.set(wx, 0.38, wz);
-      g.add(wh);
-    });
-
-    g.add(chassis, blueDoor, cabin, roof, sirenRed, sirenBlue);
-    g.userData = { color: "#1d4ed8", shape: "police_car", bodyMat: blueMat };
-    return g;
-  });
+  bindBldg("district_hall",    "bina_01", { scale: 1.35, noBasePad: true, signText: "T.C. MERKEZ İLÇE BELEDİYESİ" });
+  bindBldg("fuel_station_sub", "bina_02", { scale: 1.15 });
+  bindBldg("car_wash_bldg",    "bina_03", { scale: 1.15 });
+  bindBldg("mall",             "bina_04", { scale: 1.65, noBasePad: true });
+  bindBldg("hospital",         "bina_05", { scale: 1.55, noBasePad: true });
+  bindBldg("jewelry",          "bina_06", { scale: 1.12 });
+  bindBldg("banktower",        "bina_07", { scale: 1.6,  noBasePad: true });
+  bindBldg("hotel",            "bina_08", { scale: 1.55, noBasePad: true });
+  bindBldg("police_hq",        "bina_09", { scale: 1.25 });
+  bindBldg("fire_station",     "bina_10", { scale: 1.25 });
+  bindBldg("school",           "bina_11", { scale: 1.18 });
+  bindBldg("university",       "bina_11", { scale: 1.58, noBasePad: true, signText: "ŞEHİR PATRONU ÜNİVERSİTESİ" });
+  bindBldg("mosque",           "bina_12", { scale: 1.32 });
+  bindBldg("otogar",           "bina_13", { scale: 1.45 });
+  bindBldg("plaza",            "bina_14", { scale: 1.15, noBasePad: true });
+  bindBldg("mixedtower",       "bina_14", { scale: 1.5,  noBasePad: true });
+  bindBldg("supermarket",      "bina_15", { scale: 0.84, noBasePad: true, noTrees: true, noLamp: true });
+  bindBldg("cafe_restaurant",  "bina_16", { scale: 0.96, noBasePad: true, noTrees: true, noLamp: true });
+  bindBldg("bakery",           "bina_17", { scale: 1.08 });
+  bindBldg("pharmacy",         "bina_18", { scale: 1.12, noBasePad: true });
+  bindBldg("autofactory",      "bina_19", { scale: 1.65, noBasePad: true });
+  bindBldg("auto_repair",      "bina_20", { scale: 1.15 });
+  bindBldg("apartment",        "bina_21", { scale: 1.18 });
+  bindBldg("villa",            "bina_22", { scale: 1.45, noBasePad: true });
+  bindBldg("park",             "bina_23", { scale: 1.2 });
+  bindBldg("convention",       "bina_24", { scale: 1.6,  noBasePad: true });
+  bindBldg("stadium",          "bina_25", { scale: 1.75, noBasePad: true });
+  bindBldg("factory",          "bina_26", { scale: 1.55, noBasePad: true });
+  bindBldg("logistics_hub",    "bina_26", { scale: 0.92, noBasePad: true, noTrees: true, noLamp: true });
+  bindBldg("ev_station",       "bina_27", { scale: 1.15 });
+  bindBldg("powerplant",       "bina_28", { scale: 1.65, noBasePad: true });
+  bindBldg("lunapark",         "bina_29", { scale: 1.38, noBasePad: true });
+  bindBldg("fish_restaurant",  "bina_30", { scale: 1.25 });
+  bindBldg("bazaar",           "bina_31", { scale: 1.18 });
+  bindBldg("aquapark",         "bina_32", { scale: 1.65, noBasePad: true });
 
   return {
     registerVehicle,
@@ -218,7 +193,6 @@ window.CustomModels3D = (function () {
     hasVehicle,
     hasBuilding,
     buildVehicle,
-    buildBuilding,
-    makeSignTexture
+    buildBuilding
   };
 })();

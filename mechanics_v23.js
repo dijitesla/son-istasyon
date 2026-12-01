@@ -78,13 +78,13 @@ window.MechanicsV23 = (function () {
     purple:  { key: "purple",  name: "🟣 Kraliyet Moru",  hex: "#c084fc", glow: "#e9d5ff", dark: "#6b21a8" }
   };
 
-  // 3) SÜRÜLEBİLİR PATRON ARAÇLARI
+  // 3) SÜRÜLEBİLİR PATRON ARAÇLARI (v34.0 — 52 Plakalı Özel 3B Araç Modelleri!)
   const BOSS_CARS = [
-    { key: "boss_coupe", reqCar: null,        name: "🚘 Patron Makam Coupé",  shape: "sport", color: "#f59e0b", maxSpd: 36 },
-    { key: "hatchback",  reqCar: "hatchback", name: "🚗 Şehir Hatchback",      shape: "sedan", color: "#22c55e", maxSpd: 34 },
-    { key: "sedan_lux",  reqCar: "sedan_lux", name: "🚘 Lüks Alman Sedan",     shape: "sedan", color: "#f8fafc", maxSpd: 39 },
-    { key: "ev_suv",     reqCar: "ev_suv",    name: "🚙 Elektrikli Süper SUV", shape: "ev",    color: "#38bdf8", maxSpd: 42 },
-    { key: "supercar",   reqCar: "supercar",  name: "🏎️ İtalyan Süper Spor",  shape: "sport", color: "#ef4444", maxSpd: 48 }
+    { key: "boss_coupe", reqCar: null,        name: "🚘 Patron Makam Coupé",     shape: "sport",          color: "#f59e0b", maxSpd: 36 },
+    { key: "hatchback",  reqCar: "hatchback", name: "🚗 Şehir Hatchback",         shape: "hatch",          color: "#22c55e", maxSpd: 35 },
+    { key: "sedan_lux",  reqCar: "sedan_lux", name: "🚘 Lüks Makam Sedanı",       shape: "official_sedan", color: "#0f172a", maxSpd: 40 },
+    { key: "ev_suv",     reqCar: "ev_suv",    name: "🚙 Elektrikli Süper SUV",    shape: "ev_suv",         color: "#38bdf8", maxSpd: 43 },
+    { key: "supercar",   reqCar: "supercar",  name: "👑 Altın Patron Özel (52)",  shape: "boss_gold",      color: "#eab308", maxSpd: 50 }
   ];
 
   // 4) DEV KURUMSAL & BELEDİYE İHALELERİ HAVUZU
