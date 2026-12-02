@@ -151,7 +151,9 @@ window.CustomModels3D = (function () {
   // =========================================================================
   // 🏢 32 BİNA MODELİNİN TAMAMININ OYUN MOTORUNA EŞLEŞTİRİLMESİ (bina_01 .. bina_32)
   // =========================================================================
-  bindBldg("district_hall",    "bina_01", { scale: 1.35, noBasePad: true, signText: "T.C. MERKEZ İLÇE BELEDİYESİ" });
+  bindBldg("district_hall",    "bina_33", { scale: 1.32, noBasePad: true, signText: "T.C. MERKEZ İLÇE BELEDİYESİ" });
+  bindBldg("ilce_belediye",    "bina_33", { scale: 1.18, noBasePad: true, signText: "T.C. İLÇE BELEDİYESİ" });
+  bindBldg("metro_hall",       "bina_01", { scale: 1.62, noBasePad: true, signText: "T.C. BÜYÜKŞEHİR BELEDİYE SARAYI" });
   bindBldg("fuel_station_sub", "bina_02", { scale: 1.15 });
   bindBldg("car_wash_bldg",    "bina_03", { scale: 1.15 });
   bindBldg("mall",             "bina_04", { scale: 1.65, noBasePad: true });

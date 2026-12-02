@@ -836,6 +836,88 @@
       g.add(mahya);
       g.add(SP.makeCyl(THREE, 1.4, 1.4, 0.9, 8, SP.mat(THREE, 0xd6d3d1), 0, 0.5, -5.2));
       g.add(SP.makeCyl(THREE, 0.1, 1.8, 0.9, 8, SP.mat(THREE, 0x64748b), 0, 2.6, -5.2));
+    } else if (spec.arch === "ilce_belediye") {
+      // 🏛️ TÜRK İLÇE BELEDİYE BAŞKANLIĞI HİZMET BİNASI (Kiremit Çatılı, Saat Kuleli, Kemerli Girişli, Başkanlık Balkonlu & Tören Anıtlı!)
+      const creamMat = SP.mat(THREE, opts.wallColor || 0xfef3c7, { roughness: 0.48, metalness: 0.08 });
+      const stoneMat = SP.mat(THREE, 0xe2e8f0, { roughness: 0.42, metalness: 0.12 });
+      const tileRoofMat = SP.mat(THREE, 0x9a3412, { roughness: 0.62, metalness: 0.12 });
+      const tealTrimMat = SP.mat(THREE, opts.trimColor || 0x0284c7, { emissive: opts.trimColor || 0x0284c7, emissiveIntensity: 0.25, roughness: 0.3 });
+      const goldMat = SP.mat(THREE, 0xfacc15, { emissive: 0xeab308, emissiveIntensity: 0.35, metalness: 0.72, roughness: 0.22 });
+      nightLights.push({ mat: tealTrimMat, day: 0.25, night: 1.4 }, { mat: goldMat, day: 0.35, night: 1.6 });
+
+      // Ana Gövde (3 Katlı) + İki Yan İleri Çıkma Kanat (U-Avlu Planı)
+      const mainH = 6.0 * (opts.heightMult || 1.0);
+      g.add(SP.makeBox(THREE, 13.6, mainH, 6.8, creamMat, 0, mainH / 2 + 0.18, 0.8));
+      [-5.1, 5.1].forEach(function (wx) {
+        g.add(SP.makeBox(THREE, 3.6, mainH * 0.96, 2.2, creamMat, wx, (mainH * 0.96) / 2 + 0.18, -3.1));
+        g.add(SP.makeBox(THREE, 3.9, 0.35, 2.5, tileRoofMat, wx, mainH * 0.96 + 0.32, -3.1));
+      });
+
+      // Kiremit Çatı + Yatay Turkuaz Kurumsal Kuşak
+      g.add(SP.makeBox(THREE, 14.2, 0.45, 7.4, tileRoofMat, 0, mainH + 0.38, 0.8));
+      const hipRoof = new THREE.Mesh(new THREE.ConeGeometry(6.4, 1.85, 4), tileRoofMat);
+      hipRoof.rotation.y = Math.PI / 4;
+      hipRoof.scale.set(1.55, 1, 0.82);
+      hipRoof.position.set(0, mainH + 1.45, 0.8);
+      g.add(hipRoof);
+      g.add(SP.makeBox(THREE, 13.8, 0.24, 7.0, tealTrimMat, 0, mainH - 0.15, 0.8));
+
+      // Merkez Saat Kulesi (Belediye Meydan Saati!)
+      g.add(SP.makeBox(THREE, 2.6, 2.4, 2.4, stoneMat, 0, mainH + 1.5, -1.2));
+      const turretCap = new THREE.Mesh(new THREE.ConeGeometry(1.95, 1.35, 4), tileRoofMat);
+      turretCap.rotation.y = Math.PI / 4;
+      turretCap.position.set(0, mainH + 3.35, -1.2);
+      g.add(turretCap);
+      const clockMat = SP.mat(THREE, 0xfef9c3, { emissive: 0xfde047, emissiveIntensity: 0.55 });
+      const clockFace = SP.makeCyl(THREE, 0.72, 0.72, 0.18, 16, clockMat, 0, mainH + 1.65, -2.42);
+      clockFace.rotation.x = Math.PI / 2;
+      g.add(clockFace);
+      nightLights.push({ mat: clockMat, day: 0.55, night: 2.4 });
+
+      // Tören Merdivenleri, 4 Taş Sütunlu Kemerli Protokol Girişi & 2. Kat Başkanlık Balkonu!
+      g.add(SP.makeBox(THREE, 5.8, 0.36, 1.9, stoneMat, 0, 0.24, -3.5));
+      [-2.1, -0.7, 0.7, 2.1].forEach(function (cx) {
+        g.add(SP.makeCyl(THREE, 0.22, 0.26, 3.1, 10, stoneMat, cx, 1.75, -3.85));
+      });
+      // Başkanlık Balkonu Tabanı & Altın Korkuluk
+      g.add(SP.makeBox(THREE, 5.6, 0.32, 1.8, stoneMat, 0, 3.38, -3.55));
+      g.add(SP.makeBox(THREE, 5.6, 0.42, 0.12, goldMat, 0, 3.72, -4.38));
+      // Cam Giriş Kapısı + Balkon Kapısı
+      const lobbyGlow = SP.mat(THREE, 0xfef3c7, { emissive: 0xfde68a, emissiveIntensity: 0.32 });
+      g.add(SP.makeBox(THREE, 3.4, 2.3, 0.12, glass, 0, 1.4, -2.62));
+      g.add(SP.makeBox(THREE, 3.0, 2.0, 0.1, lobbyGlow, 0, 1.35, -2.48));
+      g.add(SP.makeBox(THREE, 2.2, 1.9, 0.12, glass, 0, 4.45, -2.62));
+      nightLights.push({ mat: lobbyGlow, day: 0.32, night: 2.0 });
+
+      // Ön, Yan Kanat ve Arka Cephe Pencereleri
+      const winOn = SP.mat(THREE, 0xbae6fd, { emissive: 0xfef08a, emissiveIntensity: 0.2, roughness: 0.16 });
+      const winOff = SP.mat(THREE, 0x38bdf8, { emissive: 0x0284c7, emissiveIntensity: 0.08, roughness: 0.16 });
+      nightLights.push({ mat: winOn, day: 0.2, night: 1.85 }, { mat: winOff, day: 0.08, night: 0.65 });
+      for (let fl = 0; fl < 2; fl++) {
+        const wy = 2.0 + fl * 2.25;
+        [-5.1, 5.1].forEach(function (wx, wIdx) {
+          const m = (fl + wIdx) % 2 === 0 ? winOn : winOff;
+          g.add(SP.makeBox(THREE, 1.9, 1.15, 0.08, m, wx, wy, -4.22));
+        });
+        for (let bx = -5.2; bx <= 5.2; bx += 2.6) {
+          const bm = Math.abs(bx) < 1.5 ? winOn : winOff;
+          g.add(SP.makeBox(THREE, 1.5, 1.15, 0.08, bm, bx, wy + 0.3, 4.22));
+        }
+      }
+
+      // Ön Meydan Tören Anıtı (Mermer Kaide + Altın Büst) & Çift Bayrak Direği (Türk Bayrağı + Belediye Sancağı)
+      g.add(SP.makeBox(THREE, 1.5, 0.45, 1.5, stoneMat, 0, 0.32, -5.6));
+      g.add(SP.makeBox(THREE, 0.85, 1.15, 0.85, SP.mat(THREE, 0x334155), 0, 1.05, -5.6));
+      g.add(SP.makeCyl(THREE, 0.32, 0.26, 0.55, 10, goldMat, 0, 1.88, -5.6));
+
+      SP.addFlag(THREE, g, -3.6, 0.18, -5.6, 5.8, true, animList);
+      // Sağ Direk: Turkuaz-Altın İlçe Belediyesi Sancağı
+      g.add(SP.makeCyl(THREE, 0.06, 0.09, 5.8, 8, stoneMat, 3.6, 3.08, -5.6));
+      const muniFlag = SP.makeBox(THREE, 1.45, 0.92, 0.06, tealTrimMat, 4.35, 5.42, -5.6);
+      g.add(muniFlag);
+      animList.push(function (t) {
+        muniFlag.rotation.y = Math.sin(t * 3.2 + 1.1) * 0.14;
+      });
     } else {
       g.add(SP.makeBox(THREE, bw, bh, bd, wallMat, 0, bh / 2 + 0.16, bz));
       g.add(SP.makeBox(THREE, bw + 0.3, 0.36, bd + 0.3, roofMat, 0, bh + 0.32, bz));
@@ -935,9 +1017,9 @@
       g.add(sign);
 
       // 360° kamera dönüşünde arka cepheden de okunabilmesi için çift yönlü tabela!
-      if (!spec.arch) {
+      if (!spec.arch || spec.arch === "ilce_belediye") {
         const backSign = sign.clone();
-        backSign.position.set(0, signY, bz + bd / 2 + 0.08);
+        backSign.position.set(0, signY, spec.arch === "ilce_belediye" ? 4.28 : (bz + bd / 2 + 0.08));
         backSign.rotation.y = 0;
         g.add(backSign);
       }

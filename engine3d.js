@@ -795,7 +795,19 @@ window.Engine3D = (function () {
         const subPlots = window.MetropolisV28.SUBCITY_PLOTS || [];
         for (let ci = 0; ci < cities.length; ci++) {
           const c = cities[ci];
-          if (Math.abs(hit.x - c.wx) <= 68 && Math.abs(hit.z - c.wz) <= 40) {
+          if (Math.abs(hit.x - c.wx) <= 68 && hit.z >= c.wz - 56 && hit.z <= c.wz + 40) {
+            // Kuzey meydandaki İlçe Belediye Binasına dokunuldu mu? (-56 .. -33)
+            if (Math.abs(hit.x - c.wx) <= 16.5 && hit.z <= c.wz - 33) {
+              return {
+                districtId: c.id,
+                plotIdx: -2,
+                landId: null,
+                x: 240,
+                y: 310,
+                wx: hit.x,
+                wz: hit.z
+              };
+            }
             let bestPlotIdx = -1;
             let bestPDist = Infinity;
             for (let pi = 0; pi < subPlots.length; pi++) {
@@ -1713,6 +1725,40 @@ window.Engine3D = (function () {
     });
     archTop.position.set(0, 7.1, 33.5);
     dGrp.add(archL, archR, archTop);
+
+    // 🏛️ İLÇE BELEDİYE BİNASI MEYDANI (Her 10 Komşu İlçede Kuzey Bulvar Başında Halihazırda Kurulu!)
+    const hallProtocol = !!(st && st.hallProtocol);
+    const hallPlaza = box(28.5, 0.24, 17.5, unlocked ? "#cbd5e1" : "#1e293b", { rough: 0.65, shadow: false });
+    hallPlaza.position.set(0, 0.08, -44.2);
+    const hallRimCol = !unlocked ? "#475569" : hallProtocol ? "#facc15" : "#38bdf8";
+    const hallRim = box(29.3, 0.3, 18.3, hallRimCol, {
+      emissive: hallRimCol,
+      emInt: !unlocked ? 0.15 : hallProtocol ? 0.9 : 0.4,
+      shadow: false
+    });
+    hallRim.position.set(0, 0.04, -44.2);
+    const hallDrive = box(5.4, 0.16, 8.5, unlocked ? "#27272a" : "#1e293b", { rough: 0.9, shadow: false });
+    hallDrive.position.set(0, 0.14, -34.5);
+    dGrp.add(hallRim, hallPlaza, hallDrive);
+
+    const shortDistUpper = cDef.name.replace(" İlçesi", "").toUpperCase();
+    if (!unlocked) {
+      // Kilitli ilçede bile İlçe Belediye Binası silüeti kurulu durur!
+      const silHall = box(15.5, 6.6, 8.2, "#1e293b", { op: 0.84, rough: 0.88, shadow: false });
+      silHall.position.set(0, 3.45, -45.8);
+      const silClock = box(3.2, 2.8, 2.8, "#334155", { op: 0.86, shadow: false });
+      silClock.position.set(0, 8.1, -45.2);
+      dGrp.add(silHall, silClock);
+    } else {
+      placeSPBuilding(dGrp, dGrp, "ilce_belediye", 0, 0.22, -46.2, {
+        scale: 1.18,
+        noBasePad: true,
+        noTrees: true,
+        signText: `T.C. ${shortDistUpper} BELEDİYESİ`
+      });
+      placeParkedVehicle(dGrp, dGrp, "official_sedan", "#0f172a", 8.0, 0.22, -39.2, Math.PI * 0.5);
+      placeParkedVehicle(dGrp, dGrp, "zabita", "#1d4ed8", -8.0, 0.22, -39.2, -Math.PI * 0.5);
+    }
 
     const subPlots = (window.MetropolisV28 && window.MetropolisV28.SUBCITY_PLOTS) || [];
 
@@ -3844,7 +3890,7 @@ window.Engine3D = (function () {
     fountainWater.position.set(0, 0.6, 7.6);
     group.add(goldRim, plaza, drive, fountainBase, fountainWater);
 
-    if (placeSPBuilding(group, group, "district_hall", 0, 0.24, -2.6, {
+    if (placeSPBuilding(group, group, "metro_hall", 0, 0.24, -2.6, {
       scale: 1.62,
       heightMult: 1.24,
       noBasePad: true,
@@ -4232,9 +4278,10 @@ window.Engine3D = (function () {
 
     const isSkyOverview = elevIdx === 2 || elevIdx === 3 || camZoom > 1.75;
 
-    // v27.0 Akıllı Ekran Dışı Mesafe Gizleme (Off-Screen Culling — FPS'yi 2.5 Katına Çıkarır!)
+    // v27.0 Akıllı Ekran Dışı Mesafe Gizleme (Belediye Başkanlık Binaları 1. İlçede Her Açıdan Görünür!)
     const isLandNear = (lid) => {
       if (isSkyOverview) return true;
+      if (lid === "district_hall" || lid === "metro_hall") return Math.hypot(curLookAt.x, curLookAt.z) < 235;
       const L = LAND_LAYOUT[lid];
       return Math.hypot(L.ox - curLookAt.x, L.oz - curLookAt.z) < 108;
     };
@@ -5116,7 +5163,7 @@ window.Engine3D = (function () {
         const st = s28.v28.surroundingCities && s28.v28.surroundingCities[cDef.id];
         if (!st) continue;
         const plotSig = (st.plots || []).map((p) => `${p.owned ? 1 : 0}:${p.builtKey || "-"}:${p.lvl || 1}`).join("|");
-        const sig = `${st.unlocked ? 1 : 0}_${canUnlockAny && !st.unlocked ? 1 : 0}_${st.managerHired ? 1 : 0}_${plotSig}`;
+        const sig = `${st.unlocked ? 1 : 0}_${canUnlockAny && !st.unlocked ? 1 : 0}_${st.managerHired ? 1 : 0}_${st.hallProtocol ? 1 : 0}_${plotSig}`;
         if (districtSigs[cDef.id] !== sig) {
           districtSigs[cDef.id] = sig;
           rebuildSingleDistrict3D(cDef, st, canUnlockAny && !st.unlocked);
@@ -5167,11 +5214,13 @@ window.Engine3D = (function () {
         } else if (distFromCam < 165) {
           overlayLabels.push({
             wx: cDef.wx,
-            wz: cDef.wz - 36,
-            h: 10.5,
-            text: `${cDef.emoji} ${cDef.num}. ${cDef.name} (${builtCnt}/8)`,
-            bg: "rgba(9, 13, 26, 0.92)",
-            brd: "#facc15",
+            wz: cDef.wz - 46,
+            h: 11.4,
+            text: st.hallProtocol
+              ? `🏛️ ${shortName} İlçe Belediyesi ✓ (+%20)`
+              : `🏛️ ${shortName} İlçe Belediyesi • Dokun`,
+            bg: st.hallProtocol ? "rgba(21, 128, 61, 0.94)" : "rgba(3, 105, 161, 0.94)",
+            brd: st.hallProtocol ? "#fde047" : "#7dd3fc",
             major: true
           });
           for (let pi = 0; pi < subPlots33.length; pi++) {

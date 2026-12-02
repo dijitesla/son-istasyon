@@ -1920,6 +1920,32 @@
       "signBg": "#0f172a",
       "signFg": "#fdba74"
     }
+  },
+  {
+    "id": "bina_33",
+    "isVehicle": false,
+    "meta": {
+      "name": "İlçe Belediye Başkanlığı Binası",
+      "category": "Binalar",
+      "group": "Kamu & Belediye",
+      "number": 33
+    },
+    "spec": {
+      "arch": "ilce_belediye",
+      "w": 14.2,
+      "h": 6.4,
+      "d": 8.4,
+      "padW": 18.0,
+      "padD": 15.0,
+      "wallColor": 16708551,
+      "accentColor": 165016,
+      "signY": 6.65,
+      "signZ": -2.72,
+      "signText": "T.C. İLÇE BELEDİYE BAŞKANLIĞI",
+      "signBg": "#0c4a6e",
+      "signFg": "#fde047",
+      "signBorder": "#38bdf8"
+    }
   }
 ];
   for (let i = 0; i < ITEMS.length; i++) {

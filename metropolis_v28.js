@@ -300,6 +300,7 @@ window.MetropolisV28 = (function () {
       out[c.id] = {
         unlocked: false,
         managerHired: false,
+        hallProtocol: false,
         plots: SUBCITY_PLOTS.map((p) => ({
           owned: false,
           builtKey: null,
@@ -381,6 +382,7 @@ window.MetropolisV28 = (function () {
         out.surroundingCities[c.id] = {
           unlocked: !!sc.unlocked,
           managerHired: !!sc.managerHired,
+          hallProtocol: !!sc.hallProtocol,
           plots: SUBCITY_PLOTS.map((p, idx) => {
             const sp = sc.plots && sc.plots[idx];
             return Object.assign({}, defCities[c.id].plots[idx], sp || {});
@@ -495,10 +497,12 @@ window.MetropolisV28 = (function () {
     const metroElected = !!(v28.mayor && v28.mayor.metroMayorElected);
     const unlockedOther = getUnlockedSurroundingCount(data);
     let builtSubPlots = 0;
+    let protocolCount = 0;
     SURROUNDING_CITIES.forEach((c) => {
       const st = v28.surroundingCities[c.id];
       if (st && st.unlocked) {
         builtSubPlots += st.plots.filter((p) => p.owned && p.builtKey).length;
+        if (st.hallProtocol) protocolCount += 1;
       }
     });
     const localSup = v29 ? (v29.publicSupport || 14) : 20;
@@ -506,7 +510,8 @@ window.MetropolisV28 = (function () {
       localSup * 0.42 +
         (districtMayor ? 14 : 0) +
         unlockedOther * 6 +
-        builtSubPlots * 1.4
+        builtSubPlots * 1.4 +
+        protocolCount * 3
     );
     const provSupport = metroElected ? Math.max(64, Math.min(96, rawProvSup)) : Math.max(8, Math.min(95, rawProvSup));
     const rivalSup = Math.max(4, Math.min(88, 100 - provSupport - 6));
@@ -537,7 +542,12 @@ window.MetropolisV28 = (function () {
       if (!st || !st.unlocked) return;
       st.plots.forEach((p) => {
         if (p.owned && p.builtKey) {
-          sum += Math.round(c.cycleBase * (1 + (p.lvl - 1) * 0.35) * (st.managerHired ? 1.25 : 1.0));
+          sum += Math.round(
+            c.cycleBase *
+              (1 + (p.lvl - 1) * 0.35) *
+              (st.managerHired ? 1.25 : 1.0) *
+              (st.hallProtocol ? 1.2 : 1.0)
+          );
         }
       });
     });
@@ -946,6 +956,19 @@ window.MetropolisV28 = (function () {
   // =========================================================================
   // 🗺️ 3B HARİTA ÜZERİNDEN DOĞRUDAN İLÇE KİLİT AÇMA & TEKİL ARSA YÖNETİMİ (MENÜ LİSTESİ YOK!)
   // =========================================================================
+  const DISTRICT_MAYORS = {
+    city1: "Başkan Tahir Yılmaz",
+    city2: "Başkan Derya Kaptan",
+    city3: "Başkan Kudret Demir",
+    city4: "Başkan Fikret Karaca",
+    city5: "Başkan Leyla Çınar",
+    city6: "Başkan Sinan Erdem",
+    city7: "Başkan Meltem Aksoy",
+    city8: "Başkan Hakan Çelik",
+    city9: "Başkan Vedat Kılıç",
+    city10: "Başkan Selim Soylu"
+  };
+
   function getSingleSubPlotCycleIncome(cDef, pSt, st, data) {
     if (!pSt || !pSt.owned || !pSt.builtKey) return 0;
     const v28 = ensureV28(data);
@@ -956,6 +979,7 @@ window.MetropolisV28 = (function () {
       cDef.cycleBase *
         (1 + (pSt.lvl - 1) * 0.35) *
         (st.managerHired ? 1.25 : 1.0) *
+        (st.hallProtocol ? 1.2 : 1.0) *
         (1 + chiefLvl * 0.08) *
         metroBonus
     );
@@ -1014,6 +1038,14 @@ window.MetropolisV28 = (function () {
       return { action: "focused", cityId };
     }
 
+    if (plotIdx === -2) {
+      if (window.Engine3D && window.Engine3D.focusWorldPoint) {
+        window.Engine3D.focusWorldPoint(cDef.wx, cDef.wz - 44);
+      }
+      openDistrictMunicipalityModal(cityId, data, helpers);
+      return { action: "opened_hall", cityId };
+    }
+
     const targetPlotIdx = typeof plotIdx === "number" && plotIdx >= 0 && plotIdx < SUBCITY_PLOTS.length ? plotIdx : 0;
     const pDef = SUBCITY_PLOTS[targetPlotIdx];
     if (window.Engine3D && window.Engine3D.focusWorldPoint && pDef) {
@@ -1021,6 +1053,108 @@ window.MetropolisV28 = (function () {
     }
     openSingleDistrictPlotModal(cityId, targetPlotIdx, data, helpers);
     return { action: "opened_plot", cityId, plotIdx: targetPlotIdx };
+  }
+
+  function openDistrictMunicipalityModal(cityId, data, helpers) {
+    const v28 = ensureV28(data);
+    const cDef = SURROUNDING_CITIES.find((c) => c.id === cityId);
+    if (!cDef) return;
+    const st = v28.surroundingCities[cityId];
+    if (!st || !st.unlocked) return;
+
+    const modal = document.getElementById("land3Modal");
+    const titleEl = document.getElementById("land3ModalTitle");
+    const badgeEl = document.getElementById("land3ModalBadge");
+    const body = document.getElementById("land3ModalBody");
+    if (!modal || !body) return;
+
+    modal.classList.remove("hidden");
+    const comp = getSubCityCompletion(st);
+    const mayorName = DISTRICT_MAYORS[cityId] || "Başkan Ahmet Kaya";
+    const metroElected = !!(v28.mayor && v28.mayor.metroMayorElected);
+    const mgrCost = Math.round(cDef.basePlotCost * 1.4);
+    const protoCost = Math.round(cDef.basePlotCost * 1.15);
+
+    if (titleEl) titleEl.textContent = `🏛️ ${cDef.name} Belediyesi`;
+    if (badgeEl) badgeEl.textContent = st.hallProtocol ? "✅ PROTOKOL AKTİF" : `🏗️ ${comp.built}/8 Yapı`;
+
+    const R29 = window.RealCityV29;
+    const card =
+      R29 && R29.uiCard
+        ? R29.uiCard
+        : (o) =>
+            `<div class="upgrade-card"><div class="up-info"><h3>${o.emoji || ""} ${o.title}</h3><p>${o.gain || ""} ${o.desc || ""}</p></div><button ${o.id ? `id="${o.id}"` : ""} class="up-buy-btn ${o.cls || ""}" ${o.attrs || ""} ${o.disabled || o.done ? "disabled" : ""}>${o.btnText}</button></div>`;
+
+    body.innerHTML = `
+      <div class="rep-section" style="border-color:${st.hallProtocol ? "#22c55e" : "#38bdf8"}; margin-bottom:9px;">
+        <div class="rep-row"><span>🏛️ <strong>İlçe Belediye Başkanı:</strong></span><strong style="color:#fde047;">${mayorName}</strong></div>
+        <div class="rep-row"><span>👑 <strong>Üst Kademe Bağlantısı:</strong></span><strong style="color:${metroElected ? "#4ade80" : "#bae6fd"};">${metroElected ? "Büyükşehir Başkanlığın Emrinde ✓" : "Büyükşehir Belediyesine Bağlı"}</strong></div>
+        <div class="rep-row"><span>🏗️ <strong>İlçe İmar İlerlemesi:</strong></span><strong>${comp.built}/8 Arsa Tamamlandı</strong></div>
+      </div>
+
+      ${card({
+        id: "btnSignDistrictHallProtocol",
+        emoji: "🤝",
+        title: "İlçe Belediyesi Altyapı & İmar Protokolü",
+        gain: "Bu İlçedeki Tüm 8 Arsaya Kalıcı +%20 Gelir • +%3 İl Oy Desteği",
+        desc: `${mayorName} ile ortak yol, su ve sanayi altyapı protokolü imzalayarak ilçedeki tüm yatırımlarını hızlandırır.`,
+        done: !!st.hallProtocol,
+        gold: !st.hallProtocol,
+        btnText: st.hallProtocol ? "✅ PROTOKOL İMZALANDI (+%20 AKTİF)" : `🤝 Protokol İmzala • ${protoCost.toLocaleString("tr-TR")} ₺`
+      })}
+
+      ${card({
+        id: "btnDistHallHireMgr",
+        emoji: "👔",
+        title: `${cDef.name} Yatırım Koordinatörü`,
+        gain: "Tüm İlçe Gelirine Kalıcı +%25 Çarpan",
+        desc: "Bu ilçedeki tesislerini sen başka ilçedeyken de tam kapasite yönetir.",
+        done: !!st.managerHired,
+        btnText: st.managerHired ? "👔 KOORDİNATÖR GÖREVDE ✓" : `👔 Koordinatör Ata • ${mgrCost.toLocaleString("tr-TR")} ₺`
+      })}
+
+      <button id="btnDistHallOpenPlot0" class="sal-btn" style="width:100%; margin-top:6px; font-size:12px; border-color:#38bdf8; color:#bae6fd;">
+        🏗️ İlçedeki Arsalara Geç (1. Arsa) ➔
+      </button>
+    `;
+
+    const protoBtn = document.getElementById("btnSignDistrictHallProtocol");
+    if (protoBtn && !st.hallProtocol) {
+      protoBtn.addEventListener("click", () => {
+        helpers.payForBusiness(protoCost, `${cDef.name} Belediyesi Protokolü`, () => {
+          st.hallProtocol = true;
+          data.reputation = Math.min(100, (data.reputation || 50) + 4);
+          addHeadline(v28, `📰 BELEDİYE İŞBİRLİĞİ: ${cDef.name} Belediyesi (${mayorName}) ile dev altyapı protokolü imzalandı!`);
+          if (helpers.sfx) helpers.sfx.perfectHit();
+          if (helpers.showToast) helpers.showToast(`🏛️ ${cDef.name} Belediyesi protokolü aktif! (+%20 ilçe geliri & +%3 il oyu)`);
+          if (helpers.saveGame) helpers.saveGame();
+          if (helpers.updateHUD) helpers.updateHUD();
+          openDistrictMunicipalityModal(cityId, data, helpers);
+        });
+      });
+    }
+
+    const mgrBtn = document.getElementById("btnDistHallHireMgr");
+    if (mgrBtn && !st.managerHired) {
+      mgrBtn.addEventListener("click", () => {
+        helpers.payForBusiness(mgrCost, `${cDef.name} İlçe Koordinatörü`, () => {
+          st.managerHired = true;
+          if (helpers.sfx) helpers.sfx.perfectHit();
+          if (helpers.showToast) helpers.showToast(`👔 ${cDef.name} Koordinatörü göreve başladı (+%25 gelir)!`);
+          if (helpers.saveGame) helpers.saveGame();
+          if (helpers.updateHUD) helpers.updateHUD();
+          openDistrictMunicipalityModal(cityId, data, helpers);
+        });
+      });
+    }
+
+    const plot0Btn = document.getElementById("btnDistHallOpenPlot0");
+    if (plot0Btn) {
+      plot0Btn.addEventListener("click", () => {
+        if (helpers.sfx) helpers.sfx.tap();
+        openSingleDistrictPlotModal(cityId, 0, data, helpers);
+      });
+    }
   }
 
   function openSingleDistrictPlotModal(cityId, plotIdx, data, helpers) {
@@ -1136,15 +1270,28 @@ window.MetropolisV28 = (function () {
         </div>
       </div>
 
-      <div style="font-size:11.5px; color:#bae6fd; background:rgba(15,23,42,0.85); border:1px solid #334155; border-radius:10px; padding:7px 10px; margin-bottom:9px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
-        <span>👔 <strong>İlçe Koordinatörü:</strong> Tüm ilçe gelirine kalıcı <strong>+%25</strong></span>
-        <button id="btnSingleDistHireMgr" class="sal-btn" style="white-space:nowrap; font-size:11px; padding:5px 9px;" ${st.managerHired ? "disabled" : ""}>
-          ${st.managerHired ? "GÖREVDE ✓" : `Ata • ${mgrCost.toLocaleString("tr-TR")} ₺`}
-        </button>
+      <div style="font-size:11.5px; color:#bae6fd; background:rgba(15,23,42,0.85); border:1px solid #334155; border-radius:10px; padding:7px 10px; margin-bottom:9px; display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+        <span>🏛️ <strong>İlçe Belediyesi:</strong> ${st.hallProtocol ? "Protokol Aktif (+%20) ✓" : "Protokol İmzalanmadı"}</span>
+        <div style="display:flex; gap:5px;">
+          <button id="btnJumpSubDistHall" class="sal-btn" style="white-space:nowrap; font-size:11px; padding:5px 8px; border-color:#38bdf8; color:#fde047;">
+            🏛️ Belediye ➔
+          </button>
+          <button id="btnSingleDistHireMgr" class="sal-btn" style="white-space:nowrap; font-size:11px; padding:5px 8px;" ${st.managerHired ? "disabled" : ""}>
+            ${st.managerHired ? "👔 Müdür ✓" : `👔 Ata • ${mgrCost.toLocaleString("tr-TR")} ₺`}
+          </button>
+        </div>
       </div>
 
       ${actionHtml}
     `;
+
+    const hallJumpBtn = document.getElementById("btnJumpSubDistHall");
+    if (hallJumpBtn) {
+      hallJumpBtn.addEventListener("click", () => {
+        if (helpers.sfx) helpers.sfx.tap();
+        openDistrictMunicipalityModal(cityId, data, helpers);
+      });
+    }
 
     const mgrBtn = document.getElementById("btnSingleDistHireMgr");
     if (mgrBtn && !st.managerHired) {
