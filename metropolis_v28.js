@@ -647,11 +647,10 @@ window.MetropolisV28 = (function () {
   function syncCourierPool(targetCount) {
     while (liveCouriers.length < targetCount) {
       const idx = liveCouriers.length;
-      const laneZ = idx % 2 === 0 ? -61.5 : 10.5;
       const dir = idx % 2 === 0 ? 1 : -1;
       liveCouriers.push({
         wx: -180 + idx * 34,
-        wz: laneZ + (dir > 0 ? 1.5 : -1.5),
+        wz: dir > 0 ? -61.35 : 7.35,
         dir,
         speed: 26 + (idx % 3) * 4
       });

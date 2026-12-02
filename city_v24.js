@@ -277,7 +277,7 @@ window.CityV24 = (function () {
 
     cargoShip = {
       wx: -185,
-      wz: 118,
+      wz: 124,
       phase: "arriving",
       timer: 4.0,
       cargoDef: def,

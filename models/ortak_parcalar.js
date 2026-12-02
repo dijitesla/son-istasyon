@@ -1016,10 +1016,17 @@
       sign.rotation.y = Math.PI;
       g.add(sign);
 
-      // 360° kamera dönüşünde arka cepheden de okunabilmesi için çift yönlü tabela!
+      // Çatı ve cephe tabelası için tek parça gerçek 3B alüminyum kasa + arka yüz (iki ayrı tabela görüntüsünü önler!)
+      const signBackBox = SP.makeBox(THREE, signW + 0.16, signH + 0.14, 0.16, SP.mat(THREE, 0x0f172a, { roughness: 0.5, metalness: 0.4 }), 0, signY, signZ + 0.09);
+      g.add(signBackBox);
+      if (!spec.arch) {
+        [-signW * 0.34, signW * 0.34].forEach(function (px) {
+          g.add(SP.makeCyl(THREE, 0.07, 0.08, 0.52, 6, SP.mat(THREE, 0x94a3b8, { metalness: 0.6 }), px, signY - signH * 0.5 - 0.16, signZ + 0.09));
+        });
+      }
       if (!spec.arch || spec.arch === "ilce_belediye") {
         const backSign = sign.clone();
-        backSign.position.set(0, signY, spec.arch === "ilce_belediye" ? 4.28 : (bz + bd / 2 + 0.08));
+        backSign.position.set(0, signY, signZ + 0.18);
         backSign.rotation.y = 0;
         g.add(backSign);
       }

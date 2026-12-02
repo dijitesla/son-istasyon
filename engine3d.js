@@ -133,6 +133,8 @@ window.Engine3D = (function () {
   let trafficGreenMat = null;
   let hillHouseWinMat = null;
   let harborBeaconMats = [];
+  const sailboatMeshes = [];
+  const WORLD_ROUNDABOUTS = [];
   let lastTrafficStep = -1;
   let lastHillNightState = null;
   let weatherMeshes = [];
@@ -280,22 +282,27 @@ window.Engine3D = (function () {
   }
 
   function createSignTexture(text, bgHex, textHex = "#ffffff", borderHex = "#fde047") {
-    const key = `sign_${text}_${bgHex}_${textHex}_${borderHex}`;
+    const key = `sign351_${text}_${bgHex}_${textHex}_${borderHex}`;
     if (texCache[key]) return texCache[key];
     const c = document.createElement("canvas");
-    c.width = 256;
-    c.height = 64;
+    c.width = 512;
+    c.height = 112;
     const g = c.getContext("2d");
     g.fillStyle = bgHex;
-    g.fillRect(0, 0, 256, 64);
+    g.fillRect(0, 0, 512, 112);
     g.strokeStyle = borderHex;
-    g.lineWidth = 6;
-    g.strokeRect(4, 4, 248, 56);
+    g.lineWidth = 8;
+    g.strokeRect(6, 6, 500, 100);
     g.fillStyle = textHex;
-    g.font = "900 34px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+    let fSize = 46;
+    while (fSize > 20) {
+      g.font = `900 ${fSize}px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif`;
+      if (g.measureText(text).width <= 468) break;
+      fSize -= 2;
+    }
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText(text, 128, 34);
+    g.fillText(text, 256, 58, 468);
     const tex = new THREE.CanvasTexture(c);
     if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
     texCache[key] = tex;
@@ -674,7 +681,7 @@ window.Engine3D = (function () {
       s3.position.set(4.9, -0.5, -0.5);
       s3.scale.set(1.35, 0.48, 0.9);
       cg.add(s1, s2, s3);
-      cg.position.set(-190 + ci * 48, 52 + (ci % 3) * 6, -95 + (ci % 4) * 58);
+      cg.position.set(-220 + ci * 56, 134 + (ci % 3) * 12, ci % 2 === 0 ? -310 - (ci % 3) * 45 : 195 + (ci % 3) * 28);
       cg.userData = { speed: 1.4 + (ci % 3) * 0.55, mat: cloudMat };
       scene.add(cg);
       cloudMeshes.push(cg);
@@ -722,33 +729,35 @@ window.Engine3D = (function () {
       });
     }
 
-    // İlçeler Arası Otoyollarda Akan 18 Bölgesel Otobüs, Lojistik Tırı & Ticari Araç
+    // İlçeler Arası Otoyollarda Akan 26 Bölgesel Otobüs, Lojistik Tırı & Ticari Araç (Sadece Gerçek Otoyol Koridorlarında!)
     provinceCars.length = 0;
     const pCorridors = [
-      { axis: "x", fixed: 9, min: -365, max: 365 },
-      { axis: "x", fixed: -112, min: -355, max: 355 },
-      { axis: "x", fixed: -238, min: -335, max: 335 },
-      { axis: "x", fixed: -372, min: -325, max: 325 },
-      { axis: "z", fixed: -140, min: -372, max: -65 },
-      { axis: "z", fixed: 140, min: -372, max: -65 }
+      { axis: "x", fixed: 9,    min: -266, max: 266 },
+      { axis: "x", fixed: 73.5, min: -315, max: 315 },
+      { axis: "x", fixed: -63,  min: -252, max: 252 },
+      { axis: "x", fixed: -172, min: -252, max: 252 },
+      { axis: "x", fixed: -312, min: -252, max: 252 },
+      { axis: "z", fixed: -196, min: -372, max: 70 },
+      { axis: "z", fixed: 196,  min: -372, max: 70 }
     ];
     const provShapes = [
       "coach", "truck", "container_truck", "fridge_truck", "flatbed", "mixer",
       "dump_truck", "airport_bus", "staff_bus", "vip_van", "snowplow", "camper",
       "pickup_4x4", "suv", "limo", "lux_suv", "dolmus", "van"
     ];
-    for (let pi = 0; pi < 18; pi++) {
+    for (let pi = 0; pi < 26; pi++) {
       const cor = pCorridors[pi % pCorridors.length];
       const dir = pi % 2 === 0 ? 1 : -1;
-      const pos = cor.min + ((pi * 47) % Math.max(40, cor.max - cor.min));
+      const laneOff = cor.fixed === 73.5 ? 1.45 : 1.75;
+      const pos = cor.min + ((pi * 43) % Math.max(40, cor.max - cor.min));
       provinceCars.push({
         axis: cor.axis,
-        fixed: cor.fixed + (dir > 0 ? 1.7 : -1.7),
+        fixed: cor.fixed + (dir > 0 ? laneOff : -laneOff),
         min: cor.min,
         max: cor.max,
         pos,
         dir,
-        speed: 17 + (pi % 4) * 3.8,
+        speed: 17 + (pi % 4) * 3.6,
         color: bCols[(pi + 2) % bCols.length],
         shape: provShapes[pi % provShapes.length]
       });
@@ -1207,12 +1216,15 @@ window.Engine3D = (function () {
   }
 
   // =========================================================================
-  // 🌊🛣️🏔️ v35.0 — GERÇEKÇİ KARADENİZ SAHİL ŞEHRİ COĞRAFYASI & KENTSEL ALTYAPI!
-  // (Melet & Elekçi Irmağı, Kemer Köprüler, Saat Kuleli Dönel Kavşaklar,
-  //  Trafik Lambaları, Dağ Tünelleri, Kordonboyu Mendirek & Yamaç Mahalleleri)
+  // 🌊🛣️🏔️ v35.1 — ZENGİNLEŞTİRİLMİŞ GERÇEKÇİ KARADENİZ SAHİL ŞEHRİ COĞRAFYASI!
+  // (Melet & Elekçi Irmakları, Çağlayan Şelaleler, 16 Kemer/Yaya Köprüsü,
+  //  Boztepe Cam Seyir Terası & TV Kulesi, Yason Burnu Deniz Feneri,
+  //  2 Ahşap Seyir İskelesi, Sahil Kameriyeleri, Yelkenliler, 6 Çift Tüp Tünel,
+  //  14 Dönel Kavşak (Araçlar Etrafından Döner!), 24 Trafik Lambası, Yaya Üst Geçitleri,
+  //  Serenderli Fındık Bahçeleri, Yamaç Camileri ve 88 Kademeli Yamaç Evi!)
   // =========================================================================
   function createHighwaySignTexture(leftText, rightText) {
-    const key = `hwy35_${leftText}_${rightText}`;
+    const key = `hwy351_${leftText}_${rightText}`;
     if (texCache[key]) return texCache[key];
     const c = document.createElement("canvas");
     c.width = 512;
@@ -1228,12 +1240,12 @@ window.Engine3D = (function () {
     g.lineTo(256, 114);
     g.stroke();
     g.fillStyle = "#ffffff";
-    g.font = "900 23px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+    g.font = "900 22px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText(leftText, 128, 66);
+    g.fillText(leftText, 128, 66, 232);
     g.fillStyle = "#fde047";
-    g.fillText(rightText, 384, 66);
+    g.fillText(rightText, 384, 66, 232);
     const tex = new THREE.CanvasTexture(c);
     if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
     texCache[key] = tex;
@@ -1248,67 +1260,102 @@ window.Engine3D = (function () {
     hillHouseWinMat = new THREE.MeshStandardMaterial({ color: "#93c5fd", emissive: new THREE.Color("#fde68a"), emissiveIntensity: 0.18, roughness: 0.22 });
   }
 
-  function createZebraCrosswalk3D(group, cx, cz, alongX, span = 6.2) {
+  // Yaya geçidi şeritleri her zaman araç akış yönüne paralel uzanır (uluslararası / TR standart zebra!)
+  function createZebraCrosswalk3D(group, cx, cz, crossEastWestRoad, span = 5.4) {
     const zMat = getMat("#f8fafc", { rough: 0.55, shadow: false });
-    const count = Math.max(4, Math.floor(span / 1.05));
+    const count = Math.max(4, Math.floor(span / 0.95));
     for (let i = 0; i < count; i++) {
-      const off = -((count - 1) * 0.95) / 2 + i * 0.95;
-      const stripe = new THREE.Mesh(getBoxGeo(alongX ? 2.1 : 0.44, 0.035, alongX ? 0.44 : 2.1), zMat);
-      stripe.position.set(alongX ? cx : cx + off, 0.095, alongX ? cz + off : cz);
+      const off = -((count - 1) * 0.88) / 2 + i * 0.88;
+      // Doğu-Batı yolunu dik kesen geçitte (crossEastWestRoad=true) yayalar Z boyunca yürür, beyaz barlar X yönünde uzundur
+      const stripe = new THREE.Mesh(
+        getBoxGeo(crossEastWestRoad ? 2.0 : 0.42, 0.035, crossEastWestRoad ? 0.42 : 2.0),
+        zMat
+      );
+      stripe.position.set(crossEastWestRoad ? cx : cx + off, 0.095, crossEastWestRoad ? cz + off : cz);
       group.add(stripe);
     }
   }
 
-  function createRoundabout3D(group, cx, cz, radius = 4.8, theme = "floral") {
-    // Dış dairesel asfalt genişlemesi + kırmızı-beyaz kavşak bordürü + çiçekli ada
-    const apron = cyl(radius + 3.4, radius + 3.4, 0.14, 24, "#272b33", { rough: 0.9, shadow: false });
+  function createRoundabout3D(group, cx, cz, radius = 2.9, theme = "floral", registerWorld = false) {
+    if (registerWorld) {
+      WORLD_ROUNDABOUTS.push({ cx, cz, r: radius });
+    }
+    // Kompakt dairesel kavşak asfaltı (parsellere asla taşmaz!) + kırmızı-beyaz bordür + peyzaj adası
+    const apron = cyl(radius + 2.35, radius + 2.35, 0.12, 24, "#2b2f36", { rough: 0.9, shadow: false });
     apron.position.set(cx, 0.015, cz);
-    const outerCurb = cyl(radius + 0.45, radius + 0.55, 0.28, 22, "#ef4444", { rough: 0.65, shadow: false });
+    const outerCurb = cyl(radius + 0.38, radius + 0.46, 0.26, 22, "#ef4444", { rough: 0.65, shadow: false });
     outerCurb.position.set(cx, 0.12, cz);
-    const innerCurb = cyl(radius + 0.15, radius + 0.15, 0.32, 22, "#f8fafc", { rough: 0.55, shadow: false });
+    const innerCurb = cyl(radius + 0.12, radius + 0.12, 0.3, 22, "#f8fafc", { rough: 0.55, shadow: false });
     innerCurb.position.set(cx, 0.14, cz);
-    const lawn = cyl(radius - 0.2, radius - 0.2, 0.36, 20, "#15803d", { rough: 0.88, shadow: false });
+    const lawn = cyl(radius - 0.18, radius - 0.18, 0.34, 20, "#15803d", { rough: 0.88, shadow: false });
     lawn.position.set(cx, 0.18, cz);
     group.add(apron, outerCurb, innerCurb, lawn);
 
     if (theme === "clock") {
-      // Cumhuriyet Meydanı Saat Kulesi!
-      const base = box(2.1, 1.4, 2.1, "#e2e8f0", { rough: 0.42 });
-      base.position.set(cx, 0.95, cz);
-      const shaft = box(1.45, 5.2, 1.45, "#fef3c7", { rough: 0.45 });
-      shaft.position.set(cx, 4.15, cz);
-      const belfry = box(1.75, 1.45, 1.75, "#9a3412", { rough: 0.5 });
-      belfry.position.set(cx, 7.4, cz);
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(1.45, 1.8, 4), getMat("#0f172a", { metal: 0.55, rough: 0.28 }));
+      // Cumhuriyet Meydanı Taş Saat Kulesi!
+      const base = box(1.75, 1.3, 1.75, "#e2e8f0", { rough: 0.42 });
+      base.position.set(cx, 0.9, cz);
+      const shaft = box(1.25, 4.8, 1.25, "#fef3c7", { rough: 0.45 });
+      shaft.position.set(cx, 3.9, cz);
+      const belfry = box(1.52, 1.35, 1.52, "#9a3412", { rough: 0.5 });
+      belfry.position.set(cx, 6.95, cz);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(1.28, 1.65, 4), getMat("#0f172a", { metal: 0.55, rough: 0.28 }));
       cap.rotation.y = Math.PI / 4;
-      cap.position.set(cx, 9.0, cz);
-      const cMat = getMat("#fef9c3", { emissive: "#fde047", emInt: 1.5, shadow: false });
+      cap.position.set(cx, 8.45, cz);
       [
-        [0, 0.92, 0],
-        [0, -0.92, 0],
-        [0.92, 0, Math.PI / 2],
-        [-0.92, 0, Math.PI / 2]
+        [0, 0.8, 0],
+        [0, -0.8, 0],
+        [0.8, 0, Math.PI / 2],
+        [-0.8, 0, Math.PI / 2]
       ].forEach(([ox, oz, ry]) => {
-        const dial = cyl(0.52, 0.52, 0.12, 14, "#fef9c3", { emissive: "#fde047", emInt: 1.5, shadow: false });
+        const dial = cyl(0.46, 0.46, 0.12, 14, "#fef9c3", { emissive: "#fde047", emInt: 1.5, shadow: false });
         dial.rotation.x = Math.PI / 2;
         dial.rotation.z = ry;
-        dial.position.set(cx + ox, 7.4, cz + oz);
+        dial.position.set(cx + ox, 6.95, cz + oz);
         group.add(dial);
       });
-      void cMat;
       group.add(base, shaft, belfry, cap);
+    } else if (theme === "hazelnut") {
+      // Ordu / Fatsa Simgesi Altın Fındık Anıtı!
+      const ped = cyl(1.05, 1.3, 1.15, 14, "#e2e8f0", { rough: 0.4, shadow: false });
+      ped.position.set(cx, 0.82, cz);
+      const husk = cyl(1.15, 0.85, 0.65, 12, "#16a34a", { emissive: "#15803d", emInt: 0.35, shadow: false });
+      husk.position.set(cx, 1.55, cz);
+      const nut = new THREE.Mesh(
+        new THREE.SphereGeometry(1.02, 12, 10),
+        getMat("#d97706", { emissive: "#f59e0b", emInt: 0.65, metal: 0.68, rough: 0.22, shadow: false })
+      );
+      nut.scale.set(0.95, 1.18, 0.95);
+      nut.position.set(cx, 2.35, cz);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.55, 10), getMat("#fde047", { metal: 0.75, shadow: false }));
+      tip.position.set(cx, 3.42, cz);
+      group.add(ped, husk, nut, tip);
+    } else if (theme === "anchor") {
+      // Karadeniz Denizcilik & Liman Çapa Anıtı!
+      const ped = cyl(0.95, 1.2, 1.1, 12, "#cbd5e1", { shadow: false });
+      ped.position.set(cx, 0.8, cz);
+      const shank = cyl(0.16, 0.18, 2.6, 8, "#f8fafc", { emissive: "#38bdf8", emInt: 0.45, metal: 0.75, shadow: false });
+      shank.position.set(cx, 2.4, cz);
+      const fluke = new THREE.Mesh(
+        new THREE.TorusGeometry(0.95, 0.16, 6, 14, Math.PI),
+        getMat("#38bdf8", { emissive: "#0284c7", emInt: 0.75, metal: 0.7, shadow: false })
+      );
+      fluke.rotation.z = Math.PI;
+      fluke.position.set(cx, 2.15, cz);
+      const crossArm = box(1.3, 0.18, 0.18, "#fde047", { emissive: "#eab308", emInt: 0.7, shadow: false });
+      crossArm.position.set(cx, 3.25, cz);
+      group.add(ped, shank, fluke, crossArm);
     } else if (theme === "fountain") {
-      const pool = cyl(2.6, 2.8, 0.55, 18, "#38bdf8", { emissive: "#0284c7", emInt: 0.85, shadow: false });
-      pool.position.set(cx, 0.48, cz);
-      const jet = cyl(0.32, 0.65, 2.4, 10, "#e0f2fe", { emissive: "#bae6fd", emInt: 1.1, op: 0.85, shadow: false });
-      jet.position.set(cx, 1.65, cz);
+      const pool = cyl(1.85, 2.05, 0.52, 18, "#38bdf8", { emissive: "#0284c7", emInt: 0.85, shadow: false });
+      pool.position.set(cx, 0.46, cz);
+      const jet = cyl(0.26, 0.55, 2.2, 10, "#e0f2fe", { emissive: "#bae6fd", emInt: 1.15, op: 0.85, shadow: false });
+      jet.position.set(cx, 1.58, cz);
       group.add(pool, jet);
     } else {
-      // Altın Şehir Heykeli + Palmiye/Çiçek Göbeği
-      const ped = cyl(0.95, 1.2, 1.2, 12, "#cbd5e1", { rough: 0.4, shadow: false });
-      ped.position.set(cx, 0.85, cz);
+      const ped = cyl(0.85, 1.08, 1.1, 12, "#cbd5e1", { rough: 0.4, shadow: false });
+      ped.position.set(cx, 0.8, cz);
       const orb = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(1.05, 1),
+        new THREE.DodecahedronGeometry(0.92, 1),
         getMat(theme === "sea" ? "#38bdf8" : "#facc15", {
           emissive: theme === "sea" ? "#0284c7" : "#eab308",
           emInt: 0.85,
@@ -1317,20 +1364,61 @@ window.Engine3D = (function () {
           shadow: false
         })
       );
-      orb.position.set(cx, 2.25, cz);
+      orb.position.set(cx, 2.1, cz);
       group.add(ped, orb);
     }
 
-    // Kavşak içi çiçek öbekleri
     for (let a = 0; a < 4; a++) {
       const ang = (a * Math.PI) / 2 + Math.PI / 4;
       group.add(
         createFlowerBush(
-          cx + Math.cos(ang) * (radius * 0.62),
-          cz + Math.sin(ang) * (radius * 0.62),
+          cx + Math.cos(ang) * (radius * 0.58),
+          cz + Math.sin(ang) * (radius * 0.58),
           a % 2 === 0 ? "#facc15" : "#f43f5e"
         )
       );
+    }
+  }
+
+  // Araçların dönel kavşak adalarına çarpmadan sağ şeritten yumuşak kavisle dönmesini sağlayan gerçek zamanlı trafik fiziği!
+  function deflectVehicleAroundRoundabouts(v) {
+    for (let ri = 0; ri < WORLD_ROUNDABOUTS.length; ri++) {
+      const rb = WORLD_ROUNDABOUTS[ri];
+      const dx = v.wx - rb.cx;
+      const dz = v.wz - rb.cz;
+      const minClear = rb.r + 2.55;
+      const infR = minClear + 3.8;
+      if (Math.abs(dx) > infR || Math.abs(dz) > infR) continue;
+
+      const sinA = Math.sin(v.angle);
+      const cosA = Math.cos(v.angle);
+      if (Math.abs(sinA) >= Math.abs(cosA)) {
+        // Doğu-Batı yönünde ilerleyen araç
+        const u = 0.5 * (1 + Math.cos((Math.PI * dx) / infR));
+        const duDx = -0.5 * (Math.PI / infR) * Math.sin((Math.PI * dx) / infR);
+        if (sinA >= 0) {
+          const push = Math.max(0, rb.cz + minClear - v.wz);
+          v.wz += push * u;
+          v.angle -= Math.atan(push * duDx) * 0.75;
+        } else {
+          const push = Math.max(0, v.wz - (rb.cz - minClear));
+          v.wz -= push * u;
+          v.angle -= Math.atan(push * duDx) * 0.75;
+        }
+      } else {
+        // Kuzey-Güney yönünde ilerleyen araç
+        const u = 0.5 * (1 + Math.cos((Math.PI * dz) / infR));
+        const duDz = -0.5 * (Math.PI / infR) * Math.sin((Math.PI * dz) / infR);
+        if (cosA >= 0) {
+          const push = Math.max(0, v.wx - (rb.cx - minClear));
+          v.wx -= push * u;
+          v.angle += Math.atan(push * duDz) * 0.75;
+        } else {
+          const push = Math.max(0, rb.cx + minClear - v.wx);
+          v.wx += push * u;
+          v.angle += Math.atan(push * duDz) * 0.75;
+        }
+      }
     }
   }
 
@@ -1355,8 +1443,15 @@ window.Engine3D = (function () {
     group.add(g);
   }
 
-  function createDoubleBoulevardLamp3D(group, x, z) {
+  function createDoubleBoulevardLamp3D(group, x, z, withMedianIsland = true) {
     const g = new THREE.Group();
+    if (withMedianIsland) {
+      const curb = box(4.6, 0.22, 0.72, "#cbd5e1", { rough: 0.7, shadow: false });
+      curb.position.y = 0.08;
+      const turf = box(4.1, 0.26, 0.48, "#15803d", { rough: 0.88, shadow: false });
+      turf.position.y = 0.11;
+      g.add(curb, turf);
+    }
     const pole = cyl(0.1, 0.15, 5.6, 6, "#64748b", { metal: 0.65, shadow: false });
     pole.position.y = 2.8;
     const cross = box(0.14, 0.12, 2.2, "#94a3b8", { metal: 0.65, shadow: false });
@@ -1374,39 +1469,41 @@ window.Engine3D = (function () {
 
   function createBusStopShelter3D(group, x, z, faceSouth = true) {
     const g = new THREE.Group();
-    const roof = box(3.8, 0.16, 1.65, "#0f172a", { metal: 0.5, shadow: false });
-    roof.position.y = 2.45;
-    const backGlass = box(3.6, 2.1, 0.08, "#38bdf8", { emissive: "#0284c7", emInt: 0.35, op: 0.58, shadow: false });
-    backGlass.position.set(0, 1.35, faceSouth ? -0.72 : 0.72);
-    const bench = box(2.4, 0.14, 0.45, "#b45309", { rough: 0.7, shadow: false });
-    bench.position.set(-0.3, 0.58, faceSouth ? -0.42 : 0.42);
-    const dSign = box(0.55, 0.65, 0.12, "#0284c7", { emissive: "#38bdf8", emInt: 0.9, shadow: false });
-    dSign.position.set(2.15, 2.35, 0);
-    const dPole = cyl(0.06, 0.06, 2.6, 6, "#cbd5e1", { shadow: false });
-    dPole.position.set(2.15, 1.3, 0);
-    g.add(roof, backGlass, bench, dSign, dPole);
-    g.position.set(x, 0.12, z);
+    const bayPad = box(4.6, 0.16, 2.0, "#475569", { rough: 0.85, shadow: false });
+    bayPad.position.y = -0.02;
+    const roof = box(3.6, 0.16, 1.5, "#0f172a", { metal: 0.5, shadow: false });
+    roof.position.y = 2.42;
+    const backGlass = box(3.4, 2.05, 0.08, "#38bdf8", { emissive: "#0284c7", emInt: 0.35, op: 0.58, shadow: false });
+    backGlass.position.set(0, 1.32, faceSouth ? -0.66 : 0.66);
+    const bench = box(2.2, 0.14, 0.42, "#b45309", { rough: 0.7, shadow: false });
+    bench.position.set(-0.25, 0.56, faceSouth ? -0.38 : 0.38);
+    const dSign = box(0.52, 0.62, 0.12, "#0284c7", { emissive: "#38bdf8", emInt: 0.9, shadow: false });
+    dSign.position.set(2.05, 2.3, 0);
+    const dPole = cyl(0.06, 0.06, 2.55, 6, "#cbd5e1", { shadow: false });
+    dPole.position.set(2.05, 1.28, 0);
+    g.add(bayPad, roof, backGlass, bench, dSign, dPole);
+    g.position.set(x, 0.1, z);
     group.add(g);
   }
 
   function createHighwayGantry3D(group, x, z, leftTxt, rightTxt, spanZ = true) {
     const g = new THREE.Group();
-    const span = 10.6;
-    const legA = cyl(0.18, 0.22, 6.4, 6, "#cbd5e1", { metal: 0.7, shadow: false });
-    const legB = cyl(0.18, 0.22, 6.4, 6, "#cbd5e1", { metal: 0.7, shadow: false });
+    const span = 9.2;
+    const legA = cyl(0.17, 0.21, 6.4, 6, "#cbd5e1", { metal: 0.7, shadow: false });
+    const legB = cyl(0.17, 0.21, 6.4, 6, "#cbd5e1", { metal: 0.7, shadow: false });
     legA.position.set(-span / 2, 3.2, 0);
     legB.position.set(span / 2, 3.2, 0);
-    const beam = box(span + 0.5, 0.28, 0.28, "#94a3b8", { metal: 0.7, shadow: false });
+    const beam = box(span + 0.4, 0.26, 0.26, "#94a3b8", { metal: 0.7, shadow: false });
     beam.position.y = 6.2;
     const sTex = createHighwaySignTexture(leftTxt, rightTxt);
     const sMat = new THREE.MeshStandardMaterial({
       map: sTex,
       emissive: new THREE.Color("#ffffff"),
       emissiveMap: sTex,
-      emissiveIntensity: 0.52,
+      emissiveIntensity: 0.54,
       roughness: 0.28
     });
-    const board = new THREE.Mesh(getBoxGeo(8.8, 2.1, 0.24), sMat);
+    const board = new THREE.Mesh(getBoxGeo(8.2, 2.0, 0.24), sMat);
     board.position.y = 6.15;
     g.add(legA, legB, beam, board);
     g.position.set(x, 0, z);
@@ -1414,83 +1511,135 @@ window.Engine3D = (function () {
     group.add(g);
   }
 
-  function createHighwayTunnel3D(group, cx, cz, alongX = true, tunnelName = "KARADENİZ TÜNELİ") {
-    // Araçların içinden kesintisiz geçtiği gerçekçi çift tüp dağ tüneli (Yan tepeler + Üst dağ sırtı + Işıklı kemer ağızlar!)
+  function createPedestrianOverpass3D(group, cx, cz) {
     const g = new THREE.Group();
-    const len = 18.0;
-    // Sol ve sağ dağ yamaçları (yolu kapatmaz!)
-    [-11.5, 11.5].forEach((sideZ) => {
-      const flank = new THREE.Mesh(
-        new THREE.SphereGeometry(9.5, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2),
-        getMat("#1e5631", { rough: 0.94, shadow: false })
-      );
-      flank.scale.set(1.15, 1.05, 0.95);
-      flank.position.set(0, -0.1, sideZ);
-      g.add(flank);
+    [-5.1, 5.1].forEach((oz) => {
+      const tower = box(1.3, 6.2, 1.3, "#e2e8f0", { rough: 0.45, shadow: false });
+      tower.position.set(0, 3.1, oz);
+      const liftGlass = box(1.05, 5.4, 0.18, "#38bdf8", { emissive: "#0284c7", emInt: 0.6, shadow: false });
+      liftGlass.position.set(0.62, 3.0, oz);
+      const stairs = box(2.8, 0.28, 1.1, "#94a3b8", { rough: 0.65, shadow: false });
+      stairs.position.set(-1.6, 2.8, oz + (oz > 0 ? 0.8 : -0.8));
+      stairs.rotation.z = 0.58;
+      g.add(tower, liftGlass, stairs);
     });
-    // Tünel beton gövde tavanı (y = 4.35 üstü — tüm tır ve otobüsler rahatça altından geçer!)
-    const roofDeck = box(len, 2.2, 11.6, "#64748b", { rough: 0.78, shadow: false });
-    roofDeck.position.set(0, 5.45, 0);
-    const sideWallL = box(len, 4.6, 1.2, "#475569", { rough: 0.8, shadow: false });
-    sideWallL.position.set(0, 2.3, -5.2);
-    const sideWallR = box(len, 4.6, 1.2, "#475569", { rough: 0.8, shadow: false });
-    sideWallR.position.set(0, 2.3, 5.2);
-    const centerPier = box(len, 4.5, 0.55, "#64748b", { rough: 0.78, shadow: false });
-    centerPier.position.set(0, 2.25, 0);
-    // Üst yeşil dağ sırtı ve çam ağaçları
-    const topHill = new THREE.Mesh(
-      new THREE.SphereGeometry(10.2, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
-      getMat("#1b5130", { rough: 0.95, shadow: false })
+    const deck = box(2.4, 0.35, 11.4, "#334155", { metal: 0.5, shadow: false });
+    deck.position.set(0, 5.55, 0);
+    const glassTunnel = box(2.2, 1.65, 9.6, "#7dd3fc", { emissive: "#0ea5e9", emInt: 0.45, op: 0.68, shadow: false });
+    glassTunnel.position.set(0, 6.45, 0);
+    const goldBand = box(2.55, 0.24, 11.5, "#facc15", { emissive: "#eab308", emInt: 0.9, shadow: false });
+    goldBand.position.set(0, 5.42, 0);
+    g.add(deck, glassTunnel, goldBand);
+    g.position.set(cx, 0, cz);
+    group.add(g);
+  }
+
+  function createCityWelcomeArch3D(group, cx, cz, alongX, labelText) {
+    const g = new THREE.Group();
+    const span = 9.6;
+    [-span / 2, span / 2].forEach((ox) => {
+      const col = box(0.95, 6.8, 0.95, "#e2e8f0", { rough: 0.42, shadow: false });
+      col.position.set(ox, 3.4, 0);
+      const trim = box(1.15, 0.5, 1.15, "#0284c7", { emissive: "#38bdf8", emInt: 0.7, shadow: false });
+      trim.position.set(ox, 6.5, 0);
+      g.add(col, trim);
+    });
+    const archTex = createSignTexture(labelText, "#0c4a6e", "#fef08a", "#38bdf8");
+    const archMat = new THREE.MeshStandardMaterial({ map: archTex, emissive: new THREE.Color("#ffffff"), emissiveMap: archTex, emissiveIntensity: 0.58 });
+    const header = new THREE.Mesh(getBoxGeo(span + 1.2, 1.45, 0.42), archMat);
+    header.position.set(0, 6.95, 0);
+    g.add(header);
+    g.position.set(cx, 0, cz);
+    if (alongX) g.rotation.y = Math.PI / 2;
+    group.add(g);
+  }
+
+  function createHighwayTunnel3D(group, cx, cz, alongX = true, tunnelName = "KARADENİZ TÜNELİ") {
+    // İçi %100 açık çift tüp dağ tüneli (Yan dağ etekleri tünel duvarının DIŞINDA kalır, yola asla taşmaz!)
+    const g = new THREE.Group();
+    const len = 18.5;
+    [-14.6, 14.6].forEach((sideZ) => {
+      const flank = box(len + 2.4, 4.8, 15.5, "#1f5a34", { rough: 0.94, shadow: false });
+      flank.position.set(0, 2.2, sideZ);
+      const slopeCap = new THREE.Mesh(
+        new THREE.ConeGeometry(10.5, 4.2, 6),
+        getMat("#1b5130", { rough: 0.95, shadow: false })
+      );
+      slopeCap.scale.set(0.95, 1.0, 0.85);
+      slopeCap.position.set(0, 6.4, sideZ + (sideZ > 0 ? 1.5 : -1.5));
+      g.add(flank, slopeCap);
+    });
+    const roofDeck = box(len, 2.1, 12.8, "#64748b", { rough: 0.78, shadow: false });
+    roofDeck.position.set(0, 5.55, 0);
+    const sideWallL = box(len, 4.7, 1.1, "#475569", { rough: 0.8, shadow: false });
+    sideWallL.position.set(0, 2.35, -5.85);
+    const sideWallR = box(len, 4.7, 1.1, "#475569", { rough: 0.8, shadow: false });
+    sideWallR.position.set(0, 2.35, 5.85);
+    const centerPier = box(len, 4.6, 0.5, "#64748b", { rough: 0.78, shadow: false });
+    centerPier.position.set(0, 2.3, 0);
+    // Üst yeşil dağ sırtı + çam ormanı
+    const topRidge = box(len - 1.0, 2.4, 14.0, "#1f5a34", { rough: 0.95, shadow: false });
+    topRidge.position.set(0, 7.6, 0);
+    const topPeak = new THREE.Mesh(
+      new THREE.ConeGeometry(9.2, 3.8, 6),
+      getMat("#166534", { rough: 0.94, shadow: false })
     );
-    topHill.scale.set(0.95, 0.72, 1.15);
-    topHill.position.set(0, 6.2, 0);
-    // Tünel içi sıcak sarı sodyum tavan lambaları
-    const sodiumStrip = box(len - 1.2, 0.14, 3.2, "#fef08a", { emissive: "#f59e0b", emInt: 1.5, shadow: false });
-    sodiumStrip.position.set(0, 4.28, 0);
-    // Giriş-çıkış alınlık tabelaları
+    topPeak.position.set(0, 10.4, 0);
+    // Tünel içi sıcak sarı sodyum tavan lambaları (sol & sağ tüp!)
+    [-2.6, 2.6].forEach((tz) => {
+      const sodiumStrip = box(len - 1.0, 0.14, 0.85, "#fef08a", { emissive: "#f59e0b", emInt: 1.65, shadow: false });
+      sodiumStrip.position.set(0, 4.38, tz);
+      g.add(sodiumStrip);
+    });
     const signTex = createSignTexture(tunnelName, "#065f46", "#fef08a", "#ffffff");
-    const signMat = new THREE.MeshStandardMaterial({ map: signTex, emissive: new THREE.Color("#ffffff"), emissiveMap: signTex, emissiveIntensity: 0.55 });
-    [-len / 2 - 0.12, len / 2 + 0.12].forEach((px) => {
-      const portalTrim = box(0.35, 1.1, 11.9, "#cbd5e1", { rough: 0.5, shadow: false });
-      portalTrim.position.set(px, 5.2, 0);
-      const sBrd = new THREE.Mesh(getBoxGeo(0.22, 1.15, 6.8), signMat);
-      sBrd.position.set(px + (px > 0 ? 0.12 : -0.12), 5.35, 0);
+    const signMat = new THREE.MeshStandardMaterial({ map: signTex, emissive: new THREE.Color("#ffffff"), emissiveMap: signTex, emissiveIntensity: 0.58 });
+    [-len / 2 - 0.14, len / 2 + 0.14].forEach((px) => {
+      const portalTrim = box(0.38, 1.2, 12.9, "#e2e8f0", { rough: 0.45, shadow: false });
+      portalTrim.position.set(px, 5.25, 0);
+      const sBrd = new THREE.Mesh(getBoxGeo(0.24, 1.22, 8.2), signMat);
+      sBrd.position.set(px + (px > 0 ? 0.14 : -0.14), 5.38, 0);
       g.add(portalTrim, sBrd);
     });
-    g.add(roofDeck, sideWallL, sideWallR, centerPier, topHill, sodiumStrip);
-    g.add(createPineTree(-3.2, -9.5, 1.05), createPineTree(3.4, 9.5, 1.05));
+    g.add(roofDeck, sideWallL, sideWallR, centerPier, topRidge, topPeak);
+    g.add(createPineTree(-4.2, -11.5, 1.05), createPineTree(4.2, 11.5, 1.05), createPineTree(0, -13.5, 1.1));
     g.position.set(cx, 0, cz);
     if (!alongX) g.rotation.y = Math.PI / 2;
     group.add(g);
   }
 
-  function createRiverBridge3D(group, cx, cz, spanW = 20.5, deckD = 8.4) {
-    // Irmak üstü taş ayaklı & kemerli korkuluklu gerçek şehir köprüsü
+  function createRiverBridge3D(group, cx, cz, spanW = 22.0, deckD = 7.8, archStyle = "steel") {
+    // Asfalt dokusuyla birebir uyumlu, iki ucu yola sıfır oturan gerçek kemer köprü!
     const g = new THREE.Group();
-    const deck = box(spanW, 0.34, deckD, "#334155", { rough: 0.82, shadow: false });
-    deck.position.y = 0.22;
-    const walkN = box(spanW, 0.44, 0.9, "#cbd5e1", { rough: 0.65, shadow: false });
-    walkN.position.set(0, 0.32, -deckD / 2 - 0.35);
-    const walkS = box(spanW, 0.44, 0.9, "#cbd5e1", { rough: 0.65, shadow: false });
-    walkS.position.set(0, 0.32, deckD / 2 + 0.35);
+    const deck = box(spanW, 0.28, deckD, "#2b2f36", { rough: 0.88, shadow: false });
+    deck.position.y = 0.12;
+    // Köprü üstü kesikli beyaz şerit çizgisi
+    for (let dx = -spanW / 2 + 3.2; dx <= spanW / 2 - 3.2; dx += 5.4) {
+      const dash = box(2.4, 0.04, 0.22, "#e5e7eb", { shadow: false });
+      dash.position.set(dx, 0.28, 0);
+      g.add(dash);
+    }
+    const walkN = box(spanW, 0.36, 0.85, "#cbd5e1", { rough: 0.65, shadow: false });
+    walkN.position.set(0, 0.22, -deckD / 2 - 0.38);
+    const walkS = box(spanW, 0.36, 0.85, "#cbd5e1", { rough: 0.65, shadow: false });
+    walkS.position.set(0, 0.22, deckD / 2 + 0.38);
     const railMat = getMat("#e2e8f0", { metal: 0.55, rough: 0.35, shadow: false });
-    const railN = new THREE.Mesh(getBoxGeo(spanW, 0.65, 0.16), railMat);
-    railN.position.set(0, 0.78, -deckD / 2 - 0.65);
-    const railS = new THREE.Mesh(getBoxGeo(spanW, 0.65, 0.16), railMat);
-    railS.position.set(0, 0.78, deckD / 2 + 0.65);
-    // Köprü kemer ayakları
-    [-spanW * 0.32, spanW * 0.32].forEach((px) => {
-      const pier = box(1.5, 1.4, deckD + 1.2, "#94a3b8", { rough: 0.75, shadow: false });
-      pier.position.set(px, -0.35, 0);
+    const railN = new THREE.Mesh(getBoxGeo(spanW, 0.62, 0.16), railMat);
+    railN.position.set(0, 0.68, -deckD / 2 - 0.68);
+    const railS = new THREE.Mesh(getBoxGeo(spanW, 0.62, 0.16), railMat);
+    railS.position.set(0, 0.68, deckD / 2 + 0.68);
+    [-spanW * 0.28, spanW * 0.28].forEach((px) => {
+      const pier = box(1.4, 1.2, deckD + 1.1, "#94a3b8", { rough: 0.75, shadow: false });
+      pier.position.set(px, -0.32, 0);
       g.add(pier);
     });
-    // İnce beyaz çelik kemer silüeti
-    [-deckD / 2 - 0.65, deckD / 2 + 0.65].forEach((rz) => {
+    const archCol = archStyle === "stone" ? "#fef3c7" : "#f8fafc";
+    const archEm = archStyle === "stone" ? "#fde047" : "#38bdf8";
+    [-deckD / 2 - 0.68, deckD / 2 + 0.68].forEach((rz) => {
       const arch = new THREE.Mesh(
-        new THREE.TorusGeometry(spanW * 0.38, 0.22, 6, 16, Math.PI),
-        getMat("#f8fafc", { emissive: "#38bdf8", emInt: 0.35, metal: 0.6, shadow: false })
+        new THREE.TorusGeometry(spanW * 0.36, 0.22, 6, 16, Math.PI),
+        getMat(archCol, { emissive: archEm, emInt: 0.38, metal: 0.55, shadow: false })
       );
-      arch.position.set(0, 0.45, rz);
+      arch.position.set(0, 0.38, rz);
       g.add(arch);
     });
     g.add(deck, walkN, walkS, railN, railS);
@@ -1498,12 +1647,54 @@ window.Engine3D = (function () {
     group.add(g);
   }
 
+  function createPedestrianRiverBridge3D(group, cx, cz, spanW = 24.0) {
+    // Kordonboyu yürüyüş ve bisiklet yolunu ırmak ağzı üzerinden geçiren ahşap kemer köprü!
+    const g = new THREE.Group();
+    const deck = box(spanW, 0.22, 2.8, "#92400e", { rough: 0.78, shadow: false });
+    deck.position.y = 0.26;
+    [-1.32, 1.32].forEach((rz) => {
+      const rail = box(spanW, 0.58, 0.14, "#fef3c7", { rough: 0.55, shadow: false });
+      rail.position.set(0, 0.64, rz);
+      const arch = new THREE.Mesh(
+        new THREE.TorusGeometry(spanW * 0.35, 0.16, 6, 16, Math.PI),
+        getMat("#fde047", { emissive: "#f59e0b", emInt: 0.55, shadow: false })
+      );
+      arch.position.set(0, 0.42, rz);
+      g.add(rail, arch);
+    });
+    g.add(deck);
+    g.position.set(cx, 0, cz);
+    group.add(g);
+  }
+
+  function createRiverWaterfall3D(group, cx, cz) {
+    // Kuzey dağlarından ırmağın doğduğu çağlayan şelale & taş regülatör bendi!
+    const g = new THREE.Group();
+    const cliff = box(24, 9.5, 10, "#475569", { rough: 0.92, shadow: false });
+    cliff.position.set(0, 4.5, -4);
+    const chuteUpper = box(10.5, 5.2, 2.2, "#7dd3fc", { emissive: "#38bdf8", emInt: 0.85, op: 0.88, shadow: false });
+    chuteUpper.position.set(0, 6.2, 0.6);
+    chuteUpper.rotation.x = 0.22;
+    const chuteLower = box(12.0, 4.4, 2.6, "#e0f2fe", { emissive: "#bae6fd", emInt: 1.05, op: 0.9, shadow: false });
+    chuteLower.position.set(0, 2.4, 2.2);
+    chuteLower.rotation.x = 0.28;
+    const foamPool = cyl(8.2, 8.6, 0.26, 16, "#e0f2fe", { emissive: "#7dd3fc", emInt: 0.9, shadow: false });
+    foamPool.position.set(0, 0.12, 5.2);
+    g.add(cliff, chuteUpper, chuteLower, foamPool);
+    g.add(createPineTree(-9.5, -2, 1.15), createPineTree(9.5, -2, 1.15));
+    g.position.set(cx, 0, cz);
+    group.add(g);
+  }
+
   function createKaradenizHillHouse3D(group, x, baseY, z, floors = 2, wallHex = "#fef3c7", rotY = 0) {
     ensureUrbanSharedMaterials();
     const g = new THREE.Group();
-    const w = floors >= 3 ? 6.2 : 4.8;
-    const d = floors >= 3 ? 5.2 : 4.2;
-    const h = floors * 1.95;
+    const w = floors >= 4 ? 7.0 : floors === 3 ? 6.0 : 4.8;
+    const d = floors >= 4 ? 5.6 : floors === 3 ? 5.0 : 4.2;
+    const h = floors * 1.92;
+    // Taş istinat subasmanı — yamaçta havada asılı kalmayı %100 önler!
+    const plinth = box(w + 0.4, baseY + 1.4, d + 0.4, "#64748b", { rough: 0.88, shadow: false });
+    plinth.position.y = -(baseY + 1.4) / 2 + 0.05;
     const body = box(w, h, d, wallHex, { rough: 0.72, shadow: false });
     body.position.y = h / 2;
     const roof = new THREE.Mesh(
@@ -1512,25 +1703,218 @@ window.Engine3D = (function () {
     );
     roof.rotation.y = Math.PI / 4;
     roof.position.y = h + 0.82;
-    // Ön & arka ışıklı pencereler (Tek paylaşımlı malzeme -> sıfır FPS yükü!)
     for (let f = 0; f < floors; f++) {
-      const wy = 1.05 + f * 1.85;
-      const winF = new THREE.Mesh(getBoxGeo(w * 0.62, 0.72, 0.12), hillHouseWinMat);
+      const wy = 1.02 + f * 1.84;
+      const winF = new THREE.Mesh(getBoxGeo(w * 0.62, 0.7, 0.12), hillHouseWinMat);
       winF.position.set(0, wy, d / 2 + 0.04);
-      g.add(winF);
+      const winB = new THREE.Mesh(getBoxGeo(w * 0.56, 0.66, 0.12), hillHouseWinMat);
+      winB.position.set(0, wy, -d / 2 - 0.04);
+      g.add(winF, winB);
     }
-    g.add(body, roof);
+    g.add(plinth, body, roof);
     g.position.set(x, baseY, z);
     if (rotY) g.rotation.y = rotY;
     group.add(g);
   }
 
+  function createKaradenizSerender3D(group, x, baseY, z) {
+    // Geleneksel Karadeniz direkli ahşap fındık/mısır ambarı (Serender / Nayla)!
+    const g = new THREE.Group();
+    const woodMat = getMat("#78350f", { rough: 0.82, shadow: false });
+    const stoneMat = getMat("#cbd5e1", { rough: 0.7, shadow: false });
+    [[-1.3, -1.1], [1.3, -1.1], [-1.3, 1.1], [1.3, 1.1]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(getCylGeo(0.14, 0.16, 1.6, 6), woodMat);
+      leg.position.set(lx, 0.8, lz);
+      const wheelStone = new THREE.Mesh(getCylGeo(0.36, 0.36, 0.12, 10), stoneMat);
+      wheelStone.position.set(lx, 1.58, lz);
+      g.add(leg, wheelStone);
+    });
+    const cabin = new THREE.Mesh(getBoxGeo(3.4, 2.0, 2.9), woodMat);
+    cabin.position.y = 2.65;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.65, 1.25, 4), getMat("#9a3412", { rough: 0.68, shadow: false }));
+    roof.rotation.y = Math.PI / 4;
+    roof.position.y = 4.25;
+    g.add(cabin, roof);
+    g.position.set(x, baseY, z);
+    group.add(g);
+  }
+
+  function createHillsideMinaretMosque3D(group, x, baseY, z) {
+    // Karadeniz yamaç mahallesi taş camii ve ışıklı şerefeli minaresi!
+    const g = new THREE.Group();
+    const plinth = box(10.2, baseY + 1.5, 8.6, "#64748b", { rough: 0.88, shadow: false });
+    plinth.position.y = -(baseY + 1.5) / 2 + 0.05;
+    const hall = box(9.2, 4.6, 7.6, "#f8fafc", { rough: 0.48, shadow: false });
+    hall.position.y = 2.3;
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(3.3, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+      getMat("#94a3b8", { metal: 0.55, rough: 0.3, shadow: false })
+    );
+    dome.position.y = 4.6;
+    const minShaft = cyl(0.38, 0.48, 12.5, 10, "#f8fafc", { shadow: false });
+    minShaft.position.set(5.1, 6.2, 3.2);
+    const balcony = cyl(0.68, 0.62, 0.42, 12, "#34d399", { emissive: "#10b981", emInt: 1.35, shadow: false });
+    balcony.position.set(5.1, 9.8, 3.2);
+    const minCone = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.6, 10), getMat("#0f172a", { metal: 0.6, shadow: false }));
+    minCone.position.set(5.1, 13.7, 3.2);
+    g.add(plinth, hall, dome, minShaft, balcony, minCone);
+    g.position.set(x, baseY, z);
+    group.add(g);
+  }
+
+  function createBoztepeSummit3D(group, cx, cz) {
+    // Ordu Boztepe Zirvesi: Kayalık Teras + Uçurum Üstü Cam Seyir Terası + TV/Radyo Kulesi + Çay & Pide Köşkü!
+    const g = new THREE.Group();
+    const cliff = box(36, 7.2, 22, "#475569", { rough: 0.9, shadow: false });
+    cliff.position.set(0, 3.5, 0);
+    const lawn = box(35, 0.4, 21, "#15803d", { rough: 0.88, shadow: false });
+    lawn.position.set(0, 7.2, 0);
+    // Uçuruma doğru uzanan ışıklı Boztepe Cam Seyir Terası!
+    const glassDeck = box(11.5, 0.32, 7.5, "#7dd3fc", { emissive: "#0ea5e9", emInt: 0.72, op: 0.82, shadow: false });
+    glassDeck.position.set(0, 7.38, 13.2);
+    const glassRail = box(11.7, 0.85, 0.16, "#bae6fd", { emissive: "#38bdf8", emInt: 0.85, shadow: false });
+    glassRail.position.set(0, 7.9, 16.9);
+    const strutL = box(0.45, 0.45, 7.2, "#cbd5e1", { metal: 0.65, shadow: false });
+    strutL.position.set(-4.2, 5.8, 12.2);
+    strutL.rotation.x = -0.38;
+    const strutR = box(0.45, 0.45, 7.2, "#cbd5e1", { metal: 0.65, shadow: false });
+    strutR.position.set(4.2, 5.8, 12.2);
+    strutR.rotation.x = -0.38;
+    // Kırmızı-Beyaz Boztepe TV & Radyo Verici Kulesi
+    const tv1 = cyl(0.55, 1.35, 9.0, 8, "#dc2626", { metal: 0.5, shadow: false });
+    tv1.position.set(-11.5, 11.8, -4.5);
+    const tv2 = cyl(0.28, 0.55, 8.5, 8, "#f8fafc", { metal: 0.5, shadow: false });
+    tv2.position.set(-11.5, 20.5, -4.5);
+    const tv3 = cyl(0.1, 0.28, 6.5, 8, "#dc2626", { metal: 0.6, shadow: false });
+    tv3.position.set(-11.5, 27.8, -4.5);
+    const tvBeacon = new THREE.Mesh(
+      new THREE.SphereGeometry(0.48, 8, 8),
+      getMat("#ef4444", { emissive: "#ef4444", emInt: 2.1, shadow: false })
+    );
+    tvBeacon.position.set(-11.5, 31.3, -4.5);
+    // Boztepe Çay & Pide Köşkü
+    const cafe = box(10.5, 3.6, 6.8, "#fef3c7", { rough: 0.6, shadow: false });
+    cafe.position.set(7.5, 9.1, -3.5);
+    const cRoof = new THREE.Mesh(new THREE.ConeGeometry(7.2, 2.2, 4), getMat("#9a3412", { rough: 0.65, shadow: false }));
+    cRoof.rotation.y = Math.PI / 4;
+    cRoof.position.set(7.5, 12.0, -3.5);
+    const sTex = createSignTexture("⛰️ BOZTEPE SEYİR TERASI", "#0f172a", "#fde047", "#38bdf8");
+    const sMat = new THREE.MeshStandardMaterial({ map: sTex, emissive: new THREE.Color("#ffffff"), emissiveMap: sTex, emissiveIntensity: 0.62 });
+    const sBrd = new THREE.Mesh(getBoxGeo(9.6, 1.45, 0.28), sMat);
+    sBrd.position.set(7.5, 11.4, 0.1);
+    g.add(cliff, lawn, glassDeck, glassRail, strutL, strutR, tv1, tv2, tv3, tvBeacon, cafe, cRoof, sBrd);
+    g.add(createPineTree(-14.5, 4.5, 1.1), createPineTree(15.0, 4.5, 1.1));
+    for (let p = 0; p < 2; p++) {
+      g.children[g.children.length - 1 - p].position.y = 7.3;
+    }
+    g.position.set(cx, 0, cz);
+    group.add(g);
+  }
+
+  function createWoodenSeaPier3D(group, cx) {
+    // Direkleri denize inen, beyaz korkuluklu ve ışıklı kameriyeli T-Planlı Karadeniz Ahşap Seyir İskelesi!
+    const pierWood = getMat("#78350f", { rough: 0.82, shadow: false });
+    const railMat = getMat("#f8fafc", { rough: 0.55, shadow: false });
+    const pierDeck = new THREE.Mesh(getBoxGeo(4.4, 0.28, 23.0), pierWood);
+    pierDeck.position.set(cx, 0.72, 93.0);
+    const pierHead = new THREE.Mesh(getBoxGeo(11.6, 0.3, 5.4), pierWood);
+    pierHead.position.set(cx, 0.74, 106.2);
+    // İskele yürüyüş korkulukları ve başlık korkulukları
+    [-2.08, 2.08].forEach((ox) => {
+      const rWalk = new THREE.Mesh(getBoxGeo(0.14, 0.58, 22.2), railMat);
+      rWalk.position.set(cx + ox, 1.12, 92.8);
+      group.add(rWalk);
+    });
+    const rFront = new THREE.Mesh(getBoxGeo(11.6, 0.58, 0.14), railMat);
+    rFront.position.set(cx, 1.14, 108.8);
+    const rSideL = new THREE.Mesh(getBoxGeo(0.14, 0.58, 5.4), railMat);
+    rSideL.position.set(cx - 5.72, 1.14, 106.2);
+    const rSideR = new THREE.Mesh(getBoxGeo(0.14, 0.58, 5.4), railMat);
+    rSideR.position.set(cx + 5.72, 1.14, 106.2);
+    // Kameriye direkleri + çatı + sıcak fener
+    [[-2.2, -1.8], [2.2, -1.8], [-2.2, 1.8], [2.2, 1.8]].forEach(([px, pz]) => {
+      const post = cyl(0.12, 0.14, 2.4, 6, "#fef3c7", { shadow: false });
+      post.position.set(cx + px, 2.05, 106.2 + pz);
+      group.add(post);
+    });
+    const gazRoof = new THREE.Mesh(new THREE.ConeGeometry(3.6, 1.85, 6), getMat("#9a3412", { rough: 0.65, shadow: false }));
+    gazRoof.position.set(cx, 4.05, 106.2);
+    const gazGlow = cyl(0.42, 0.42, 0.38, 8, "#fef08a", { emissive: "#fde047", emInt: 1.55, shadow: false });
+    gazGlow.position.set(cx, 3.05, 106.2);
+    group.add(pierDeck, pierHead, rFront, rSideL, rSideR, gazRoof, gazGlow);
+    // Denizin içine inen kalın ahşap kazık ayaklar!
+    for (let pz = 83.5; pz <= 107.5; pz += 4.8) {
+      [-1.75, 1.75].forEach((ox) => {
+        const leg = cyl(0.18, 0.2, 1.65, 6, "#451a03", { shadow: false });
+        leg.position.set(cx + ox, 0.02, pz);
+        group.add(leg);
+      });
+    }
+    [-4.8, 4.8].forEach((ox) => {
+      const hLeg = cyl(0.18, 0.2, 1.65, 6, "#451a03", { shadow: false });
+      hLeg.position.set(cx + ox, 0.02, 106.2);
+      group.add(hLeg);
+    });
+  }
+
+  function createRockyHeadlandLighthouse3D(group, cx, cz, withChurchChapel = false) {
+    // Yason Burnu / Çaka Burnu Doğal Bazalt Kayalıkları ve Tarihi Beyaz Deniz Feneri!
+    const rockMat = getMat("#334155", { rough: 0.94, shadow: false });
+    [
+      [0, 0, 8.5, 1.35], [-6.5, -2.5, 5.8, 1.1], [6.2, -1.8, 5.5, 1.1], [0, 5.5, 6.2, 0.95]
+    ].forEach(([ox, oz, rad, hMul]) => {
+      const r = new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 0), rockMat);
+      r.scale.set(1.2, 0.34 * hMul, 1.1);
+      r.position.set(cx + ox, 0.45, cz + oz);
+      group.add(r);
+    });
+    const lhTower = cyl(0.95, 1.45, 7.8, 10, "#f8fafc", { rough: 0.4, shadow: false });
+    lhTower.position.set(cx, 4.6, cz + 3.2);
+    const lhBand = cyl(1.12, 1.25, 1.8, 10, "#dc2626", { shadow: false });
+    lhBand.position.set(cx, 5.2, cz + 3.2);
+    const bMat = new THREE.MeshStandardMaterial({ color: "#fef08a", emissive: new THREE.Color("#fde047"), emissiveIntensity: 1.9 });
+    harborBeaconMats.push(bMat);
+    const lhLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 1.25, 10), bMat);
+    lhLamp.position.set(cx, 9.0, cz + 3.2);
+    const lhCap = new THREE.Mesh(new THREE.ConeGeometry(1.05, 1.1, 10), getMat("#dc2626", { shadow: false }));
+    lhCap.position.set(cx, 10.1, cz + 3.2);
+    group.add(lhTower, lhBand, lhLamp, lhCap);
+
+    if (withChurchChapel) {
+      // Tarihi taş Yason anıt yapısı
+      const stHall = box(5.2, 3.2, 4.2, "#cbd5e1", { rough: 0.78, shadow: false });
+      stHall.position.set(cx - 4.2, 2.4, cz - 1.5);
+      const stDome = new THREE.Mesh(new THREE.ConeGeometry(2.8, 1.6, 6), getMat("#475569", { shadow: false }));
+      stDome.position.set(cx - 4.2, 4.75, cz - 1.5);
+      group.add(stHall, stDome);
+    }
+  }
+
+  function createSailboat3D(sailHex = "#f8fafc", hullHex = "#0284c7") {
+    const g = new THREE.Group();
+    const hull = box(1.8, 0.65, 5.4, hullHex, { rough: 0.35, shadow: false });
+    hull.position.y = 0.32;
+    const deck = box(1.6, 0.16, 4.9, "#f8fafc", { shadow: false });
+    deck.position.y = 0.68;
+    const mast = cyl(0.06, 0.08, 5.6, 6, "#e2e8f0", { shadow: false });
+    mast.position.set(0, 3.4, -0.2);
+    const mainSail = new THREE.Mesh(
+      new THREE.ConeGeometry(1.65, 4.6, 3),
+      getMat(sailHex, { emissive: "#e0f2fe", emInt: 0.25, rough: 0.5, shadow: false })
+    );
+    mainSail.scale.set(0.18, 1.0, 1.15);
+    mainSail.position.set(0, 3.35, 0.75);
+    g.add(hull, deck, mast, mainSail);
+    return g;
+  }
+
   function buildRealisticKaradenizGeography(group) {
     ensureUrbanSharedMaterials();
     harborBeaconMats = [];
+    WORLD_ROUNDABOUTS.length = 0;
 
-    // 1) 🌊 MELET & ELEKÇİ IRMAKLARI: Kuzey Dağlarından Doğup Denize Dökülen İki Canlı Irmak Vadisi + 10 Köprü!
-    const rivTex = createNoiseTexture("#0284c7", "rgba(186,230,253,0.34)", "rgba(14,116,144,0.28)", 3, 42, "karadeniz_river_v35");
+    // 1) 🌊 MELET & ELEKÇİ IRMAKLARI: Kesintisiz Taş Rıhtımlı İki Canlı Irmak Vadisi + 2 Çağlayan Şelale + 16 Köprü + Sandallar!
+    const rivTex = createNoiseTexture("#0284c7", "rgba(186,230,253,0.34)", "rgba(14,116,144,0.28)", 3, 46, "karadeniz_river_v351");
     riverWaterMat = new THREE.MeshStandardMaterial({
       map: rivTex,
       color: new THREE.Color("#06b6d4"),
@@ -1541,75 +1925,102 @@ window.Engine3D = (function () {
     });
     const stoneBankMat = getMat("#64748b", { rough: 0.85, shadow: false });
     const promBankMat = getMat("#cbd5e1", { rough: 0.68, shadow: false });
+    const bridgeZs = [78.0, 73.5, 9.0, -63.0, -112.0, -172.0, -238.0, -312.0, -376.0];
 
     [-244, 244].forEach((riverX, rIdx) => {
-      // Kuzey dağlardan (-455) Karadeniz'e (+96) uzanan hafif kıvrımlı 9 nehir kesiti
-      const segCount = 9;
-      const zStart = -450;
-      const zEnd = 90;
-      const segLen = (zEnd - zStart) / segCount;
-      for (let s = 0; s < segCount; s++) {
-        const zc = zStart + (s + 0.5) * segLen;
-        const curveOff = Math.sin(s * 0.85 + rIdx * 1.7) * 2.8;
-        // Denize yaklaştıkça genişleyen alüvyal ırmak deltası!
-        const rWidth = s === segCount - 1 ? 19.5 : s >= segCount - 2 ? 15.5 : 12.6;
-        const waterSeg = new THREE.Mesh(getBoxGeo(rWidth, 0.12, segLen + 2.4), riverWaterMat);
-        waterSeg.position.set(riverX + curveOff, -0.02, zc);
-        group.add(waterSeg);
+      // Kuzey dağ kaynağında çağlayan şelale!
+      createRiverWaterfall3D(group, riverX, -442);
 
-        // Taş tahkimat duvarları (kent merkezinde yürüyüş kordonlu!)
-        const isUrbanStretch = zc > -95 && zc < 80;
-        const bankL = new THREE.Mesh(getBoxGeo(1.1, 0.36, segLen + 1.8), isUrbanStretch ? promBankMat : stoneBankMat);
-        bankL.position.set(riverX + curveOff - rWidth / 2 - 0.45, 0.08, zc);
-        const bankR = new THREE.Mesh(getBoxGeo(1.1, 0.36, segLen + 1.8), isUrbanStretch ? promBankMat : stoneBankMat);
-        bankR.position.set(riverX + curveOff + rWidth / 2 + 0.45, 0.08, zc);
-        group.add(bankL, bankR);
+      // Kesintisiz ana nehir kanalı (-438 .. +52) + genişleyen deniz deltası (+52 .. +84) — sıfır kopukluk, sıfır z-fighting!
+      const upperChannel = new THREE.Mesh(getBoxGeo(13.2, 0.1, 490), riverWaterMat);
+      upperChannel.position.set(riverX, -0.05, -193);
+      const deltaChannel = new THREE.Mesh(getBoxGeo(17.6, 0.1, 34), riverWaterMat);
+      deltaChannel.position.set(riverX, -0.055, 68);
+      group.add(upperChannel, deltaChannel);
 
-        // Irmak boyu salkım söğüt / kızılağaçlar (köprü ağızlarına gelmeyen yerlerde)
-        const nearBridge = [73.5, 9, -105, -168, -238, -372].some((bz) => Math.abs(zc - bz) < 16);
-        if (!nearBridge) {
-          group.add(createBroadleafTree(riverX + curveOff - rWidth / 2 - 2.4, zc, 0.92, "#22c55e"));
-          group.add(createBroadleafTree(riverX + curveOff + rWidth / 2 + 2.4, zc + 6, 0.9, "#16a34a"));
-        }
+      // Kırsal kesim taş tahkimat duvarları (-436 .. -80) + Kentsel yürüyüş kordonu rıhtımı (-80 .. +52) + Delta duvarları (+52 .. +81)
+      [-1, 1].forEach((side) => {
+        const ruralBank = new THREE.Mesh(getBoxGeo(1.15, 0.34, 356), stoneBankMat);
+        ruralBank.position.set(riverX + side * 7.15, 0.06, -258);
+        const urbanBank = new THREE.Mesh(getBoxGeo(1.5, 0.36, 132), promBankMat);
+        urbanBank.position.set(riverX + side * 7.35, 0.08, -14);
+        const deltaBank = new THREE.Mesh(getBoxGeo(1.3, 0.34, 29), promBankMat);
+        deltaBank.position.set(riverX + side * 9.45, 0.07, 66.5);
+        group.add(ruralBank, urbanBank, deltaBank);
+      });
+
+      // Irmak içi yeşil kum adacığı + kıyıya bağlı renkli balıkçı sandalları!
+      const sandbar = cyl(2.2, 2.8, 0.22, 12, "#fde68a", { rough: 0.9, shadow: false });
+      sandbar.scale.set(0.85, 1, 2.6);
+      sandbar.position.set(riverX, 0.04, -26);
+      group.add(sandbar);
+      [
+        [-5.2, 34, "#ef4444"], [5.2, 42, "#38bdf8"], [-5.2, -38, "#facc15"], [5.2, 58, "#22c55e"]
+      ].forEach(([bx, bz, bCol], bi) => {
+        const skiff = box(1.35, 0.42, 3.4, bCol, { rough: 0.55, shadow: false });
+        skiff.position.set(riverX + bx, 0.06, bz);
+        skiff.rotation.y = (bi % 2 === 0 ? 0.12 : -0.12) + rIdx * 0.05;
+        group.add(skiff);
+      });
+
+      // Irmak boyu salkım söğüt & kızılağaç dizisi (köprü ağızlarını kapatmaz!)
+      for (let tz = -416; tz <= 62; tz += 26) {
+        if (bridgeZs.some((bz) => Math.abs(tz - bz) < 11)) continue;
+        group.add(createBroadleafTree(riverX - 9.4, tz, 0.94, "#22c55e"));
+        group.add(createBroadleafTree(riverX + 9.4, tz + 8, 0.9, "#16a34a"));
       }
 
-      // Irmak üstü 5 kemerli karayolu ve sahil köprüsü!
+      // Irmak üstü 8 karayolu kemer köprüsü + 1 Kordonboyu ahşap yaya köprüsü (Her iki ırmakta toplam 18 köprü!)
       [
-        [73.5, 22.0, 6.2],
-        [9.0, 21.0, 8.2],
-        [-112.0, 19.5, 7.2],
-        [-238.0, 19.0, 7.2],
-        [-372.0, 18.5, 7.0]
-      ].forEach(([bz, sw, dd]) => {
-        createRiverBridge3D(group, riverX, bz, sw, dd);
+        [73.5, 23.0, 5.8, "steel"],
+        [9.0, 22.5, 8.0, "steel"],
+        [-63.0, 22.0, 7.8, "steel"],
+        [-112.0, 20.5, 6.6, "stone"],
+        [-172.0, 20.5, 6.8, "steel"],
+        [-238.0, 20.5, 6.8, "stone"],
+        [-312.0, 20.0, 6.4, "stone"],
+        [-376.0, 20.0, 6.6, "stone"]
+      ].forEach(([bz, sw, dd, st]) => {
+        createRiverBridge3D(group, riverX, bz, sw, dd, st);
       });
+      createPedestrianRiverBridge3D(group, riverX, 78.0, 24.0);
     });
 
-    // 2) 🛣️ SAAT KULELİ & ANITLI 6 DÖNEL KAVŞAK (GÖBEK), YAYA GEÇİTLERİ & KALDIRIM ADALARI!
-    createRoundabout3D(group, 0, 9, 5.2, "clock");        // Cumhuriyet Meydanı Saat Kulesi Göbeği
-    createRoundabout3D(group, -140, 9, 4.4, "gold");      // Batı İstasyon & AVM Kavşağı
-    createRoundabout3D(group, 140, 9, 4.4, "sea");        // Doğu Sahil & Çarşı Kavşağı
-    createRoundabout3D(group, 0, -63, 4.8, "fountain");   // Başkanlık & Malikane Meydan Göbeği
-    createRoundabout3D(group, -196, -63, 4.2, "gold");    // Otogar & Sanayi Giriş Kavşağı
-    createRoundabout3D(group, 196, -63, 4.2, "sea");      // Merkez Camii & Köprübaşı Kavşağı
+    // 2) 🛣️ GERÇEK 4 KOLLU KAVŞAKLARDA 14 ANITLI DÖNEL KAVŞAK (Araçlar Etrafından Kavisle Döner!)
+    createRoundabout3D(group, -28, 9, 2.95, "clock", true);      // Cumhuriyet Saat Kulesi Kavşağı
+    createRoundabout3D(group, 28, 9, 2.95, "hazelnut", true);    // Altın Fındık Heykeli Kavşağı
+    createRoundabout3D(group, -140, 9, 2.75, "gold", true);      // Batı İstasyon & AVM Kavşağı
+    createRoundabout3D(group, 140, 9, 2.75, "anchor", true);     // Doğu Çarşı & Deniz Çapası Kavşağı
+    createRoundabout3D(group, -84, -63, 2.75, "fountain", true); // Merkez İlçe Belediyesi Kavşağı
+    createRoundabout3D(group, 84, -63, 2.75, "fountain", true);  // Büyükşehir Sarayı Kavşağı
+    createRoundabout3D(group, -196, -63, 2.75, "gold", true);    // Otogar & Batı Vadi Kavşağı
+    createRoundabout3D(group, 196, -63, 2.75, "sea", true);      // Merkez Camii & Doğu Vadi Kavşağı
+    createRoundabout3D(group, -84, 73.5, 2.35, "sea", true);     // Batı Kordonboyu Sahil Kavşağı
+    createRoundabout3D(group, 84, 73.5, 2.35, "anchor", true);   // Doğu Kordonboyu Sahil Kavşağı
+    createRoundabout3D(group, -196, -172, 2.65, "gold", true);   // Batı Orta Vadi Kavşağı
+    createRoundabout3D(group, 196, -172, 2.65, "gold", true);    // Doğu Orta Vadi Kavşağı
+    createRoundabout3D(group, -196, -238, 2.65, "sea", true);    // Fındık & Yenişehir Kavşağı
+    createRoundabout3D(group, 196, -238, 2.65, "sea", true);     // Sanayi & Yenişehir Kavşağı
 
-    // Ana kavşaklara beyaz yaya geçitleri (Zebra)
+    // Ana kavşak yaklaşımlarına standart beyaz yaya geçitleri (Kavşak göbeklerine asla binmez!)
     [-196, -140, -84, -28, 28, 84, 140, 196].forEach((ax) => {
-      createZebraCrosswalk3D(group, ax - 5.2, 9, true, 6.2);
-      createZebraCrosswalk3D(group, ax + 5.2, 9, true, 6.2);
-      createZebraCrosswalk3D(group, ax, 1.5, false, 4.6);
-      createZebraCrosswalk3D(group, ax, 16.5, false, 4.6);
-      createZebraCrosswalk3D(group, ax, -55.5, false, 4.6);
+      createZebraCrosswalk3D(group, ax - 7.4, 9, true, 5.6);
+      createZebraCrosswalk3D(group, ax + 7.4, 9, true, 5.6);
+      createZebraCrosswalk3D(group, ax, 2.2, false, 4.2);
+      createZebraCrosswalk3D(group, ax, 15.8, false, 4.2);
+      createZebraCrosswalk3D(group, ax, -56.2, false, 4.2);
+      createZebraCrosswalk3D(group, ax, 67.6, false, 4.2);
     });
+    // Liman gümrük girişine yaya geçidi
+    createZebraCrosswalk3D(group, -9.5, 73.5, true, 4.4);
+    createZebraCrosswalk3D(group, 9.5, 73.5, true, 4.4);
 
-    // Bulvar kenarı kesintisiz taş yaya kaldırımları (Kent merkezi dokusu!)
+    // Bulvar kenarı temiz yaya kaldırımları (Parsel zeminlerine asla binmez: z=4.6, z=69.8!)
     const swMat = getMat("#cbd5e1", { rough: 0.78, shadow: false });
     [-168, -112, -56, 0, 56, 112, 168].forEach((bx) => {
       [
-        [46, 0.16, 1.8, bx, 0.05, -58.0],
-        [46, 0.16, 1.8, bx, 0.05, 4.0],
-        [46, 0.16, 1.8, bx, 0.05, 14.0],
-        [46, 0.16, 1.8, bx, 0.05, 69.8]
+        [46, 0.15, 1.3, bx, 0.04, 4.55],
+        [46, 0.15, 1.5, bx, 0.04, 69.8]
       ].forEach(([w, h, d, sx, sy, sz]) => {
         const sw = new THREE.Mesh(getBoxGeo(w, h, d), swMat);
         sw.position.set(sx, sy, sz);
@@ -1617,62 +2028,112 @@ window.Engine3D = (function () {
       });
     });
 
-    // 3) 🚦 CANLI RENK DEĞİŞTİREN 3B TRAFİK IŞIKLARI, ORTA REFÜJ LAMBALARI, DURAKLAR & YEŞİL YÖN TABELALARI!
+    // 3) 🚦 24 CANLI TRAFİK IŞIĞI, ORTA REFÜJ ADALI LAMBALAR, 10 OTOBÜS DURAĞI, 2 YAYA ÜST GEÇİDİ & 8 YEŞİL TABELA!
     [
-      [-84, 13.6, Math.PI], [84, 4.4, 0],
-      [-28, 13.6, Math.PI], [28, 4.4, 0],
-      [-84, -58.4, Math.PI], [84, -67.6, 0],
-      [-140, -58.4, Math.PI], [140, -67.6, 0]
+      [-196, 13.5, Math.PI], [196, 4.5, 0],
+      [-140, 13.5, Math.PI], [140, 4.5, 0],
+      [-84, 13.5, Math.PI],  [-84, 4.5, 0],
+      [84, 13.5, Math.PI],   [84, 4.5, 0],
+      [-28, 13.5, Math.PI],  [28, 4.5, 0],
+      [-196, -58.5, Math.PI], [196, -67.5, 0],
+      [-140, -58.5, Math.PI], [-140, -67.5, 0],
+      [140, -58.5, Math.PI],  [140, -67.5, 0],
+      [-84, -58.5, Math.PI],  [84, -67.5, 0],
+      [-28, -58.5, Math.PI],  [28, -67.5, 0],
+      [-140, 76.6, Math.PI],  [140, 70.4, 0],
+      [-28, 76.6, Math.PI],   [28, 70.4, 0]
     ].forEach(([lx, lz, ry]) => {
       createTrafficSignalPole3D(group, lx, lz, ry);
     });
 
-    // Orta refüj çift kollu belediye sokak lambaları
-    for (let lx = -182; lx <= 182; lx += 28) {
-      if (Math.abs(lx) < 8 || Math.abs(Math.abs(lx) - 140) < 8) continue;
-      createDoubleBoulevardLamp3D(group, lx, 9);
-      createDoubleBoulevardLamp3D(group, lx, -63);
-    }
+    // Kavşaklar arasındaki düz bulvar ortalarında gerçek bordürlü orta refüj adası + çift kollu sokak lambaları!
+    [-168, -112, -56, 0, 56, 112, 168].forEach((mx) => {
+      createDoubleBoulevardLamp3D(group, mx - 11, 9, true);
+      createDoubleBoulevardLamp3D(group, mx + 11, 9, true);
+      if (mx !== 0 && Math.abs(mx) !== 112) {
+        createDoubleBoulevardLamp3D(group, mx, -63, true);
+      }
+    });
 
-    // D-010 Cam Kabinli Belediye Otobüs Durakları
+    // 10 Adet Cam Kabinli Belediye Otobüs Durağı (Bina girişlerini ve bariyerleri kapatmayan özel ceplerde!)
     [
-      [-112, 14.4, false], [-56, 14.4, false], [56, 14.4, false], [112, 14.4, false],
-      [-56, -68.2, true], [56, -68.2, true]
+      [-168, 4.2, true], [-98, 4.2, true], [-12, 4.2, true], [70, 4.2, true], [154, 4.2, true],
+      [-112, -68.2, true], [112, -68.2, true],
+      [-154, 69.6, true], [-42, 69.6, true], [126, 69.6, true]
     ].forEach(([sx, sz, fs]) => {
       createBusStopShelter3D(group, sx, sz, fs);
     });
 
-    // Karayolları Başüstü Yeşil Yön Tabelaları (Gantry)
-    createHighwayGantry3D(group, -168, -63, "⬆ ŞEHİR MERKEZİ", "⬅ OTOGAR • SANAYİ", true);
-    createHighwayGantry3D(group, 168, -63, "⬆ BÜYÜKŞEHİR • CAMİ", "➡ PLAJ • YAYLALAR", true);
-    createHighwayGantry3D(group, -70, 9, "⬆ İSTASYON • AVM", "➡ CUMHURİYET MEYDANI", true);
-    createHighwayGantry3D(group, 0, -148, "⬆ YENİŞEHİR • TÜNEL", "⬅ KAMPÜS • TARIM", false);
+    // 2 Adet Asansörlü & Cam Tüplü D-010 Yaya Üst Geçidi + 2 Şehir Hoş Geldiniz Takı!
+    createPedestrianOverpass3D(group, -102, 9);
+    createPedestrianOverpass3D(group, 102, 9);
+    createCityWelcomeArch3D(group, -226, 9, true, "🌊 KARADENİZ'İN İNCİSİNE HOŞ GELDİNİZ");
+    createCityWelcomeArch3D(group, 226, 9, true, "🌰 FINDIK & DENİZ ŞEHRİ MERKEZ");
 
-    // 4) 🚇 ÇİFT TÜP KARADENİZ DAĞ TÜNELLERİ (Araçlar İçinden Geçer!)
-    createHighwayTunnel3D(group, -168, -168, true, "ORDU BATI TÜNELİ");
-    createHighwayTunnel3D(group, 168, -168, true, "BOZTEPE DOĞU TÜNELİ");
-    createHighwayTunnel3D(group, -140, -305, false, "ÇAMBAŞI GEÇİDİ TÜNELİ");
-    createHighwayTunnel3D(group, 140, -305, false, "YAYLA VADİ TÜNELİ");
+    // 8 Adet Karayolları Başüstü Yeşil Yön Tabelası (Gantry — Ayaklar Yol Dışında, Parsellere Değmez!)
+    createHighwayGantry3D(group, -182, -63, "⬆ ŞEHİR MERKEZİ", "⬅ OTOGAR • BATI VADİ", true);
+    createHighwayGantry3D(group, 182, -63, "⬆ BÜYÜKŞEHİR • CAMİ", "➡ DOĞU VADİ • YAYLA", true);
+    createHighwayGantry3D(group, -66, 9, "⬆ İSTASYON • AVM", "➡ CUMHURİYET MEYDANI", true);
+    createHighwayGantry3D(group, 66, 9, "⬆ LİMAN • KORDONBOYU", "⬅ SAAT KULESİ • AVM", true);
+    createHighwayGantry3D(group, -196, -118, "⬆ FINDIK • KAMPÜS", "⬇ OTOGAR • SAHİL", false);
+    createHighwayGantry3D(group, 196, -118, "⬆ SANAYİ • YAYLA", "⬇ CAMİ • PLAJLAR", false);
+    createHighwayGantry3D(group, -196, -210, "⬆ ÇAMBAŞI • TERMAL", "➡ YENİŞEHİR MERKEZ", false);
+    createHighwayGantry3D(group, 196, -210, "⬆ YAYLA • DOĞA", "⬅ YENİŞEHİR • FİNANS", false);
 
-    // 5) 🏖️ KORDONBOYU BİSİKLET/YÜRÜYÜŞ YOLU, TAŞ MENDİREKLER (DALGAKIRAN) & AHŞAP SEYİR İSKELESİ!
-    const walkTrack = box(460, 0.06, 1.15, "#b91c1c", { rough: 0.78, shadow: false });
-    walkTrack.position.set(0, 0.17, 76.9);
-    const bikeTrack = box(460, 0.06, 0.95, "#0284c7", { rough: 0.72, shadow: false });
-    bikeTrack.position.set(0, 0.17, 78.1);
-    group.add(walkTrack, bikeTrack);
+    // 4) 🚇 6 ADET İÇİ AÇIK ÇİFT TÜP KARADENİZ DAĞ TÜNELİ (Araçlar İçinden Kesintisiz Geçer!)
+    createHighwayTunnel3D(group, -196, -142, false, "ORDU BATI TÜNELİ");
+    createHighwayTunnel3D(group, 196, -142, false, "BOZTEPE DOĞU TÜNELİ");
+    createHighwayTunnel3D(group, -196, -278, false, "ÇAMBAŞI GEÇİDİ TÜNELİ");
+    createHighwayTunnel3D(group, 196, -278, false, "MELET VADİ TÜNELİ");
+    createHighwayTunnel3D(group, -118, -172, true, "NEFİSE AKÇELİK TÜNELİ");
+    createHighwayTunnel3D(group, 118, -172, true, "KARADENİZ SAHİL TÜNELİ");
 
-    // Taş dolgu mendirekler (liman ve balıkçı teknelerini dalgadan korur!)
+    // 5) ⛰️ BOZTEPE CAM SEYİR TERASI, TV KULESİ & ZİRVE KÖŞKÜ (Teleferik Üst İstasyonu Yanında!)
+    createBoztepeSummit3D(group, -46, -138);
+
+    // 6) 🏖️ KORDONBOYU YÜRÜYÜŞ/BİSİKLET PARKURU, ÇİFT MENDİREK, 2 AHŞAP İSKELE, YASON FENERİ & SAHİL KAMERİYELERİ!
+    [
+      [-336, -256], [-232, -9], [9, 232], [256, 336]
+    ].forEach(([x1, x2]) => {
+      const segW = x2 - x1;
+      const cx = (x1 + x2) / 2;
+      const walkSeg = box(segW, 0.06, 1.1, "#b91c1c", { rough: 0.78, shadow: false });
+      walkSeg.position.set(cx, 0.17, 77.15);
+      const bikeSeg = box(segW, 0.06, 0.95, "#0284c7", { rough: 0.72, shadow: false });
+      bikeSeg.position.set(cx, 0.17, 78.25);
+      group.add(walkSeg, bikeSeg);
+    });
+
+    // Kordonboyu sahil kumsalı ahşap kameriyeleri (pergola) ve sahil simit/mısır büfeleri (yoldan uzak kumsal şeridinde: z=80.4!)
+    [-182, -128, -32, 32, 102, 162, 198, -206].forEach((kx, ki) => {
+      const kRoof = new THREE.Mesh(new THREE.ConeGeometry(1.75, 1.05, 6), getMat("#9a3412", { rough: 0.65, shadow: false }));
+      kRoof.position.set(kx, 2.72, 80.4);
+      const kTable = cyl(0.95, 0.95, 0.18, 6, "#78350f", { shadow: false });
+      kTable.position.set(kx, 0.7, 80.4);
+      const kPost = cyl(0.12, 0.14, 2.3, 6, "#b45309", { shadow: false });
+      kPost.position.set(kx, 1.22, 80.4);
+      group.add(kRoof, kTable, kPost);
+      if (ki % 2 === 0) {
+        const kiosk = box(2.5, 2.1, 1.7, ki % 4 === 0 ? "#dc2626" : "#0284c7", { rough: 0.5, shadow: false });
+        kiosk.position.set(kx + 5.2, 1.15, 80.2);
+        const awning = box(2.8, 0.22, 2.1, "#fef08a", { emissive: "#facc15", emInt: 0.45, shadow: false });
+        awning.position.set(kx + 5.2, 2.3, 80.2);
+        group.add(kiosk, awning);
+      }
+    });
+
+    // Teknelere ve gemi rotasına çarpmayan koruyucu taş mendirekler + yanıp sönen liman fenerleri!
     const rockMat = getMat("#334155", { rough: 0.95, shadow: false });
     [
-      { sx: -94, ex: -68, sz: 84, ez: 116, beaconCol: "#ef4444" },
-      { sx: 58,  ex: 42,  sz: 84, ez: 116, beaconCol: "#22c55e" }
+      { sx: -102, ex: -92, sz: 84, ez: 112, beaconCol: "#ef4444" },
+      { sx: 54,   ex: 46,  sz: 84, ez: 112, beaconCol: "#22c55e" }
     ].forEach((bw) => {
       for (let s = 0; s <= 10; s++) {
         const t = s / 10;
         const rx = bw.sx + (bw.ex - bw.sx) * t;
         const rz = bw.sz + (bw.ez - bw.sz) * t;
-        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(2.1 - t * 0.35, 0), rockMat);
-        rock.scale.set(1.35, 0.65, 1.25);
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(2.0 - t * 0.3, 0), rockMat);
+        rock.scale.set(1.3, 0.65, 1.2);
         rock.position.set(rx, 0.35, rz);
         group.add(rock);
       }
@@ -1689,61 +2150,80 @@ window.Engine3D = (function () {
       group.add(bPole, bLamp);
     });
 
-    // T-Planlı Ahşap Karadeniz Sahil Seyir İskelesi & Kameriye (+122, 82..106)
-    const pierWood = getMat("#78350f", { rough: 0.82, shadow: false });
-    const pierDeck = new THREE.Mesh(getBoxGeo(4.2, 0.28, 24.0), pierWood);
-    pierDeck.position.set(122, 0.68, 92.5);
-    const pierHead = new THREE.Mesh(getBoxGeo(11.5, 0.3, 5.2), pierWood);
-    pierHead.position.set(122, 0.7, 105.5);
-    const gazRoof = new THREE.Mesh(new THREE.ConeGeometry(3.6, 1.9, 6), getMat("#9a3412", { rough: 0.65, shadow: false }));
-    gazRoof.position.set(122, 3.85, 105.5);
-    const gazGlow = cyl(0.45, 0.45, 0.4, 8, "#fef08a", { emissive: "#fde047", emInt: 1.5, shadow: false });
-    gazGlow.position.set(122, 2.85, 105.5);
-    group.add(pierDeck, pierHead, gazRoof, gazGlow);
-    for (let pz = 83; pz <= 105; pz += 5.5) {
-      [-1.7, 1.7].forEach((ox) => {
-        const leg = cyl(0.16, 0.18, 1.4, 6, "#451a03", { shadow: false });
-        leg.position.set(122 + ox, 0.1, pz);
-        group.add(leg);
-      });
+    // 2 Adet T-Planlı Ahşap Karadeniz Sahil Seyir İskelesi (-148 Batı Kordon & +122 Doğu Kordon)!
+    createWoodenSeaPier3D(group, -148);
+    createWoodenSeaPier3D(group, 122);
+
+    // Yason Burnu & Çaka Burnu Doğal Kayalık Deniz Fenerleri!
+    createRockyHeadlandLighthouse3D(group, -282, 88, true);
+    createRockyHeadlandLighthouse3D(group, 282, 88, false);
+
+    // Açık Denizde ve Liman Ufkunda Süzülen 8 Beyaz Yelkenli Tekne!
+    sailboatMeshes.length = 0;
+    const sailCols = ["#0284c7", "#dc2626", "#16a34a", "#eab308", "#7c3aed", "#0ea5e9", "#f97316", "#ec4899"];
+    for (let si = 0; si < 8; si++) {
+      const sb = createSailboat3D("#ffffff", sailCols[si]);
+      sb.userData = {
+        baseX: -245 + si * 70,
+        baseZ: 126 + (si % 3) * 12,
+        dir: si % 2 === 0 ? 1 : -1,
+        speed: 4.8 + (si % 3) * 1.4,
+        phase: si * 1.1
+      };
+      sb.position.set(sb.userData.baseX, 0.02, sb.userData.baseZ);
+      group.add(sb);
+      sailboatMeshes.push(sb);
     }
 
-    // 6) 🏡 KARADENİZ YAMAÇ MAHALLELERİ & FINDIK BAHÇELERİ (Gece Işıkları Yanan Kademeli Yamaç Evleri!)
+    // 7) 🏘️ 12 KADEMELİ YAMAÇ MAHALLESİ, 84 TAŞ SUBASMANLI EV/APARTMAN, SERENDERLER, YAMAÇ CAMİLERİ & FINDIK BAHÇELERİ!
     const hillClusters = [
-      { cx: -195, cz: -136, w: 54, d: 24, h: 2.2 },
-      { cx: -115, cz: -142, w: 62, d: 22, h: 2.8 },
-      { cx: -48,  cz: -136, w: 38, d: 20, h: 2.4 },
-      { cx: 48,   cz: -138, w: 38, d: 20, h: 2.4 },
-      { cx: 118,  cz: -142, w: 62, d: 22, h: 2.8 },
-      { cx: 195,  cz: -136, w: 54, d: 24, h: 2.2 }
+      { cx: -222, cz: -146, w: 24, d: 15, h: 1.8, count: 3 },
+      { cx: -156, cz: -146, w: 42, d: 16, h: 2.2, count: 5, mosque: true },
+      { cx: -98,  cz: -146, w: 40, d: 16, h: 2.1, count: 5, serender: true },
+      { cx: 0,    cz: -146, w: 40, d: 16, h: 2.4, count: 5 },
+      { cx: 48,   cz: -146, w: 34, d: 15, h: 2.0, count: 4 },
+      { cx: 98,   cz: -146, w: 40, d: 16, h: 2.1, count: 5, serender: true },
+      { cx: 156,  cz: -146, w: 42, d: 16, h: 2.2, count: 5, mosque: true },
+      { cx: 222,  cz: -146, w: 24, d: 15, h: 1.8, count: 3 },
+      { cx: -128, cz: -205, w: 54, d: 17, h: 2.4, count: 6, serender: true },
+      { cx: 128,  cz: -205, w: 54, d: 17, h: 2.4, count: 6, serender: true },
+      { cx: -128, cz: -344, w: 50, d: 16, h: 2.6, count: 5, serender: true },
+      { cx: 128,  cz: -344, w: 50, d: 16, h: 2.6, count: 5, serender: true }
     ];
-    const housePalette = ["#fef3c7", "#f8fafc", "#fde68a", "#e2e8f0", "#ffedd5"];
-    hillClusters.forEach((hc, cIdx) => {
-      // Kademeli yeşil yamaç terası
-      const terrace = new THREE.Mesh(
-        new THREE.SphereGeometry(hc.w * 0.56, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
-        getMat("#245c36", { rough: 0.94, shadow: false })
-      );
-      terrace.scale.set(1.05, hc.h / (hc.w * 0.56), hc.d / (hc.w * 0.56));
-      terrace.position.set(hc.cx, -0.15, hc.cz);
-      group.add(terrace);
+    const housePalette = ["#fef3c7", "#f8fafc", "#fde68a", "#e2e8f0", "#ffedd5", "#fee2e2"];
+    const terraceWallMat = getMat("#475569", { rough: 0.9, shadow: false });
+    const terraceGrassMat = getMat("#215a35", { rough: 0.94, shadow: false });
 
-      // Teras üstü kiremit çatılı yamaç evleri + fındık bahçesi ocakları
-      for (let hi = -2; hi <= 2; hi++) {
-        const hx = hc.cx + hi * (hc.w * 0.18);
-        const hz = hc.cz + ((hi + cIdx) % 2 === 0 ? -3.5 : 3.8);
-        const fl = ((Math.abs(hi) + cIdx) % 3) + 2; // 2..4 katlı mahalle evleri
+    hillClusters.forEach((hc, cIdx) => {
+      // Kademeli taş istinat duvarlı Karadeniz yamaç terası (keskin küre taşması yok!)
+      const wall = new THREE.Mesh(getBoxGeo(hc.w, hc.h, hc.d), terraceWallMat);
+      wall.position.set(hc.cx, hc.h / 2 - 0.1, hc.cz);
+      const topGrass = new THREE.Mesh(getBoxGeo(hc.w - 0.6, 0.24, hc.d - 0.6), terraceGrassMat);
+      topGrass.position.set(hc.cx, hc.h + 0.02, hc.cz);
+      group.add(wall, topGrass);
+
+      const cnt = hc.count || 5;
+      for (let hi = 0; hi < cnt; hi++) {
+        const frac = cnt === 1 ? 0 : hi / (cnt - 1) - 0.5;
+        const hx = hc.cx + frac * (hc.w - 8.5);
+        const hz = hc.cz + ((hi + cIdx) % 2 === 0 ? -2.8 : 2.8);
+        const fl = ((hi + cIdx) % 3) + 2; // 2..4 katlı mahalle evleri ve apartmanlar
         createKaradenizHillHouse3D(
           group,
           hx,
-          0.65 + (1 - Math.abs(hi) * 0.2) * 0.85,
+          hc.h + 0.12,
           hz,
           fl,
-          housePalette[(Math.abs(hi) + cIdx) % housePalette.length],
-          ((hi + cIdx) % 3 - 1) * 0.18
+          housePalette[(hi + cIdx) % housePalette.length],
+          ((hi + cIdx) % 3 - 1) * 0.14
         );
-        // Fındık ocağı & çam ağacı
-        group.add(createBroadleafTree(hx + 3.4, hz - 3.2, 0.72, "#16a34a"));
+        group.add(createBroadleafTree(hx + 2.8, hz - 2.6, 0.7, "#16a34a"));
+      }
+      if (hc.serender) {
+        createKaradenizSerender3D(group, hc.cx - hc.w * 0.44, hc.h + 0.1, hc.cz + 3.2);
+      }
+      if (hc.mosque) {
+        createHillsideMinaretMosque3D(group, hc.cx + (hc.cx < 0 ? -hc.w * 0.36 : hc.w * 0.36), hc.h + 0.12, hc.cz - 10.5);
       }
     });
   }
@@ -1754,12 +2234,12 @@ window.Engine3D = (function () {
   function buildUnifiedWorldBase() {
     const group = worldBaseGroup;
     roadMaterials = [];
-    // Doğal Gerçekçi Çayır & Toprak Zemin (11 İlçenin Tamamını Kapsayan İl Coğrafyası!)
-    const grassTex = createNoiseTexture("#3a5933", "rgba(180,205,130,0.06)", "rgba(25,38,18,0.1)", 92, 76, "world_grass_2x5");
+    // Doğal Gerçekçi Çayır & Toprak Zemin (Kıyı çizgisi z=+82'de biter, denizin altına taşmaz -> sıfır z-fighting!)
+    const grassTex = createNoiseTexture("#3a5933", "rgba(180,205,130,0.06)", "rgba(25,38,18,0.1)", 96, 78, "world_grass_2x5");
     mainTerrainMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95, metalness: 0.02 });
-    const terrain = new THREE.Mesh(new THREE.PlaneGeometry(1360, 1160), mainTerrainMat);
+    const terrain = new THREE.Mesh(new THREE.PlaneGeometry(1440, 1080), mainTerrainMat);
     terrain.rotation.x = -Math.PI / 2;
-    terrain.position.set(0, -0.1, -140);
+    terrain.position.set(0, -0.12, -458);
     terrain.receiveShadow = true;
     group.add(terrain);
 
@@ -1770,43 +2250,49 @@ window.Engine3D = (function () {
     const dashMat = getMat("#e5e7eb", { rough: 0.55, shadow: false });
     const curbMat = getMat("#9ca3af", { rough: 0.85, shadow: false });
     [-63, 9].forEach((rz) => {
-      const road = new THREE.Mesh(getBoxGeo(456, 0.18, 7.8), mainRoadMat);
+      const rSpan = rz === 9 ? 538 : 528; // Her iki ırmak köprüsünü (±244) kesintisiz geçer!
+      const road = new THREE.Mesh(getBoxGeo(rSpan, 0.18, 7.8), mainRoadMat);
       road.position.set(0, -0.02, rz);
       road.receiveShadow = true;
       group.add(road);
 
-      // Gerçekçi beton yol bordürleri
-      const curbN = new THREE.Mesh(getBoxGeo(456, 0.22, 0.32), curbMat);
+      const curbN = new THREE.Mesh(getBoxGeo(rSpan, 0.22, 0.32), curbMat);
       curbN.position.set(0, 0.04, rz - 4.05);
-      const curbS = new THREE.Mesh(getBoxGeo(456, 0.22, 0.32), curbMat);
+      const curbS = new THREE.Mesh(getBoxGeo(rSpan, 0.22, 0.32), curbMat);
       curbS.position.set(0, 0.04, rz + 4.05);
       group.add(curbN, curbS);
 
-      for (let dx = -216; dx <= 216; dx += 6.0) {
+      for (let dx = -228; dx <= 228; dx += 6.0) {
+        if ([-196, -140, -84, -28, 28, 84, 140, 196].some((ax) => Math.abs(dx - ax) < 8.8)) continue;
         const dash = new THREE.Mesh(getBoxGeo(2.8, 0.04, 0.24), dashMat);
         dash.position.set(dx, 0.08, rz);
         group.add(dash);
       }
-      const e1 = box(456, 0.04, 0.16, "#facc15", { shadow: false });
+      const e1 = box(rSpan, 0.04, 0.16, "#facc15", { shadow: false });
       e1.position.set(0, 0.08, rz - 3.5);
-      const e2 = box(456, 0.04, 0.16, "#facc15", { shadow: false });
+      const e2 = box(rSpan, 0.04, 0.16, "#facc15", { shadow: false });
       e2.position.set(0, 0.08, rz + 3.5);
       group.add(e1, e2);
 
-      // Kuzey tarafı metal otoyol bariyeri (Malikane & Zirve arazileri geçişleri açık!)
       if (rz === -63) {
-        [-152, -48, 48, 152].forEach((rx) => {
-          const rail = box(42, 0.34, 0.18, "#cbd5e1", { metal: 0.72, rough: 0.28, shadow: false });
+        [-154, -24, 24, 154].forEach((rx) => {
+          const rail = box(28, 0.34, 0.18, "#cbd5e1", { metal: 0.72, rough: 0.28, shadow: false });
           rail.position.set(rx, 0.55, rz - 4.1);
           group.add(rail);
         });
       }
     });
 
-    // Güney Sahil Kordon Yolu (Deniz Kıyısı & Liman Bağlantısı)
-    const southRoad = new THREE.Mesh(getBoxGeo(440, 0.16, 5.4), mainRoadMat);
+    // Güney Sahil Kordon Yolu (Batı Liman İlçesi -332'den Doğu Plaj İlçesi +332'ye kadar her iki ırmak köprüsünü geçerek kesintisiz uzanır!)
+    const southRoad = new THREE.Mesh(getBoxGeo(670, 0.16, 5.4), mainRoadMat);
     southRoad.position.set(0, -0.03, 73.5);
     group.add(southRoad);
+    for (let sx = -324; sx <= 324; sx += 9.0) {
+      if (Math.abs(Math.abs(sx) - 244) < 13 || Math.abs(Math.abs(sx) - 84) < 7) continue;
+      const sd = new THREE.Mesh(getBoxGeo(3.2, 0.04, 0.22), dashMat);
+      sd.position.set(sx, 0.06, 73.5);
+      group.add(sd);
+    }
 
     // 8 Dikey Bağlantı Caddesi (Doğal Mat Asfalt)
     const aveTex = createNoiseTexture("#30343c", "rgba(255,255,255,0.05)", "rgba(0,0,0,0.22)", 2, 22, "world_ave_asphalt");
@@ -1818,8 +2304,8 @@ window.Engine3D = (function () {
       ave.receiveShadow = true;
       group.add(ave);
 
-      for (let dz = -56; dz <= 66; dz += 7.5) {
-        if (Math.abs(dz - 9) < 5) continue;
+      for (let dz = -52; dz <= 64; dz += 7.5) {
+        if (Math.abs(dz - 9) < 8.5) continue;
         const d = new THREE.Mesh(getBoxGeo(0.22, 0.04, 2.6), dashMat);
         d.position.set(ax, 0.06, dz);
         group.add(d);
@@ -1834,12 +2320,23 @@ window.Engine3D = (function () {
       group.add(hillRoad);
     });
 
-    // Güney Altın Kumsal Şeridi + Sahil Taş Kordonu + Masmavi Deniz (Batı Liman & Doğu Plaj İlçelerine Kadar Uzanır!)
-    const promenade = box(860, 0.22, 2.8, "#e2e8f0", { rough: 0.65, shadow: false });
-    promenade.position.set(0, 0.05, 77.6);
-    const sandBeach = box(1360, 0.14, 7.5, "#fde68a", { rough: 0.92, shadow: false });
-    sandBeach.position.set(0, -0.04, 81.2);
-    const seaTex = createNoiseTexture("#0284c7", "rgba(186,230,253,0.22)", "rgba(3,105,161,0.32)", 46, 22, "world_sea_v24");
+    // Güney Altın Kumsal + Sahil Kordonu + Masmavi Karadeniz (Irmak ağızları ±244'te doğal açık — sıfır z-fighting!)
+    [
+      [-430, -255], [-233, -7.5], [7.5, 233], [255, 430]
+    ].forEach(([x1, x2]) => {
+      const pSeg = box(x2 - x1, 0.22, 2.8, "#e2e8f0", { rough: 0.65, shadow: false });
+      pSeg.position.set((x1 + x2) / 2, 0.05, 77.6);
+      group.add(pSeg);
+    });
+    [
+      [-700, -254], [-234, 234], [254, 700]
+    ].forEach(([x1, x2]) => {
+      const bSeg = box(x2 - x1, 0.1, 6.2, "#fde68a", { rough: 0.92, shadow: false });
+      bSeg.position.set((x1 + x2) / 2, 0.01, 81.4);
+      group.add(bSeg);
+    });
+
+    const seaTex = createNoiseTexture("#0284c7", "rgba(186,230,253,0.22)", "rgba(3,105,161,0.32)", 52, 28, "world_sea_v24");
     seaWaterMat = new THREE.MeshStandardMaterial({
       map: seaTex,
       color: new THREE.Color("#0ea5e9"),
@@ -1848,40 +2345,51 @@ window.Engine3D = (function () {
       roughness: 0.16,
       metalness: 0.45
     });
-    const seaMesh = new THREE.Mesh(new THREE.PlaneGeometry(1360, 320), seaWaterMat);
+    const seaMesh = new THREE.Mesh(new THREE.PlaneGeometry(1600, 560), seaWaterMat);
     seaMesh.rotation.x = -Math.PI / 2;
-    seaMesh.position.set(0, -0.05, 242);
-    group.add(promenade, sandBeach, seaMesh);
+    seaMesh.position.set(0, -0.06, 362);
+    group.add(seaMesh);
 
-    // 🛣️ İLÇELER ARASI BÖLGESEL DUBLE OTOYOLLAR (1. İlçe + 10 Komşu İlçeyi Kesintisiz Bağlar!)
+    // 🛣️ İLÇELER ARASI KESİNTİSİZ BÖLGESEL DUBLE OTOYOLLAR (Hiçbir İlçe Tabanının Altına Girmez, Tüm Köprülerle Birebir Birleşir!)
     const buildInterDistrictRoad = (cx, cz, w, d, isX) => {
       const r = new THREE.Mesh(getBoxGeo(w, 0.14, d), mainRoadMat);
-      r.position.set(cx, -0.045, cz);
+      r.position.set(cx, -0.035, cz);
       r.receiveShadow = true;
       group.add(r);
       const len = isX ? w : d;
-      for (let t = -len / 2 + 8; t <= len / 2 - 8; t += 14) {
-        const dm = new THREE.Mesh(getBoxGeo(isX ? 4.2 : 0.24, 0.04, isX ? 0.24 : 4.2), dashMat);
-        dm.position.set(isX ? cx + t : cx, 0.04, isX ? cz : cz + t);
+      for (let t = -len / 2 + 7; t <= len / 2 - 7; t += 12) {
+        const px = isX ? cx + t : cx;
+        const pz = isX ? cz : cz + t;
+        if (Math.abs(Math.abs(px) - 244) < 12) continue;
+        const dm = new THREE.Mesh(getBoxGeo(isX ? 3.8 : 0.24, 0.04, isX ? 0.24 : 3.8), dashMat);
+        dm.position.set(px, 0.045, pz);
         group.add(dm);
       }
     };
-    // Doğu-Batı Sahil, Irmak Köprüleri & Yayla Otoyol Koridorları
-    buildInterDistrictRoad(-305, 9, 175, 6.8, true);
-    buildInterDistrictRoad(305, 9, 175, 6.8, true);
-    buildInterDistrictRoad(-295, -112, 185, 6.2, true);
-    buildInterDistrictRoad(295, -112, 185, 6.2, true);
-    buildInterDistrictRoad(0, -168, 660, 6.4, true);
-    buildInterDistrictRoad(0, -238, 690, 6.8, true);
-    buildInterDistrictRoad(0, -372, 670, 6.6, true);
-    // Kuzey-Güney Vadi & Tünel Ekspres Bağlantı Arterleri
-    buildInterDistrictRoad(-328, -178, 6.4, 405, false);
-    buildInterDistrictRoad(328, -178, 6.4, 405, false);
-    buildInterDistrictRoad(-140, -255, 6.0, 245, false);
-    buildInterDistrictRoad(140, -255, 6.0, 245, false);
-    buildInterDistrictRoad(0, -255, 6.6, 240, false);
+    // 1) Ana Kuzey-Güney Vadi Ekspres Otoyolları (x = ±196, z = -376 .. -63; hiç engele çarpmadan 6 tünelden geçer!)
+    buildInterDistrictRoad(-196, -219.5, 6.2, 313, false);
+    buildInterDistrictRoad(196, -219.5, 6.2, 313, false);
+    // 2) Sahil İlçeleri (city2 & city7) Güney Giriş Bağlantıları + Kuzey Vadi Köprü Kolları
+    buildInterDistrictRoad(-332, 65.0, 5.8, 17, false);
+    buildInterDistrictRoad(332, 65.0, 5.8, 17, false);
+    buildInterDistrictRoad(-262, -87.5, 5.8, 50, false);
+    buildInterDistrictRoad(262, -87.5, 5.8, 50, false);
+    // 3) Enerji (city8) & Ticaret (city9) Köprü Bağlantıları (z = -112, tam ilçe sınırında biter!)
+    buildInterDistrictRoad(-234.5, -112, 77, 6.2, true);
+    buildInterDistrictRoad(234.5, -112, 77, 6.2, true);
+    // 4) Orta Vadi & Tünel Ekspres Otoyolu (z = -172, her iki ırmak köprüsünü ve 2 doğu-batı tünelini bağlar!)
+    buildInterDistrictRoad(0, -172, 524, 6.4, true);
+    // 5) Fındık (city4) — Yenişehir (city10) — Sanayi (city3) Otoyolu (z = -238, ilçe tabanlarının tam sınırında birleşir!)
+    buildInterDistrictRoad(-164, -238, 202, 6.4, true);
+    buildInterDistrictRoad(164, -238, 202, 6.4, true);
+    // 6) Yayla Geçidi Otoyolu (z = -312) + Termal & Yenişehir Merkez Bağlantısı
+    buildInterDistrictRoad(0, -312, 520, 6.2, true);
+    buildInterDistrictRoad(0, -327.5, 5.8, 31, false);
+    // 7) Kampüs (city6) — Termal (city5) — Yayla (city1) Kuzey Zirve Otoyolu (z = -376)
+    buildInterDistrictRoad(-159, -376, 192, 6.4, true);
+    buildInterDistrictRoad(159, -376, 192, 6.4, true);
 
-    // 🌊🛣️🚇 v35.0 GERÇEKÇİ KARADENİZ ŞEHİR COĞRAFYASI (Irmaklar, Kemer Köprüler, Dönel Kavşaklar, Tüneller & Yamaç Mahalleleri!)
+    // 🌊🛣️🚇 v35.1 GERÇEKÇİ KARADENİZ ŞEHİR COĞRAFYASI
     buildRealisticKaradenizGeography(group);
 
     // 🗺️ 10 KOMŞU İLÇE VE 80 ARSANIN 3B SAHNE GRUBU
@@ -1908,16 +2416,16 @@ window.Engine3D = (function () {
     monumentsGroup = new THREE.Group();
     group.add(monumentsGroup);
 
-    // Orta Refüj, Kuzey Orman & Güney Palmiyeli Sahil Kordonu!
+    // Orta Refüj, Kuzey Orman & Güney Palmiyeli Sahil Kordonu (Palmiyeler bisiklet yolunun dışına z=75.6'ya alındı!)
     const altTints = ["#16a34a", "#15803d", "#65a30d", "#eab308"];
     const bushCols = ["#f43f5e", "#facc15", "#c084fc", "#fb923c"];
-    for (let tx = -192; tx <= 192; tx += 15) {
+    for (let tx = -212; tx <= 212; tx += 15) {
       const idx = Math.abs(Math.round(tx));
-      if (Math.abs(tx) > 40 && Math.abs(Math.abs(tx) - 96) > 24) {
+      if (Math.abs(tx) > 40 && Math.abs(Math.abs(tx) - 96) > 24 && Math.abs(Math.abs(tx) - 196) > 8) {
         group.add(idx % 3 === 0 ? createBroadleafTree(tx, -72.5, 1.15, altTints[idx % 4]) : createPineTree(tx, -72.5, 1.15));
       }
-      if (Math.abs(tx) > 52 && Math.abs(Math.abs(tx) - 150) > 14) {
-        group.add(createPalmTree(tx, 78.2, 0.96));
+      if (Math.abs(tx) > 46 && Math.abs(Math.abs(tx) - 150) > 12 && Math.abs(Math.abs(tx) - 84) > 8) {
+        group.add(createPalmTree(tx, 75.6, 0.94));
       }
       const nearAve = [-196, -140, -84, -28, 28, 84, 140, 196].some((ax) => Math.abs(tx - ax) < 6.0);
       if (!nearAve && Math.abs(tx) > 12) {
@@ -1927,16 +2435,15 @@ window.Engine3D = (function () {
 
     // Kuzey Otoyol Kenarı Merkez Taksi & Dolmuş Terminali Platformu
     const taxiPad = box(10.5, 0.2, 7.5, "#334155", { rough: 0.8, shadow: false });
-    taxiPad.position.set(-140, 0.08, -70);
+    taxiPad.position.set(-124, 0.08, -70);
     const taxiBooth = box(4.2, 2.5, 3.4, "#facc15", { rough: 0.45 });
-    taxiBooth.position.set(-140, 1.35, -70.5);
-    addDetailedRoof(group, -140, 2.68, -70.5, 4.4, 3.6, "#0f172a", "#fde047", "TAKSİ", "#ca8a04");
+    taxiBooth.position.set(-124, 1.35, -70.5);
+    addDetailedRoof(group, -124, 2.68, -70.5, 4.4, 3.6, "#0f172a", "#fde047", "TAKSİ", "#ca8a04");
     group.add(taxiPad, taxiBooth);
 
     // =========================================================================
     // 🕌🏛️ v34.0 — 1. MERKEZ İLÇE KURULU MEYDAN, CAMİ, KAMU, ÇARŞI & SANAYİ DOKUSU!
     // =========================================================================
-    // Doğu Meydanı: Merkez Camii, Şehir Parkı, Çarşı Esnaf Pasajı, Fırın & Lüks Kuyumcu
     placeSPBuilding(group, worldBaseGroup, "mosque",  216, 0, -38, { scale: 1.28 });
     placeParkedVehicle(group, worldBaseGroup, "cenaze", "#065f46", 205.5, 0.08, -30.5, Math.PI * 0.5);
     placeSPBuilding(group, worldBaseGroup, "park",    216, 0, -12, { scale: 1.08 });
@@ -1945,21 +2452,21 @@ window.Engine3D = (function () {
     placeSPBuilding(group, worldBaseGroup, "bakery",  216, 0,  46, { scale: 1.05 });
     placeSPBuilding(group, worldBaseGroup, "jewelry", 216, 0,  64, { scale: 1.05 });
 
-    // Batı Kamu & Oto Sanayi Aksı: Emniyet, İtfaiye, Oto Yıkama, Oto Tamir, EV Şarj & Oto Galeri
-    placeSPBuilding(group, worldBaseGroup, "police_hq",     -216, 0,  26, { scale: 1.18 });
-    placeParkedVehicle(group, worldBaseGroup, "police_car", "#1d4ed8", -204.5, 0.08, 28.0, Math.PI * 0.5);
-    placeSPBuilding(group, worldBaseGroup, "fire_station",  -216, 0,  48, { scale: 1.18 });
-    placeParkedVehicle(group, worldBaseGroup, "fire",       "#dc2626", -204.5, 0.08, 50.0, Math.PI * 0.5);
-    placeSPBuilding(group, worldBaseGroup, "fuel_station_sub", -218, 0, -84, { scale: 1.02 });
-    placeSPBuilding(group, worldBaseGroup, "car_wash_bldg",    -194, 0, -84, { scale: 1.02 });
-    placeSPBuilding(group, worldBaseGroup, "auto_repair",      -170, 0, -84, { scale: 1.02 });
-    placeSPBuilding(group, worldBaseGroup, "ev_station",        176, 0, -84, { scale: 1.04 });
-    placeSPBuilding(group, worldBaseGroup, "autofactory",       204, 0, -84, { scale: 1.12, noBasePad: false, signText: "PATRON OTO GALERİ" });
+    // Batı Kamu & Oto Sanayi Aksı (x = ±196 Vadi Ekspres Otoyollarına %100 Açık Mesafede!)
+    placeSPBuilding(group, worldBaseGroup, "police_hq",        -216, 0,  26, { scale: 1.18 });
+    placeParkedVehicle(group, worldBaseGroup, "police_car",    "#1d4ed8", -204.5, 0.08, 28.0, Math.PI * 0.5);
+    placeSPBuilding(group, worldBaseGroup, "fire_station",     -216, 0,  48, { scale: 1.18 });
+    placeParkedVehicle(group, worldBaseGroup, "fire",          "#dc2626", -204.5, 0.08, 50.0, Math.PI * 0.5);
+    placeSPBuilding(group, worldBaseGroup, "fuel_station_sub", -222, 0, -84, { scale: 1.02 });
+    placeSPBuilding(group, worldBaseGroup, "car_wash_bldg",    -176, 0, -84, { scale: 1.02 });
+    placeSPBuilding(group, worldBaseGroup, "auto_repair",      -176, 0, -106, { scale: 1.02 });
+    placeSPBuilding(group, worldBaseGroup, "ev_station",        174, 0, -84, { scale: 1.04 });
+    placeSPBuilding(group, worldBaseGroup, "autofactory",       216, 0, -84, { scale: 1.08, noBasePad: false, signText: "PATRON OTO GALERİ" });
 
-    // İl Sınırlarını Çevreleyen Kuzey Yayla Dağları & Ufuk Tepeleri
+    // İl Sınırlarını Çevreleyen Kuzey Yayla Sıradağları & Ufuk Zirveleri (Hiçbir İlçeye Değmez!)
     [
-      [-320, -455, 48, 18], [-160, -465, 54, 21], [0, -472, 60, 24], [160, -465, 54, 21], [320, -455, 48, 18],
-      [-445, -240, 42, 15], [445, -240, 42, 15], [-445, -40, 36, 12], [445, -40, 36, 12]
+      [-340, -478, 52, 22], [-170, -482, 58, 25], [0, -488, 64, 28], [170, -482, 58, 25], [340, -478, 52, 22],
+      [-465, -320, 46, 18], [465, -320, 46, 18], [-465, -160, 44, 16], [465, -160, 44, 16], [-465, -20, 38, 13], [465, -20, 38, 13]
     ].forEach(([hx, hz, hr, hh]) => {
       const hill = new THREE.Mesh(
         new THREE.SphereGeometry(hr, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
@@ -2257,41 +2764,47 @@ window.Engine3D = (function () {
     rimS.position.set(0, 0.2, 35);
     dGrp.add(rimN, rimS);
 
-    // İlçe İçi Ana Bulvar, Kaldırımlar & Merkez Dönel Kavşak (Göbek)
+    // İlçe İçi Ana Bulvar, Kavşakla Çakışmayan Kaldırımlar & Merkez Dönel Kavşak (Göbek)
     const inRoad = box(122, 0.16, 6.4, unlocked ? "#27272a" : "#1e293b", { rough: 0.9, shadow: false });
     inRoad.position.set(0, 0.14, 0);
-    const inWalkN = box(122, 0.2, 1.2, unlocked ? "#cbd5e1" : "#334155", { rough: 0.78, shadow: false });
-    inWalkN.position.set(0, 0.15, -3.8);
-    const inWalkS = box(122, 0.2, 1.2, unlocked ? "#cbd5e1" : "#334155", { rough: 0.78, shadow: false });
-    inWalkS.position.set(0, 0.15, 3.8);
-    dGrp.add(inRoad, inWalkN, inWalkS);
+    dGrp.add(inRoad);
+    [[-34.5, 47], [34.5, 47]].forEach(([wx, ww]) => {
+      const inWalkN = box(ww, 0.2, 1.15, unlocked ? "#cbd5e1" : "#334155", { rough: 0.78, shadow: false });
+      inWalkN.position.set(wx, 0.15, -3.8);
+      const inWalkS = box(ww, 0.2, 1.15, unlocked ? "#cbd5e1" : "#334155", { rough: 0.78, shadow: false });
+      inWalkS.position.set(wx, 0.15, 3.8);
+      dGrp.add(inWalkN, inWalkS);
+    });
     [-30, 0, 30].forEach((cx) => {
       const cross = box(4.8, 0.15, 66, unlocked ? "#27272a" : "#1e293b", { rough: 0.9, shadow: false });
       cross.position.set(cx, 0.135, 0);
       dGrp.add(cross);
     });
     if (unlocked) {
-      createRoundabout3D(dGrp, 0, 0, 3.6, cDef.wz > -40 ? "sea" : "gold");
-      [-46, -16, 16, 46].forEach((lx) => createDoubleBoulevardLamp3D(dGrp, lx, 0));
+      createRoundabout3D(dGrp, 0, 0, 2.55, cDef.wz > -40 ? "anchor" : "hazelnut", false);
+      createZebraCrosswalk3D(dGrp, -8.2, 0, true, 4.6);
+      createZebraCrosswalk3D(dGrp, 8.2, 0, true, 4.6);
+      [-44, -18, 18, 44].forEach((lx) => {
+        createDoubleBoulevardLamp3D(dGrp, lx, -4.1, false);
+      });
     }
 
-    // Doğal Coğrafi Etek: Sahil ilçelerine kumsal & iskele, iç/yayla ilçelerine yeşil yamaç ve mahalle evleri!
+    // Doğal Coğrafi Etek: Sahil ilçelerine kumsal & küçük iskele, iç/yayla ilçelerine ilçe tabanına taşmayan taş teraslı yamaç mahallesi!
     if (cDef.wz > -40) {
-      const coveSand = box(128, 0.14, 10.5, unlocked ? "#fde68a" : "#475569", { rough: 0.92, shadow: false });
-      coveSand.position.set(0, 0.03, 40.5);
+      const coveSand = box(124, 0.12, 9.5, unlocked ? "#fde68a" : "#475569", { rough: 0.92, shadow: false });
+      coveSand.position.set(0, 0.02, 40.2);
       dGrp.add(coveSand);
     } else {
-      [-38, 38].forEach((hx, hIdx) => {
-        const backMound = new THREE.Mesh(
-          new THREE.SphereGeometry(18, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2),
-          getMat(unlocked ? "#1f5a34" : "#1e293b", { rough: 0.94, shadow: false })
-        );
-        backMound.scale.set(1.25, 0.35, 0.65);
-        backMound.position.set(hx, -0.1, -46);
-        dGrp.add(backMound);
+      [-39, 39].forEach((hx, hIdx) => {
+        const tWall = box(36, 1.6, 12, unlocked ? "#475569" : "#1e293b", { rough: 0.9, shadow: false });
+        tWall.position.set(hx, 0.72, -43.5);
+        const tTop = box(35.4, 0.2, 11.4, unlocked ? "#1f5a34" : "#1e293b", { rough: 0.94, shadow: false });
+        tTop.position.set(hx, 1.56, -43.5);
+        dGrp.add(tWall, tTop);
         if (unlocked) {
-          createKaradenizHillHouse3D(dGrp, hx - 6, 0.4, -44, 2, hIdx === 0 ? "#fef3c7" : "#f8fafc", 0);
-          createKaradenizHillHouse3D(dGrp, hx + 6, 0.5, -45, 3, "#ffedd5", 0);
+          createKaradenizHillHouse3D(dGrp, hx - 8.5, 1.66, -43.5, 2, hIdx === 0 ? "#fef3c7" : "#f8fafc", 0);
+          createKaradenizHillHouse3D(dGrp, hx + 4.5, 1.66, -43.8, 3, "#ffedd5", 0);
+          createKaradenizSerender3D(dGrp, hx + 13.5, 1.66, -43.2);
         }
       });
     }
@@ -2764,17 +3277,17 @@ window.Engine3D = (function () {
   function buildStationScene(group, data, stMeta) {
     addCommonEnvironment(group, "station");
 
-    // 1. Yaya Kaldırımı, Beyaz Yaya Geçidi (Zebra) ve Giriş/Çıkış Yol Çizgileri!
-    const walkStrip = box(41.2, 0.13, 2.4, "#cbd5e1", { rough: 0.78, shadow: false });
-    walkStrip.position.set(0, 0.09, to3DZ(492));
+    // 1. Yaya Kaldırımı, Beyaz Yaya Geçidi (Zebra) ve Giriş/Çıkış Yol Çizgileri! (Market/Restoran/Motel ön cephesi y=474 ile servis bölmeleri y=460 arasındaki tam koridorda: y=468!)
+    const walkStrip = box(38.6, 0.12, 1.05, "#cbd5e1", { rough: 0.78, shadow: false });
+    walkStrip.position.set(0, 0.085, to3DZ(468));
     group.add(walkStrip);
 
     // Market / Restoran / Motel önü beyaz yaya geçidi çizgileri
     const zebraMat = getMat("#f8fafc", { rough: 0.5, shadow: false });
-    [-12, 0, 12].forEach((zx) => {
-      for (let s = -1.6; s <= 1.6; s += 0.8) {
-        const st = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.03, 1.8), zebraMat);
-        st.position.set(zx + s, 0.1, to3DZ(474));
+    [-13.1, -0.1, 13.0].forEach((zx) => {
+      for (let s = -1.0; s <= 1.0; s += 1.0) {
+        const st = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.03, 1.2), zebraMat);
+        st.position.set(zx + s, 0.095, to3DZ(454));
         group.add(st);
       }
     });
@@ -2830,8 +3343,8 @@ window.Engine3D = (function () {
 
     group.add(createStreetLamp3D(128, 93));
     group.add(createStreetLamp3D(382, 93));
-    group.add(createStreetLamp3D(120, 492));
-    group.add(createStreetLamp3D(360, 492));
+    group.add(createStreetLamp3D(34, 470));
+    group.add(createStreetLamp3D(446, 470));
 
     // 3. 3D Yakıt Silosu + Canlı Seviye Çubuğu
     const tankX = to3DX(stMeta.TANK_POS.x);
@@ -4467,21 +4980,22 @@ window.Engine3D = (function () {
     });
     goldRim.position.set(0, 0.05, 0);
 
-    const fountainBase = cyl(3.2, 3.6, 0.72, 18, "#f8fafc", { rough: 0.35 });
-    fountainBase.position.set(0, 0.52, 7.6);
-    const fountainWater = cyl(2.8, 2.8, 0.84, 18, "#38bdf8", { emissive: "#0ea5e9", emInt: 0.9, shadow: false });
-    fountainWater.position.set(0, 0.6, 7.6);
+    const fountainBase = cyl(2.6, 3.0, 0.68, 18, "#f8fafc", { rough: 0.35 });
+    fountainBase.position.set(0, 0.48, 9.6);
+    const fountainWater = cyl(2.2, 2.2, 0.8, 18, "#38bdf8", { emissive: "#0ea5e9", emInt: 0.9, shadow: false });
+    fountainWater.position.set(0, 0.56, 9.6);
     group.add(goldRim, plaza, drive, fountainBase, fountainWater);
 
-    if (placeSPBuilding(group, group, "metro_hall", 0, 0.24, -2.6, {
-      scale: 1.62,
-      heightMult: 1.24,
+    if (placeSPBuilding(group, group, "metro_hall", 0, 0.24, -4.2, {
+      scale: 1.56,
+      heightMult: 1.22,
       noBasePad: true,
       noTrees: true,
+      noLamp: true,
       signText: metroElected ? "T.C. BÜYÜKŞEHİR BELEDİYE SARAYI • MAKAMIN" : "T.C. BÜYÜKŞEHİR BELEDİYE SARAYI"
     })) {
       const dome = new THREE.Mesh(
-        new THREE.SphereGeometry(4.4, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+        new THREE.SphereGeometry(4.2, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2),
         getMat(metroElected ? "#facc15" : "#fde047", {
           emissive: "#eab308",
           emInt: metroElected ? 1.05 : 0.6,
@@ -4489,17 +5003,17 @@ window.Engine3D = (function () {
           rough: 0.18
         })
       );
-      dome.position.set(0, 12.1, -2.6);
+      dome.position.set(0, 11.9, -4.2);
       group.add(dome);
     } else {
       const mainPalace = box(25.6, 8.8, 10.8, "#0f172a");
-      mainPalace.position.set(0, 4.55, -3.4);
+      mainPalace.position.set(0, 4.55, -4.2);
       group.add(mainPalace);
     }
 
-    placeParkedVehicle(group, group, "mayor_suv", "#0f172a", 10.2, 0.24, 6.2, -Math.PI * 0.42);
-    placeParkedVehicle(group, group, "limo", "#0f172a", -10.2, 0.24, 6.2, Math.PI * 0.42);
-    group.add(createPalmTree(-15.5, -7.8, 1.05), createPalmTree(15.5, -7.8, 1.05));
+    placeParkedVehicle(group, group, "mayor_suv", "#0f172a", 12.6, 0.24, 8.4, -Math.PI * 0.42);
+    placeParkedVehicle(group, group, "limo", "#0f172a", -11.4, 0.24, 8.4, Math.PI * 0.42);
+    group.add(createPalmTree(-16.2, -8.2, 1.05), createPalmTree(16.2, -8.2, 1.05));
   }
 
   // =========================================================================
@@ -4606,12 +5120,18 @@ window.Engine3D = (function () {
     const pState = (emp.v24 && emp.v24.port) || {};
     const hasYacht = !!(emp.v16 && emp.v16.vipAssets && emp.v16.vipAssets.yacht);
 
-    // Ana Beton Liman Rıhtımı (Sahil yolundan denize uzanır!)
+    // Ana Beton Liman Rıhtımı + Kordon Yoluyla Bağlantılı Resmi Gümrük Giriş Asfaltı!
+    const portAccess = box(14.5, 0.22, 11.8, "#2b2f36", { rough: 0.88, shadow: false });
+    portAccess.position.set(0, 0.12, -19.2);
+    const portCurbL = box(0.45, 0.3, 11.6, "#facc15", { shadow: false });
+    portCurbL.position.set(-7.3, 0.2, -19.2);
+    const portCurbR = box(0.45, 0.3, 11.6, "#facc15", { shadow: false });
+    portCurbR.position.set(7.3, 0.2, -19.2);
     const pier = box(78, 1.3, 28, "#475569", { rough: 0.78 });
     pier.position.set(0, 0.45, -2);
     const pierEdge = box(78.4, 0.35, 0.85, "#facc15", { shadow: false });
     pierEdge.position.set(0, 1.12, 11.8);
-    group.add(pier, pierEdge);
+    group.add(portAccess, portCurbL, portCurbR, pier, pierEdge);
 
     // Kırmızı-Beyaz Deniz Feneri (Sağ Burun)
     const lhBase = cyl(1.6, 2.1, 9.5, 12, "#f8fafc", { rough: 0.4 });
@@ -4873,14 +5393,16 @@ window.Engine3D = (function () {
       if (landGroups[lid]) landGroups[lid].visible = isLandNear(lid);
     }
 
-    // Süzülen 3D Bulutlar
+    // Süzülen 3D Bulutlar (Yüksek Ufuk Seviyesinde — Binaları ve Kuşbakışı Haritayı Asla Kapatmaz!)
     for (let ci = 0; ci < cloudMeshes.length; ci++) {
       const cg = cloudMeshes[ci];
+      cg.visible = !isSkyOverview;
+      if (!cg.visible) continue;
       cg.position.x += cg.userData.speed * dt;
-      if (cg.position.x > 220) cg.position.x = -220;
+      if (cg.position.x > 260) cg.position.x = -260;
       if (ci === 0 && cg.userData.mat) {
         cg.userData.mat.color.setHex(n > 0.6 ? 0x64748b : sunset > 0.25 ? 0xfed7aa : 0xffffff);
-        cg.userData.mat.opacity = 0.34 + (1 - n) * 0.32;
+        cg.userData.mat.opacity = 0.28 + (1 - n) * 0.24;
       }
     }
 
@@ -5353,7 +5875,7 @@ window.Engine3D = (function () {
             major: true
           });
         } else {
-          pushLbl(lid, 240, 310, 6.2, { text: `🏞️ ${lDef.num}. ARSA (${lDef.deedCost.toLocaleString("tr-TR")}₺)`, bg: "#16a34a", brd: "#fef08a", major: true });
+          pushLbl(lid, 240, 310, 8.2, { text: `🏞️ ${lDef.num}. ARSA (${lDef.deedCost.toLocaleString("tr-TR")}₺)`, bg: "#16a34a", brd: "#fef08a", major: true });
         }
       }
     }
@@ -5501,7 +6023,7 @@ window.Engine3D = (function () {
       }
       if (stationNear) {
         overlayLabels.push({
-          wx: -140,
+          wx: -124,
           wz: -70,
           h: 4.6,
           text: v24.taxi && v24.taxi.unlocked ? `🚕 TAKSİ (${v24.taxi.fleetCount}/8)` : "🚕 TAKSİ DURAĞI",
@@ -5701,7 +6223,7 @@ window.Engine3D = (function () {
         const fb = fishingBoatMeshes[fi];
         fb.visible = fi < fbCount;
         if (fb.visible) {
-          fb.position.set(-76 - (fi % 3) * 11, Math.sin(nowMs * 0.004 + fi) * 0.14, 102 + Math.floor(fi / 3) * 10);
+          fb.position.set(-58 - (fi % 3) * 10.5, Math.sin(nowMs * 0.004 + fi) * 0.14, 96 + Math.floor(fi / 3) * 9.5);
         }
       }
 
@@ -5759,7 +6281,7 @@ window.Engine3D = (function () {
           overlayLabels.push({
             wx: LAND_LAYOUT.metro_hall.ox,
             wz: LAND_LAYOUT.metro_hall.oz,
-            h: 15.6,
+            h: 18.6,
             text: mayorObj.metroMayorElected ? "👑 BÜYÜKŞEHİR SARAYI • MAKAMIN ✓" : "👑 BÜYÜKŞEHİR BELEDİYESİ • Bşk. Kemal Soylu",
             bg: mayorObj.metroMayorElected ? "rgba(161, 98, 7, 0.95)" : "rgba(88, 28, 135, 0.94)",
             brd: "#fde047",
@@ -5807,7 +6329,7 @@ window.Engine3D = (function () {
             wx: cDef.wx,
             wz: cDef.wz,
             h: canUnlockAny ? 20 : 14,
-            text: canUnlockAny ? `🔓 ${cDef.emoji} ${cDef.num}. ${shortName} — DOKUN AÇ!` : `🔒 ${cDef.num}. ${shortName} (KİLİTLİ)`,
+            text: canUnlockAny ? `🔓 ${cDef.num}. ${shortName} • AÇ!` : `🔒 ${cDef.num}. ${shortName}`,
             bg: canUnlockAny ? "rgba(202, 138, 4, 0.96)" : "rgba(15, 23, 42, 0.9)",
             brd: canUnlockAny ? "#fef08a" : "#64748b",
             major: true,
@@ -5818,7 +6340,7 @@ window.Engine3D = (function () {
             wx: cDef.wx,
             wz: cDef.wz,
             h: 18,
-            text: doneDist ? `✅ ${cDef.emoji} ${cDef.num}. ${shortName} (8/8)` : `🏗️ ${cDef.emoji} ${cDef.num}. ${shortName} (${builtCnt}/8)`,
+            text: doneDist ? `✅ ${cDef.num}. ${shortName} (8/8)` : `🏗️ ${cDef.num}. ${shortName} (${builtCnt}/8)`,
             bg: doneDist ? "rgba(21, 128, 61, 0.95)" : "rgba(3, 105, 161, 0.95)",
             brd: doneDist ? "#4ade80" : "#bae6fd",
             major: true,
@@ -6040,7 +6562,7 @@ window.Engine3D = (function () {
         if (tb.visible) {
           const stB = s29.tourBoats[ti];
           tb.position.set(stB.wx, Math.sin(nowMs * 0.004 + ti) * 0.14, stB.wz);
-          tb.rotation.y = stB.dir > 0 ? 0 : Math.PI;
+          tb.rotation.y = stB.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
         }
       }
 
@@ -6155,11 +6677,24 @@ window.Engine3D = (function () {
       stepGroupSPControllers(healthNetGroup, dt, nowSec, isNightScene);
     }
 
-    // v27.0 + v34.0 SIFIR TAHSİSLİ ŞEKİL BAZLI ARAÇ HAVUZU (0 Mesh Yıkımı / 0 Bellek Sızıntısı!)
+    // v35.1 — Açık Deniz Beyaz Yelkenlileri Canlı Salınım & Süzülme!
+    for (let si = 0; si < sailboatMeshes.length; si++) {
+      const sb = sailboatMeshes[si];
+      const ud = sb.userData;
+      ud.baseX += ud.dir * ud.speed * dt;
+      if (ud.baseX > 310) ud.dir = -1;
+      if (ud.baseX < -310) ud.dir = 1;
+      sb.position.set(ud.baseX, Math.sin(nowMs * 0.0028 + ud.phase) * 0.14, ud.baseZ + Math.cos(nowMs * 0.0012 + ud.phase) * 1.8);
+      sb.rotation.y = ud.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+      sb.rotation.z = Math.sin(nowMs * 0.0024 + ud.phase) * 0.06;
+    }
+
+    // v27.0 + v34.0 + v35.1 SIFIR TAHSİSLİ ŞEKİL BAZLI ARAÇ HAVUZU (Kavşak Göbeklerinden Kavisli Dönüş Dahil!)
     const shapeUsed = {};
     const isNightVeh = n > 0.34 && !isSkyOverview;
     for (let i = 0; i < vehList.length; i++) {
       const v = vehList[i];
+      deflectVehicleAroundRoundabouts(v);
       const sh = v.shape || "sedan";
       if (!vehiclePools[sh]) vehiclePools[sh] = [];
       const pool = vehiclePools[sh];
@@ -6345,11 +6880,12 @@ window.Engine3D = (function () {
       overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       overlayCtx.clearRect(0, 0, cw, ch);
 
+      const placedPills = [];
       overlayLabels.forEach((lbl) => {
         if (isBirdseye && !lbl.provinceMajor) return;
         if (!isBirdseye && isSkyOverview && !lbl.major) return;
         const sc = worldPosToScreen(lbl.wx, lbl.h || 3, lbl.wz);
-        if (!sc.visible || sc.x < 2 || sc.x > cw - 2 || sc.y < 14 || sc.y > ch - 14) return;
+        if (!sc.visible || sc.x < 4 || sc.x > cw - 4 || sc.y < 42 || sc.y > ch - 22) return;
 
         if (lbl.pct !== undefined) {
           const bx = Math.max(26, Math.min(cw - 26, sc.x));
@@ -6363,19 +6899,45 @@ window.Engine3D = (function () {
           overlayCtx.fillStyle = lbl.barCol || "#4ade80";
           overlayCtx.fillRect(bx - 21, sc.y - 2.8, 42 * Math.max(0.03, lbl.pct), 5);
         } else {
-          overlayCtx.font = isBirdseye ? "900 10px sans-serif" : isSkyOverview ? "900 9px sans-serif" : "900 10px sans-serif";
-          const tw = overlayCtx.measureText(lbl.text).width + 13;
-          const dx = Math.max(tw / 2 + 5, Math.min(cw - tw / 2 - 5, sc.x));
+          overlayCtx.font = isBirdseye ? "900 9.5px sans-serif" : isSkyOverview ? "900 9px sans-serif" : "900 9.8px sans-serif";
+          const tw = overlayCtx.measureText(lbl.text).width + 12;
+          let dy = Math.max(46, Math.min(ch - 24, sc.y));
+          const minL = dy > ch - 145 ? 48 : 6;
+          const maxR = dy > 135 && dy < 405 ? cw - 68 : cw - 6;
+          if (maxR - minL < tw) return;
+          const dx = Math.max(minL + tw / 2, Math.min(maxR - tw / 2, sc.x));
+
+          // Üst üste binen etiketleri dikeyde otomatik ayır!
+          let collides = false;
+          const tryOffsets = [0, -21, 21, -42];
+          let resolvedY = dy;
+          for (let oi = 0; oi < tryOffsets.length; oi++) {
+            const candY = dy + tryOffsets[oi];
+            if (candY < 44 || candY > ch - 22) { collides = true; continue; }
+            collides = false;
+            for (let pi = 0; pi < placedPills.length; pi++) {
+              const p = placedPills[pi];
+              if (Math.abs(candY - p.y) < 19.5 && dx - tw / 2 < p.x2 + 4 && dx + tw / 2 > p.x1 - 4) {
+                collides = true;
+                break;
+              }
+            }
+            if (!collides) { resolvedY = candY; break; }
+          }
+          if (collides && !lbl.provinceMajor) return;
+          dy = resolvedY;
+          placedPills.push({ x1: dx - tw / 2, x2: dx + tw / 2, y: dy });
+
           overlayCtx.fillStyle = lbl.bg || "rgba(9, 13, 26, 0.88)";
           overlayCtx.strokeStyle = lbl.brd || "#facc15";
           overlayCtx.lineWidth = 1.5;
           overlayCtx.beginPath();
-          overlayCtx.roundRect(dx - tw / 2, sc.y - 10, tw, 19, 999);
+          overlayCtx.roundRect(dx - tw / 2, dy - 9.5, tw, 18.5, 999);
           overlayCtx.fill();
           overlayCtx.stroke();
           overlayCtx.fillStyle = "#ffffff";
           overlayCtx.textAlign = "center";
-          overlayCtx.fillText(lbl.text, dx, sc.y + 2.6);
+          overlayCtx.fillText(lbl.text, dx, dy + 2.5);
         }
       });
 

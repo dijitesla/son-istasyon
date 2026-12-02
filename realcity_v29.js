@@ -885,7 +885,7 @@ window.RealCityV29 = (function () {
 
     syncPool(liveGarbageTrucks, v29.municipal.garbageTrucks || 0, (i) => ({
       wx: 180 - i * 52,
-      wz: i % 2 === 0 ? -74.5 : -13.5,
+      wz: i % 2 === 0 ? -64.85 : 10.85,
       dir: i % 2 === 0 ? -1 : 1,
       speed: 16
     }));
@@ -897,7 +897,7 @@ window.RealCityV29 = (function () {
 
     syncPool(liveDeliveryVans, v29.deliveryAgency.vans || 0, (i) => ({
       wx: -150 + i * 48,
-      wz: i % 2 === 0 ? -13.2 : 59.5,
+      wz: i % 2 === 0 ? 10.85 : 74.8,
       dir: i % 2 === 0 ? 1 : -1,
       speed: 24
     }));
@@ -909,7 +909,7 @@ window.RealCityV29 = (function () {
 
     syncPool(liveTourBoats, v29.seaTour.boats || 0, (i) => ({
       wx: -95 + i * 55,
-      wz: 118 + (i % 2) * 8,
+      wz: 123 + (i % 2) * 8,
       dir: i % 2 === 0 ? 1 : -1,
       speed: 14
     }));
@@ -923,7 +923,7 @@ window.RealCityV29 = (function () {
     const coachCount = v29.otogar && v29.otogar.unlocked ? Math.max(1, v29.otogar.coaches || 0) : 0;
     syncPool(liveIntercityCoaches, coachCount, (i) => ({
       wx: -196 + i * 48,
-      wz: i % 2 === 0 ? -61.4 : -13.2,
+      wz: i % 2 === 0 ? -61.15 : 7.15,
       dir: i % 2 === 0 ? 1 : -1,
       speed: 25
     }));
@@ -936,7 +936,7 @@ window.RealCityV29 = (function () {
     const osbBuiltCount = v29.osbChain ? Object.values(v29.osbChain).filter(Boolean).length : 0;
     syncPool(liveOsbTrucks, osbBuiltCount, (i) => ({
       wx: -140 + i * 68,
-      wz: i % 2 === 0 ? 10.6 : -61.2,
+      wz: i % 2 === 0 ? 10.85 : -64.85,
       dir: i % 2 === 0 ? 1 : -1,
       speed: 20
     }));
@@ -949,7 +949,7 @@ window.RealCityV29 = (function () {
     const ambCount = Math.min(3, v29.municipal.healthNetLvl || 0);
     syncPool(liveHealthAmbulances, ambCount, (i) => ({
       wx: -135 + i * 74,
-      wz: i % 2 === 0 ? -74.2 : 10.6,
+      wz: i % 2 === 0 ? -61.15 : 7.15,
       dir: i % 2 === 0 ? 1 : -1,
       speed: 27
     }));
