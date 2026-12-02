@@ -764,6 +764,9 @@ window.CityV24 = (function () {
               ${partyCooldown > 0 ? `🥂 Davet (${Math.ceil(partyCooldown)}sn)` : "🥂 VIP Davet Ver (3.500₺)"}
             </button>
           </div>
+          <button id="v37DistEnterMansionBtn" class="v32-btn gold" style="margin-top:8px; width:100%;">
+            🚪 3B Malikane Salonuna Gir &amp; Tasarla ➔
+          </button>
         </div>
         ${upCards}
       `;
@@ -773,6 +776,15 @@ window.CityV24 = (function () {
         flyBtn.addEventListener("click", () => {
           document.getElementById("cityDistrictModal").classList.add("hidden");
           if (helpers.focusZone) helpers.focusZone("mansion");
+        });
+      }
+
+      const inMansBtn = document.getElementById("v37DistEnterMansionBtn");
+      if (inMansBtn && window.LivingCityV37) {
+        inMansBtn.addEventListener("click", () => {
+          const dm = document.getElementById("cityDistrictModal");
+          if (dm) dm.classList.add("hidden");
+          window.LivingCityV37.enterInterior("mansion_lounge", data, helpers);
         });
       }
 

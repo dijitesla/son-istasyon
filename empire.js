@@ -243,6 +243,7 @@ window.EmpireSystem = (function () {
       v24: window.CityV24 ? window.CityV24.createDefaultV24() : null,
       v28: window.MetropolisV28 ? window.MetropolisV28.createDefaultV28() : null,
       v29: window.RealCityV29 ? window.RealCityV29.createDefaultV29() : null,
+      v37: window.LivingCityV37 ? window.LivingCityV37.createDefaultV37() : null,
 
       // Çok Kaynaklı Şahsi Maaş Sistemi!
       personalCash: 0,
@@ -321,6 +322,9 @@ window.EmpireSystem = (function () {
     }
     if (window.RealCityV29) {
       out.v29 = window.RealCityV29.mergeV29(saved.v29);
+    }
+    if (window.LivingCityV37) {
+      out.v37 = window.LivingCityV37.mergeV37(saved.v37);
     }
 
     out.electronics = Object.assign({}, saved.electronics || {});
@@ -1977,6 +1981,28 @@ window.EmpireSystem = (function () {
     };
     const cfg = listMap[currentCityTab] || listMap.electronics;
     body.innerHTML = "";
+
+    if (window.LivingCityV37 && (currentCityTab === "properties" || currentCityTab === "cars")) {
+      const roomBanner = document.createElement("div");
+      roomBanner.style.marginBottom = "10px";
+      const isMans = currentCityTab === "properties";
+      roomBanner.innerHTML = `
+        <button id="${isMans ? "v37CityEnterMansionBtn" : "v37CityEnterShowroomBtn"}" class="v32-btn gold" style="width:100%;">
+          ${isMans ? "🚪 3B Malikane Salonuna Gir &amp; Tasarla ➔" : "🚪 3B Koleksiyon Oto Galerime Gir &amp; İncele ➔"}
+        </button>
+      `;
+      body.appendChild(roomBanner);
+      const enterBtn = roomBanner.querySelector("button");
+      if (enterBtn) {
+        enterBtn.addEventListener("click", () => {
+          ["cityModal", "quickMenuModal"].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.classList.add("hidden");
+          });
+          window.LivingCityV37.enterInterior(isMans ? "mansion_lounge" : "car_showroom", data, helpers);
+        });
+      }
+    }
 
     cfg.items.forEach((it) => {
       const isOwned = !!cfg.owned[it.key];

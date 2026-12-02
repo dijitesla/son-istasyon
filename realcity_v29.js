@@ -376,7 +376,8 @@ window.RealCityV29 = (function () {
     const v28 = data.empire && data.empire.v28;
     const elected = !!(v28 && v28.mayor && v28.mayor.elected);
     const lands = getOwnedLandCount(data);
-    const dayOk = (data.dayNumber || 1) >= 8 || lands >= 4;
+    const sched = window.LivingCityV37 ? window.LivingCityV37.getElectionSchedule(data) : null;
+    const dayOk = sched ? sched.canTriggerBallotNow : ((data.dayNumber || 1) >= 8 || lands >= 4);
     const repOk = (data.reputation || 50) >= 75;
     const monOk = !!(v28 && v28.monuments && Object.values(v28.monuments).some(Boolean));
     const sup = Math.min(96, Math.max(5, Math.round(v29.publicSupport || 14)));
@@ -392,6 +393,9 @@ window.RealCityV29 = (function () {
       monOk,
       supOk,
       lands,
+      nextElectionDay: sched ? sched.nextElectionDay : 60,
+      daysLeft: sched ? sched.daysLeft : 0,
+      electionPeriod: sched ? sched.periodDays : 60,
       canRun: !elected && dayOk && repOk && monOk && supOk,
       campaignCost: 75000
     };
@@ -2179,6 +2183,9 @@ window.RealCityV29 = (function () {
           <div style="display:flex; flex-wrap:wrap; gap:5px;">
             ${CAR_NEON_COLORS.map((nc) => `<button class="sal-btn rc29-neon-btn ${v29.bossStyle.neon === nc.key ? "active" : ""}" data-nc="${nc.key}" style="font-size:11px; padding:4px 8px;">${nc.label}</button>`).join("")}
           </div>
+          <button id="v37RcEnterShowroomBtn" class="v32-btn gold" style="margin-top:8px; width:100%;">
+            🚪 3B Koleksiyon Oto Galerime Gir &amp; 360° İncele ➔
+          </button>
         </div>
 
         <div class="v32-sec-hdr" style="display:flex; justify-content:space-between; align-items:center;">
@@ -2257,6 +2264,14 @@ window.RealCityV29 = (function () {
           renderRealCityModal(data, helpers);
         });
       });
+      const show3dBtn = document.getElementById("v37RcEnterShowroomBtn");
+      if (show3dBtn && window.LivingCityV37) {
+        show3dBtn.addEventListener("click", () => {
+          const rm = document.getElementById("realCityModal");
+          if (rm) rm.classList.add("hidden");
+          window.LivingCityV37.enterInterior("car_showroom", data, helpers);
+        });
+      }
       const refBtn = document.getElementById("rc29RefreshUsedCars");
       if (refBtn && v28 && window.MetropolisV28 && window.MetropolisV28.refreshCarLot) {
         refBtn.addEventListener("click", () => {
@@ -2345,6 +2360,12 @@ window.RealCityV29 = (function () {
       return;
     }
 
+    // SEKME: 🥜 KARADENİZ ÜRÜN & İHRACAT BORSASI (Fındık, Çay, Balık — v37.0!)
+    if (currentRcTab === "commodities" && window.LivingCityV37) {
+      window.LivingCityV37.renderCommoditiesTabInto(body, data, helpers, () => renderRealCityModal(data, helpers));
+      return;
+    }
+
     // Eski kısayol uyumluluğu: "civic" çağrılırsa ortak belediye panelini çiz
     if (currentRcTab === "civic") {
       renderCivicServicesInto(body, data, helpers, () => renderRealCityModal(data, helpers));
@@ -2428,6 +2449,24 @@ window.RealCityV29 = (function () {
         disabled: nightMarketTimer > 0,
         btnText: nightMarketTimer > 0 ? `Meydanda Açık (${Math.ceil(nightMarketTimer)}sn)` : "Pazarı Kur • 3.200 ₺"
       })}
+      ${
+        data.empire && data.empire.v37 && Array.isArray(data.empire.v37.newsHistory)
+          ? `
+            <div class="v32-sec-hdr">📺 KARADENİZ ANA HABER BÜLTEN ARŞİVİ</div>
+            <div class="rep-section" style="border-color:#ef4444;">
+              ${data.empire.v37.newsHistory
+                .slice(0, 5)
+                .map(
+                  (nh) =>
+                    `<div style="font-size:11.5px; color:#e2e8f0; padding:4px 0; border-bottom:1px solid rgba(51,65,85,0.5);">
+                      <strong style="color:#fda4af;">[Gün ${nh.day} • ${nh.tag}]</strong> ${nh.text}
+                    </div>`
+                )
+                .join("")}
+            </div>
+          `
+          : ""
+      }
     `;
 
     body.querySelectorAll(".rc29-tv-opt").forEach((btn) => {

@@ -518,6 +518,8 @@ window.MetropolisV28 = (function () {
     const repOk = (data.reputation || 50) >= 88;
     const distOk = unlockedOther >= 3;
     const supOk = provSupport >= 51;
+    const sched = window.LivingCityV37 ? window.LivingCityV37.getElectionSchedule(data) : null;
+    const ballotOk = sched ? sched.canTriggerBallotNow : true;
     return {
       districtMayor,
       metroElected,
@@ -529,7 +531,10 @@ window.MetropolisV28 = (function () {
       distOk,
       repOk,
       supOk,
-      canRunMetro: !metroElected && districtMayor && distOk && repOk && supOk,
+      ballotOk,
+      nextElectionDay: sched ? sched.nextElectionDay : 60,
+      daysLeft: sched ? sched.daysLeft : 0,
+      canRunMetro: !metroElected && districtMayor && distOk && repOk && supOk && ballotOk,
       campaignCost: 250000
     };
   }
@@ -1697,6 +1702,8 @@ window.MetropolisV28 = (function () {
                       ? `👑 Büyükşehir Seçimine Gir & +350.000 ₺ Hazine Devral (${metroSt.campaignCost.toLocaleString("tr-TR")} ₺)`
                       : !metroSt.districtMayor
                       ? "🔒 Önce Merkez İlçe Belediye Başkanı Olmalısın"
+                      : !metroSt.ballotOk
+                      ? `⏳ 60 Günlük Sandık Bekleniyor (${metroSt.daysLeft} Gün Kaldı)`
                       : "🔒 Komşu İlçeleri Açıp İl Geneli Oyunu %51'e Çıkar"
                   }
                 </button>
@@ -1710,6 +1717,8 @@ window.MetropolisV28 = (function () {
               `
           }
         </div>
+
+        ${window.LivingCityV37 ? window.LivingCityV37.renderElectionAtlasSection(data, helpers, () => renderMetropolisModal(data, helpers)) : ""}
 
         <div class="v32-sec-hdr">🚇 11 İLÇE BÜYÜKŞEHİR MEGA PROJELERİ</div>
         ${megaCardsHtml}
@@ -1731,6 +1740,14 @@ window.MetropolisV28 = (function () {
             }
             data.reputation = 100;
             addHeadline(v28, `📰 TARİHİ ZAFER: ${brand} Patronu 11 İlçenin 👑 BÜYÜKŞEHİR BELEDİYE BAŞKANI seçildi!`);
+            if (window.LivingCityV37) {
+              window.LivingCityV37.pushBreakingNews(
+                data,
+                "BÜYÜKŞEHİR ZAFERİ!",
+                `${brand} Patronu 11 ilçede %${metroSt.provSupport} oyla Büyükşehir Belediye Başkanı seçildi!`,
+                true
+              );
+            }
             helpers.sfx.stadiumGoal();
             helpers.showToast("👑 BÜYÜKŞEHİR BELEDİYE BAŞKANI OLDUN! Saray ve +350.000 ₺ Büyükşehir Hazinesi devralındı!");
             helpers.saveGame();
@@ -1757,6 +1774,9 @@ window.MetropolisV28 = (function () {
           });
         });
       });
+      if (window.LivingCityV37) {
+        window.LivingCityV37.bindElectionAtlasEvents(body, data, helpers, () => renderMetropolisModal(data, helpers));
+      }
       return;
     }
 
@@ -1844,13 +1864,19 @@ window.MetropolisV28 = (function () {
               <div style="width:${mStatus.rivalSupport}%; background:#ef4444;"></div>
             </div>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; font-size:11px; font-weight:800; margin-bottom:8px;">
-              <span style="color:${mStatus.dayOk ? "#4ade80" : "#fca5a5"};">${mStatus.dayOk ? "✅" : "⏳"} Gün 8+ / 4 Arazi</span>
+              <span style="color:${mStatus.dayOk ? "#4ade80" : "#fca5a5"};">${mStatus.dayOk ? "✅" : "⏳"} ${window.LivingCityV37 ? (mStatus.daysLeft === 0 ? "60. Gün Sandığı Hazır" : `60. Gün Seçimi (${mStatus.daysLeft}g)`) : "Gün 8+ / 4 Arazi"}</span>
               <span style="color:${mStatus.repOk ? "#4ade80" : "#fca5a5"};">${mStatus.repOk ? "✅" : "⏳"} İtibar ≥ 75 (${Math.round(data.reputation || 50)})</span>
               <span style="color:${mStatus.monOk ? "#4ade80" : "#fca5a5"};">${mStatus.monOk ? "✅" : "⏳"} 1 Şehir Eseri</span>
               <span style="color:${mStatus.supOk ? "#4ade80" : "#fca5a5"};">${mStatus.supOk ? "✅" : "⏳"} İlçe Oyu ≥ %51</span>
             </div>
             <button id="m28RunMayorBtn" class="v32-btn ${mStatus.canRun ? "gold" : "locked"}" ${mStatus.canRun ? "" : "disabled"}>
-              ${mStatus.canRun ? `🗳️ Merkez İlçe Seçimine Gir & ${Math.round(m.budget || 72000).toLocaleString("tr-TR")} ₺ Hazineyi Devral (${mStatus.campaignCost.toLocaleString("tr-TR")} ₺)` : "🔒 Önce 4 Adaylık Şartını Tamamla"}
+              ${
+                mStatus.canRun
+                  ? `🗳️ Merkez İlçe Seçimine Gir & ${Math.round(m.budget || 72000).toLocaleString("tr-TR")} ₺ Hazineyi Devral (${mStatus.campaignCost.toLocaleString("tr-TR")} ₺)`
+                  : !mStatus.dayOk && window.LivingCityV37
+                  ? `⏳ 60 Günlük Seçim Sandığına ${mStatus.daysLeft} Gün Kaldı (Gün ${mStatus.nextElectionDay})`
+                  : "🔒 Önce 4 Adaylık Şartını Tamamla"
+              }
             </button>
             <button id="m28SwitchToMetroHallBtn" class="sal-btn" style="width:100%; margin-top:6px; font-size:11px; border-color:#facc15; color:#fde047;">
               👑 Büyükşehir Belediye Sarayı Makamına Göz At ➔
@@ -1930,6 +1956,7 @@ window.MetropolisV28 = (function () {
 
       body.innerHTML = `
         ${mayorTopHtml}
+        ${window.LivingCityV37 ? window.LivingCityV37.renderElectionAtlasSection(data, helpers, () => renderMetropolisModal(data, helpers)) : ""}
 
         <div class="v32-sec-hdr">🎪 ŞEHİR MEYDANI DEV EKRAN &amp; ETKİNLİKLER</div>
         ${card({
@@ -1977,6 +2004,14 @@ window.MetropolisV28 = (function () {
             }
             data.reputation = 100;
             addHeadline(v28, `📰 SEÇİM ZAFERİ: ${brand} Patronu 1. İlçe Belediye Başkanı seçildi!`);
+            if (window.LivingCityV37) {
+              window.LivingCityV37.pushBreakingNews(
+                data,
+                "İLÇE SEÇİM ZAFERİ!",
+                `${brand} Patronu %${mStatus.support} oyla Merkez İlçe Belediye Başkanı seçildi!`,
+                true
+              );
+            }
             helpers.sfx.stadiumGoal();
             helpers.showToast("🏛️ 1. İLÇE BELEDİYE BAŞKANI SEÇİLDİN! Artık komşu ilçelerde tanınıp Büyükşehir'e yürüyebilirsin!");
             helpers.saveGame();
@@ -1996,6 +2031,14 @@ window.MetropolisV28 = (function () {
             }
             data.reputation = 100;
             addHeadline(v28, `📰 TARİHİ ZAFER: ${brand} Patronu 11 İlçenin 👑 BÜYÜKŞEHİR BELEDİYE BAŞKANI seçildi!`);
+            if (window.LivingCityV37) {
+              window.LivingCityV37.pushBreakingNews(
+                data,
+                "BÜYÜKŞEHİR ZAFERİ!",
+                `${brand} Patronu 11 ilçede %${metroSt.provSupport} oyla Büyükşehir Belediye Başkanı seçildi!`,
+                true
+              );
+            }
             helpers.sfx.stadiumGoal();
             helpers.showToast("👑 BÜYÜKŞEHİR BELEDİYE BAŞKANI OLDUN! +350.000 ₺ Büyükşehir Hazinesi ve 11 İlçe Mega Projeleri açıldı!");
             helpers.saveGame();
@@ -2159,6 +2202,9 @@ window.MetropolisV28 = (function () {
           });
         });
       });
+      if (window.LivingCityV37) {
+        window.LivingCityV37.bindElectionAtlasEvents(body, data, helpers, () => renderMetropolisModal(data, helpers));
+      }
       return;
     }
 

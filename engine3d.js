@@ -170,6 +170,13 @@ window.Engine3D = (function () {
   const districtUnlockHalos = {};
   const provinceCars = [];
   const worldSPControllers = [];
+  let liveEventGroup = null;
+  let currentEventKind = "";
+  let campaignBusMesh = null;
+  let interiorGroup = null;
+  let activeInteriorRoom = null;
+  const interiorTurntables = [];
+  const savedExteriorCam = { yaw: 0.46, pitch: 0.68, zoom: 1.0, panX: -112, panZ: -36 };
 
   function registerSPController(rootGrp, modelObj) {
     if (!modelObj || !modelObj.userData || typeof modelObj.userData.update !== "function") return modelObj;
@@ -660,6 +667,12 @@ window.Engine3D = (function () {
     scene.add(staticLandGroup);
     scene.add(dynamicGroup);
     scene.add(weatherGroup);
+    liveEventGroup = new THREE.Group();
+    liveEventGroup.visible = false;
+    scene.add(liveEventGroup);
+    interiorGroup = new THREE.Group();
+    interiorGroup.visible = false;
+    scene.add(interiorGroup);
 
     // v26.0 Gökyüzünde Yumuşak Süzülen 3D Bulut Kümeleri
     const cloudMat = new THREE.MeshStandardMaterial({
@@ -805,8 +818,22 @@ window.Engine3D = (function () {
 
   function screenToWorldHit(clientX, clientY) {
     if (!ready || !canvasEl) return { landId: "station", x: 240, y: 310 };
+    if (activeInteriorRoom) return { interior: activeInteriorRoom, landId: null, x: 240, y: 310 };
     const hit = new THREE.Vector3();
     if (intersectGround(clientX, clientY, hit)) {
+      // 0) Harita üstü canlı 3B şehir olayına dokunuldu mu? (Kaza, Yangın, Fırtına Teknesi, Şenlik)
+      const activeEv = window.LivingCityV37 && window.LivingCityV37.getActiveMapEvent ? window.LivingCityV37.getActiveMapEvent() : null;
+      if (activeEv && Math.hypot(hit.x - activeEv.wx, hit.z - activeEv.wz) <= 18.5) {
+        return {
+          liveEvent: true,
+          landId: null,
+          x: 240,
+          y: 310,
+          wx: hit.x,
+          wz: hit.z
+        };
+      }
+
       // 1) Önce 10 Komşu İlçeden birinin sınırlarına dokunuldu mu kontrol et!
       if (window.MetropolisV28 && Array.isArray(window.MetropolisV28.SURROUNDING_CITIES)) {
         const cities = window.MetropolisV28.SURROUNDING_CITIES;
@@ -1082,6 +1109,354 @@ window.Engine3D = (function () {
       targetZoom = 1.0;
     }
     return streetModeOn;
+  }
+
+  // =========================================================================
+  // 🚪 v37.0 — 3B İÇ MEKAN ODALARI & CANLI HARİTA OLAY SAHNELERİ (SIFIR PointLight!)
+  // =========================================================================
+  function createCoastalWindowTexture() {
+    if (texCache.v37_coastal_win) return texCache.v37_coastal_win;
+    const c = document.createElement("canvas");
+    c.width = 512;
+    c.height = 256;
+    const g = c.getContext("2d");
+    const sky = g.createLinearGradient(0, 0, 0, 145);
+    sky.addColorStop(0, "#38bdf8");
+    sky.addColorStop(1, "#bae6fd");
+    g.fillStyle = sky;
+    g.fillRect(0, 0, 512, 145);
+    // Güneş & Boztepe yamaç silüeti
+    g.fillStyle = "#fde047";
+    g.beginPath();
+    g.arc(410, 52, 26, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#15803d";
+    g.beginPath();
+    g.moveTo(0, 145);
+    g.quadraticCurveTo(110, 78, 250, 140);
+    g.quadraticCurveTo(380, 88, 512, 138);
+    g.lineTo(512, 145);
+    g.closePath();
+    g.fill();
+    // Karadeniz turkuaz denizi
+    const sea = g.createLinearGradient(0, 145, 0, 256);
+    sea.addColorStop(0, "#0284c7");
+    sea.addColorStop(1, "#0f172a");
+    g.fillStyle = sea;
+    g.fillRect(0, 145, 512, 111);
+    g.fillStyle = "rgba(255,255,255,0.45)";
+    for (let i = 0; i < 16; i++) {
+      g.fillRect(28 + (i * 31) % 450, 158 + (i * 13) % 80, 26, 2);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+    texCache.v37_coastal_win = tex;
+    return tex;
+  }
+
+  function buildInterior3DRoom(grp, roomKey, data) {
+    clearGroup(grp);
+    interiorTurntables.length = 0;
+    const L37 = window.LivingCityV37;
+    const v37 = L37 && data ? L37.ensureV37(data) : { interior: { mayorDesk: "walnut", mayorCarpet: "crimson", mansionStyle: "modern" } };
+    const winTex = createCoastalWindowTexture();
+
+    if (roomKey === "mayor_office") {
+      const deskDef = (L37 && L37.INTERIOR_THEMES.mayorDesk.find((x) => x.key === v37.interior.mayorDesk)) || { deskCol: "#5c2d16", trimCol: "#d97706" };
+      const carpDef = (L37 && L37.INTERIOR_THEMES.mayorCarpet.find((x) => x.key === v37.interior.mayorCarpet)) || { col: "#881337" };
+
+      // Ahşap parke zemin & duvarlar
+      const floor = new THREE.Mesh(getBoxGeo(26, 0.4, 20), getMat("#78350f", { rough: 0.45, metal: 0.12 }));
+      floor.position.set(0, -0.2, 0);
+      grp.add(floor);
+      const carpetBorder = new THREE.Mesh(getBoxGeo(14.6, 0.06, 11.6), getMat("#facc15", { rough: 0.5 }));
+      carpetBorder.position.set(0, 0.03, 0.5);
+      grp.add(carpetBorder);
+      const carpet = new THREE.Mesh(getBoxGeo(14.0, 0.08, 11.0), getMat(carpDef.col, { rough: 0.85 }));
+      carpet.position.set(0, 0.05, 0.5);
+      grp.add(carpet);
+
+      const backWall = new THREE.Mesh(getBoxGeo(26, 9.5, 0.5), getMat("#f8fafc", { rough: 0.75 }));
+      backWall.position.set(0, 4.75, -10);
+      grp.add(backWall);
+      const wainscot = new THREE.Mesh(getBoxGeo(25.8, 3.2, 0.6), getMat("#451a03", { rough: 0.55 }));
+      wainscot.position.set(0, 1.6, -9.9);
+      grp.add(wainscot);
+      const leftWall = new THREE.Mesh(getBoxGeo(0.5, 9.5, 20), getMat("#f1f5f9", { rough: 0.78 }));
+      leftWall.position.set(-13, 4.75, 0);
+      grp.add(leftWall);
+      const rightWall = new THREE.Mesh(getBoxGeo(0.5, 9.5, 20), getMat("#f1f5f9", { rough: 0.78 }));
+      rightWall.position.set(13, 4.75, 0);
+      grp.add(rightWall);
+
+      // Panoramik Karadeniz & Boztepe Penceresi + Resmi Makam Tabelası
+      const winFrame = new THREE.Mesh(getBoxGeo(11.6, 4.4, 0.25), getMat("#1e293b", { rough: 0.4 }));
+      winFrame.position.set(0, 5.5, -9.7);
+      grp.add(winFrame);
+      const winPane = new THREE.Mesh(
+        getBoxGeo(11.0, 3.9, 0.3),
+        new THREE.MeshStandardMaterial({ map: winTex, emissive: 0x38bdf8, emissiveIntensity: 0.28, roughness: 0.25 })
+      );
+      winPane.position.set(0, 5.5, -9.66);
+      grp.add(winPane);
+
+      const plaqueTex = createSignTexture("🏛️ T.C. BELEDİYE BAŞKANLIĞI MAKAMI", "#1e293b", "#fde047", "#facc15");
+      const plaque = new THREE.Mesh(
+        getBoxGeo(7.6, 1.25, 0.18),
+        new THREE.MeshStandardMaterial({ map: plaqueTex, emissive: 0xfacc15, emissiveIntensity: 0.18, roughness: 0.35 })
+      );
+      plaque.position.set(0, 8.35, -9.68);
+      grp.add(plaque);
+
+      // Türk Bayrağı (Sol) & Belediye Flaması (Sağ)
+      [-4.8, 4.8].forEach((fx, idx) => {
+        const pole = new THREE.Mesh(getCylGeo(0.08, 0.1, 6.2, 10), getMat("#facc15", { rough: 0.25, metal: 0.8 }));
+        pole.position.set(fx, 3.1, -7.2);
+        grp.add(pole);
+        const flagCol = idx === 0 ? "#dc2626" : "#0284c7";
+        const cloth = new THREE.Mesh(getBoxGeo(1.35, 2.2, 0.14), getMat(flagCol, { rough: 0.65, emissive: flagCol, emInt: 0.15 }));
+        cloth.position.set(fx + (idx === 0 ? 0.55 : -0.55), 4.6, -7.2);
+        grp.add(cloth);
+      });
+
+      // Özelleştirilebilir 3B Başkanlık Makam Masası & Deri Koltuk
+      const deskTop = new THREE.Mesh(getBoxGeo(6.4, 0.36, 2.7), getMat(deskDef.deskCol, { rough: 0.3, metal: 0.18 }));
+      deskTop.position.set(0, 1.75, -3.2);
+      grp.add(deskTop);
+      const deskFront = new THREE.Mesh(getBoxGeo(6.1, 1.65, 2.3), getMat(deskDef.deskCol, { rough: 0.4 }));
+      deskFront.position.set(0, 0.85, -3.2);
+      grp.add(deskFront);
+      const deskTrim = new THREE.Mesh(getBoxGeo(6.25, 0.22, 2.42), getMat(deskDef.trimCol, { rough: 0.25, metal: 0.75, emissive: deskDef.trimCol, emInt: 0.22 }));
+      deskTrim.position.set(0, 1.35, -3.2);
+      grp.add(deskTrim);
+
+      const chairBack = new THREE.Mesh(getBoxGeo(1.65, 2.6, 0.35), getMat("#1e293b", { rough: 0.5 }));
+      chairBack.position.set(0, 2.1, -5.35);
+      grp.add(chairBack);
+      const chairSeat = new THREE.Mesh(getBoxGeo(1.65, 0.35, 1.5), getMat("#1e293b", { rough: 0.5 }));
+      chairSeat.position.set(0, 1.0, -4.75);
+      grp.add(chairSeat);
+
+      // Misafir Koltukları & 3B Şehir Maketi Masası
+      [-2.1, 2.1].forEach((gx) => {
+        const gSeat = new THREE.Mesh(getBoxGeo(1.5, 0.9, 1.4), getMat("#334155", { rough: 0.6 }));
+        gSeat.position.set(gx, 0.55, -0.4);
+        grp.add(gSeat);
+      });
+
+      const modelTable = new THREE.Mesh(getBoxGeo(4.4, 1.1, 3.2), getMat("#e2e8f0", { rough: 0.35 }));
+      modelTable.position.set(8.2, 0.55, 1.6);
+      grp.add(modelTable);
+      const miniSea = new THREE.Mesh(getBoxGeo(4.0, 0.08, 1.0), getMat("#0284c7", { emissive: "#0ea5e9", emInt: 0.35 }));
+      miniSea.position.set(8.2, 1.14, 2.55);
+      grp.add(miniSea);
+      for (let bi = 0; bi < 6; bi++) {
+        const mh = 0.55 + (bi % 3) * 0.45;
+        const mb = new THREE.Mesh(getBoxGeo(0.45, mh, 0.45), getMat(bi % 2 === 0 ? "#38bdf8" : "#facc15", { rough: 0.3 }));
+        mb.position.set(6.8 + bi * 0.56, 1.12 + mh / 2, 1.35);
+        grp.add(mb);
+      }
+
+      // Sol Duvar Kitaplık
+      const shelf = new THREE.Mesh(getBoxGeo(0.9, 5.6, 8.4), getMat("#451a03", { rough: 0.55 }));
+      shelf.position.set(-12.2, 2.8, -1.0);
+      grp.add(shelf);
+    } else if (roomKey === "mansion_lounge") {
+      const mDef = (L37 && L37.INTERIOR_THEMES.mansionStyle.find((x) => x.key === v37.interior.mansionStyle)) || { wallCol: "#e2e8f0", sofaCol: "#1e3a8a" };
+
+      const floor = new THREE.Mesh(getBoxGeo(28, 0.4, 22), getMat("#f8fafc", { rough: 0.22, metal: 0.15 }));
+      floor.position.set(0, -0.2, 0);
+      grp.add(floor);
+      const backWall = new THREE.Mesh(getBoxGeo(28, 9.5, 0.45), getMat(mDef.wallCol, { rough: 0.65 }));
+      backWall.position.set(0, 4.75, -11);
+      grp.add(backWall);
+      const leftWall = new THREE.Mesh(getBoxGeo(0.45, 9.5, 22), getMat(mDef.wallCol, { rough: 0.65 }));
+      leftWall.position.set(-14, 4.75, 0);
+      grp.add(leftWall);
+      const rightWall = new THREE.Mesh(getBoxGeo(0.45, 9.5, 22), getMat(mDef.wallCol, { rough: 0.65 }));
+      rightWall.position.set(14, 4.75, 0);
+      grp.add(rightWall);
+
+      // Panoramik Boğaz/Karadeniz Cam Cephe & Sonsuzluk Havuzu Terası
+      const glassView = new THREE.Mesh(
+        getBoxGeo(18.5, 6.2, 0.28),
+        new THREE.MeshStandardMaterial({ map: winTex, emissive: 0x38bdf8, emissiveIntensity: 0.34, roughness: 0.18 })
+      );
+      glassView.position.set(0, 4.4, -10.72);
+      grp.add(glassView);
+
+      const poolGlow = new THREE.Mesh(getBoxGeo(16, 0.12, 3.2), getMat("#06b6d4", { emissive: "#22d3ee", emInt: 0.55, rough: 0.15 }));
+      poolGlow.position.set(0, 0.06, -8.4);
+      grp.add(poolGlow);
+
+      // L-Koltuk Takımı & Mermer Sehpa
+      const sofaMain = new THREE.Mesh(getBoxGeo(8.2, 1.15, 2.4), getMat(mDef.sofaCol, { rough: 0.72 }));
+      sofaMain.position.set(-0.5, 0.6, 1.8);
+      grp.add(sofaMain);
+      const sofaSide = new THREE.Mesh(getBoxGeo(2.4, 1.15, 5.4), getMat(mDef.sofaCol, { rough: 0.72 }));
+      sofaSide.position.set(-3.4, 0.6, -0.6);
+      grp.add(sofaSide);
+      const table = new THREE.Mesh(getBoxGeo(3.8, 0.55, 2.1), getMat("#fde68a", { rough: 0.25, metal: 0.3 }));
+      table.position.set(0.6, 0.3, -1.1);
+      grp.add(table);
+
+      // Modern Şömine (Sol) & 85" 4K OLED TV (Sağ)
+      const hearth = new THREE.Mesh(getBoxGeo(1.2, 4.8, 4.6), getMat("#1e293b", { rough: 0.5 }));
+      hearth.position.set(-13.2, 2.4, -1.0);
+      grp.add(hearth);
+      const flame = new THREE.Mesh(getBoxGeo(0.35, 1.2, 2.6), getMat("#f97316", { emissive: "#fb923c", emInt: 0.95 }));
+      flame.position.set(-12.55, 1.4, -1.0);
+      grp.add(flame);
+
+      const tvScreen = new THREE.Mesh(getBoxGeo(0.25, 3.2, 5.8), getMat("#0ea5e9", { emissive: "#38bdf8", emInt: 0.55, rough: 0.2 }));
+      tvScreen.position.set(13.6, 3.8, -0.5);
+      grp.add(tvScreen);
+    } else if (roomKey === "car_showroom") {
+      const floor = new THREE.Mesh(getBoxGeo(34, 0.4, 24), getMat("#0f172a", { rough: 0.24, metal: 0.35 }));
+      floor.position.set(0, -0.2, 0);
+      grp.add(floor);
+      const backWall = new THREE.Mesh(getBoxGeo(34, 9.5, 0.5), getMat("#1e293b", { rough: 0.5 }));
+      backWall.position.set(0, 4.75, -12);
+      grp.add(backWall);
+      const signTex = createSignTexture("🏎️ PATRON 3B KOLEKSİYON OTO GALERİSİ", "#090d1a", "#fde047", "#38bdf8");
+      const signBoard = new THREE.Mesh(
+        getBoxGeo(14.5, 2.1, 0.25),
+        new THREE.MeshStandardMaterial({ map: signTex, emissive: 0xfacc15, emissiveIntensity: 0.24, roughness: 0.3 })
+      );
+      signBoard.position.set(0, 6.8, -11.65);
+      grp.add(signBoard);
+
+      const empCars = (data && data.empire && data.empire.cars) || {};
+      const v29 = data && data.empire && data.empire.v29;
+      const bossCol = (v29 && v29.bossStyle && v29.bossStyle.carColor) || "#dc2626";
+      const slots = [
+        { key: "hatchback", shape: "hatch", col: "#38bdf8", x: -10.2, z: -2.8 },
+        { key: "sedan_lux", shape: "sedan", col: "#f8fafc", x: -3.4, z: -2.8 },
+        { key: "ev_suv", shape: "ev_suv", col: "#22c55e", x: 3.4, z: -2.8 },
+        { key: "supercar", shape: "supercar", col: "#facc15", x: 10.2, z: -2.8 },
+        { key: "_boss", shape: "supercar", col: bossCol, x: 0, z: 4.2 }
+      ];
+
+      slots.forEach((sl) => {
+        const owned = sl.key === "_boss" ? true : !!empCars[sl.key];
+        const ringCol = sl.key === "_boss" ? "#facc15" : owned ? "#22d3ee" : "#475569";
+        const podRing = new THREE.Mesh(getCylGeo(2.85, 2.95, 0.18, 24), getMat(ringCol, { emissive: ringCol, emInt: owned ? 0.75 : 0.15 }));
+        podRing.position.set(sl.x, 0.09, sl.z);
+        grp.add(podRing);
+        const podTop = new THREE.Mesh(getCylGeo(2.65, 2.65, 0.24, 24), getMat("#1e293b", { rough: 0.3, metal: 0.4 }));
+        podTop.position.set(sl.x, 0.16, sl.z);
+        grp.add(podTop);
+
+        const pivot = new THREE.Group();
+        pivot.position.set(sl.x, 0.28, sl.z);
+        const carMesh = createVehicle3D(owned ? sl.col : "#475569", sl.shape);
+        if (carMesh) {
+          carMesh.scale.setScalar(sl.key === "_boss" ? 1.18 : 1.05);
+          pivot.add(carMesh);
+        }
+        grp.add(pivot);
+        interiorTurntables.push(pivot);
+      });
+    }
+  }
+
+  function setInteriorRoom(roomKey, data) {
+    if (!ready || !interiorGroup) {
+      activeInteriorRoom = roomKey || null;
+      return activeInteriorRoom;
+    }
+    if (!roomKey) {
+      activeInteriorRoom = null;
+      clearGroup(interiorGroup);
+      interiorGroup.visible = false;
+      interiorTurntables.length = 0;
+      if (worldBaseGroup) worldBaseGroup.visible = true;
+      if (staticLandGroup) staticLandGroup.visible = true;
+      if (dynamicGroup) dynamicGroup.visible = true;
+      if (weatherGroup) weatherGroup.visible = true;
+      if (provinceDistrictsGroup) provinceDistrictsGroup.visible = true;
+      if (liveEventGroup) liveEventGroup.visible = !!currentEventKind;
+      targetYaw = savedExteriorCam.yaw;
+      targetPitch = savedExteriorCam.pitch;
+      targetZoom = savedExteriorCam.zoom;
+      targetPanX = savedExteriorCam.panX;
+      targetPanZ = savedExteriorCam.panZ;
+      return null;
+    }
+
+    if (!activeInteriorRoom) {
+      savedExteriorCam.yaw = targetYaw;
+      savedExteriorCam.pitch = targetPitch;
+      savedExteriorCam.zoom = targetZoom;
+      savedExteriorCam.panX = targetPanX;
+      savedExteriorCam.panZ = targetPanZ;
+    }
+    activeInteriorRoom = roomKey;
+    if (worldBaseGroup) worldBaseGroup.visible = false;
+    if (staticLandGroup) staticLandGroup.visible = false;
+    if (dynamicGroup) dynamicGroup.visible = false;
+    if (weatherGroup) weatherGroup.visible = false;
+    if (provinceDistrictsGroup) provinceDistrictsGroup.visible = false;
+    if (liveEventGroup) liveEventGroup.visible = false;
+    if (campaignBusMesh) campaignBusMesh.visible = false;
+
+    buildInterior3DRoom(interiorGroup, roomKey, data);
+    interiorGroup.visible = true;
+    curYaw = targetYaw = 0;
+    curPitch = targetPitch = 0.36;
+    camZoom = targetZoom = 0.85;
+    return activeInteriorRoom;
+  }
+
+  function buildLiveEvent3D(grp, kind) {
+    clearGroup(grp);
+    if (!kind) return;
+    // Zemin ikaz halkası (PointLight KULLANILMAZ, emissive halka!)
+    const ringCol = kind === "festival" ? "#facc15" : kind === "storm" ? "#38bdf8" : "#ef4444";
+    const ring = new THREE.Mesh(getCylGeo(6.2, 6.5, 0.14, 24), getMat(ringCol, { emissive: ringCol, emInt: 0.85, op: 0.72 }));
+    ring.position.set(0, 0.12, 0);
+    grp.add(ring);
+
+    if (kind === "crash") {
+      const c1 = createVehicle3D("#ef4444", "sedan");
+      if (c1) { c1.position.set(-1.6, 0.1, -0.4); c1.rotation.y = 0.65; grp.add(c1); }
+      const c2 = createVehicle3D("#38bdf8", "suv");
+      if (c2) { c2.position.set(1.7, 0.1, 0.6); c2.rotation.y = -0.85; grp.add(c2); }
+      const beacon = new THREE.Mesh(getCylGeo(0.35, 0.55, 1.4, 10), getMat("#f97316", { emissive: "#ef4444", emInt: 1.1 }));
+      beacon.position.set(0, 0.9, 2.2);
+      beacon.name = "evPulse";
+      grp.add(beacon);
+    } else if (kind === "fire") {
+      for (let fi = 0; fi < 4; fi++) {
+        const cone = new THREE.Mesh(
+          getCylGeo(0.12, 1.15 - fi * 0.15, 2.8 + fi * 0.5, 9),
+          getMat(fi % 2 === 0 ? "#f97316" : "#fde047", { emissive: "#ef4444", emInt: 1.15 })
+        );
+        cone.position.set((fi - 1.5) * 0.9, 1.4, (fi % 2) * 0.7);
+        cone.name = fi === 0 ? "evPulse" : "";
+        grp.add(cone);
+      }
+    } else if (kind === "storm") {
+      const hull = new THREE.Mesh(getBoxGeo(4.8, 1.1, 2.1), getMat("#f8fafc", { rough: 0.4 }));
+      hull.position.set(0, 0.65, 0);
+      hull.rotation.z = 0.22;
+      hull.name = "evPulse";
+      grp.add(hull);
+      const cabin = new THREE.Mesh(getBoxGeo(1.8, 1.2, 1.5), getMat("#0284c7", { emissive: "#fde047", emInt: 0.45 }));
+      cabin.position.set(-0.4, 1.55, 0);
+      grp.add(cabin);
+    } else if (kind === "festival") {
+      [-2.6, 2.6].forEach((tx, idx) => {
+        const tent = new THREE.Mesh(getCylGeo(0.2, 2.2, 2.4, 8), getMat(idx === 0 ? "#dc2626" : "#16a34a", { emissive: "#facc15", emInt: 0.25 }));
+        tent.position.set(tx, 1.8, 0);
+        grp.add(tent);
+      });
+      const stageTex = createSignTexture("🥜 FINDIK & YAYLA ŞENLİĞİ", "#78350f", "#fde047", "#22c55e");
+      const banner = new THREE.Mesh(getBoxGeo(5.6, 1.3, 0.2), new THREE.MeshStandardMaterial({ map: stageTex, emissive: 0xfacc15, emissiveIntensity: 0.28 }));
+      banner.position.set(0, 3.4, -1.8);
+      banner.name = "evPulse";
+      grp.add(banner);
+    }
   }
 
   function cycleAngle() {
@@ -5284,6 +5659,44 @@ window.Engine3D = (function () {
     const dt = Math.min(0.05, Math.max(0.001, (nowMs - lastFrameMs) / 1000));
     lastFrameMs = nowMs;
 
+    // 🚪 v37.0 — 3B İÇ MEKAN MODU AKTİFSE YALNIZCA ODAYI 60 FPS ÇİZ!
+    if (activeInteriorRoom && interiorGroup && interiorGroup.visible) {
+      scene.background.setHex(0x0f172a);
+      if (fog) fog.density = 0.00008;
+      sunLight.intensity = 1.28;
+      hemiLight.intensity = 1.05;
+      sunLight.position.set(8, 18, 14);
+      sunLight.target.position.set(0, 1.5, -2);
+      sunLight.target.updateMatrixWorld();
+
+      let dYawIn = targetYaw - curYaw;
+      while (dYawIn > Math.PI) dYawIn -= Math.PI * 2;
+      while (dYawIn < -Math.PI) dYawIn += Math.PI * 2;
+      curYaw += dYawIn * 0.28;
+      const clampedPitchIn = Math.max(0.18, Math.min(0.68, targetPitch));
+      curPitch += (clampedPitchIn - curPitch) * 0.25;
+      const clampedZoomIn = Math.max(0.55, Math.min(1.35, targetZoom));
+      camZoom += (clampedZoomIn - camZoom) * 0.25;
+
+      if (Math.abs(camera.fov - 38) > 0.1) {
+        camera.fov = 38;
+        camera.updateProjectionMatrix();
+      }
+      const rIn = 18.5 * camZoom;
+      camera.position.set(Math.sin(curYaw) * rIn * Math.cos(curPitch), 2.2 + Math.sin(curPitch) * rIn * 0.65, 2.2 + Math.cos(curYaw) * rIn * Math.cos(curPitch));
+      camera.lookAt(0, 2.1, -2.2);
+      camera.updateMatrixWorld();
+
+      for (let ti = 0; ti < interiorTurntables.length; ti++) {
+        interiorTurntables[ti].rotation.y = nowMs * 0.00055 + ti * 0.7;
+      }
+      renderer.render(scene, camera);
+      if (overlayCtx && overlayCanvas) {
+        overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+      }
+      return;
+    }
+
     // 10 Arazinin Tamamını Kontrol Et — Sadece Değişen Arazi Yeniden Kurulur!
     for (let i = 0; i < LAND_IDS.length; i++) {
       const lid = LAND_IDS[i];
@@ -5462,6 +5875,64 @@ window.Engine3D = (function () {
           shape: bc.shape
         });
       }
+    }
+
+    // v37.0 — 🚌 3B SEÇİM OTOBÜSÜ & 🚨 HARİTA ÜSTÜ CANLI 3B ŞEHİR OLAYLARI
+    const s37 = window.LivingCityV37 && data ? window.LivingCityV37.get3DRenderState(data) : null;
+    if (s37 && s37.campaignBus) {
+      if (!campaignBusMesh) {
+        campaignBusMesh = new THREE.Group();
+        const baseBus = createVehicle3D("#0284c7", "tour_bus");
+        if (baseBus) campaignBusMesh.add(baseBus);
+        const busSignTex = createSignTexture("🗳️ SEÇİM OTOBÜSÜ", "#dc2626", "#fde047", "#ffffff");
+        const roofBoard = new THREE.Mesh(
+          getBoxGeo(0.22, 0.95, 4.2),
+          new THREE.MeshStandardMaterial({ map: busSignTex, emissive: 0xfacc15, emissiveIntensity: 0.35 })
+        );
+        roofBoard.position.set(0, 2.85, 0);
+        campaignBusMesh.add(roofBoard);
+        scene.add(campaignBusMesh);
+      }
+      campaignBusMesh.visible = true;
+      campaignBusMesh.position.set(s37.campaignBus.wx, 0.06, s37.campaignBus.wz);
+      campaignBusMesh.rotation.y = s37.campaignBus.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+      overlayLabels.push({
+        wx: s37.campaignBus.wx,
+        wz: s37.campaignBus.wz,
+        h: 4.6,
+        text: "🚌 Seçim Otobüsü Mitingde!",
+        bg: "rgba(3, 105, 161, 0.92)",
+        brd: "#fde047",
+        major: true
+      });
+    } else if (campaignBusMesh) {
+      campaignBusMesh.visible = false;
+    }
+
+    if (s37 && s37.activeMapEvent && liveEventGroup) {
+      const ev = s37.activeMapEvent;
+      if (currentEventKind !== ev.kind) {
+        currentEventKind = ev.kind;
+        buildLiveEvent3D(liveEventGroup, ev.kind);
+      }
+      liveEventGroup.visible = true;
+      liveEventGroup.position.set(ev.wx, 0, ev.wz);
+      const pulseObj = liveEventGroup.getObjectByName("evPulse");
+      if (pulseObj) {
+        pulseObj.scale.setScalar(0.92 + Math.sin(nowMs * 0.012) * 0.16);
+      }
+      overlayLabels.push({
+        wx: ev.wx,
+        wz: ev.wz,
+        h: 5.8,
+        text: ev.resolvingTimer > 0 ? "✅ Müdahale Ediliyor!" : ev.shortLabel,
+        bg: ev.resolvingTimer > 0 ? "rgba(21, 128, 61, 0.94)" : "rgba(185, 28, 28, 0.94)",
+        brd: "#fde047",
+        major: true
+      });
+    } else if (liveEventGroup) {
+      liveEventGroup.visible = false;
+      currentEventKind = "";
     }
 
     // 1. ARAZİ (İSTASYON) CANLI VERİLERİ + İÇERİDEKİ MÜŞTERİ GÖRÜNÜRLÜĞÜ!
@@ -6994,6 +7465,8 @@ window.Engine3D = (function () {
     rotate90,
     resetCamera,
     setStreetViewMode,
+    setInteriorRoom,
+    getActiveInteriorRoom: () => activeInteriorRoom,
     cycleAngle,
     renderFrame
   };

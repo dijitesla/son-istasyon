@@ -12,6 +12,7 @@
   const C24 = window.CityV24;
   const M28 = window.MetropolisV28;
   const R29 = window.RealCityV29;
+  const L37 = window.LivingCityV37;
   const B36 = window.BankV36;
   const E3D = window.Engine3D;
 
@@ -1725,6 +1726,9 @@
         totalRev += bankLendRev;
         muniRepSummary = s29.muniSummary || null;
       }
+      if (L37) {
+        L37.onDayRollover(data, m28Helpers);
+      }
 
       el.repModalTitle.textContent = `📊 Gün ${data.dayNumber} Ayrıntılı Kazanç Raporu`;
       el.repModalBadge.textContent = "Vardiya Kapandı";
@@ -1934,6 +1938,7 @@
     if (C24) C24.updateV24(dt, data, v24Helpers);
     if (M28) M28.updateV28(dt, data, m28Helpers);
     if (R29) R29.updateV29(dt, data, m28Helpers);
+    if (L37) L37.updateV37(dt, data, v23Helpers);
     EMP.updateEmpire(dt, data, {
       onStockTick() {
         if (!el.phoneModal.classList.contains("hidden")) {
@@ -3248,6 +3253,7 @@
       if (tapStart) tapStart.moved += Math.hypot(dx, dy);
 
       const isOrbitDrag =
+        (E3D.getActiveInteriorRoom && E3D.getActiveInteriorRoom()) ||
         (tapStart && (tapStart.button === 2 || tapStart.button === 1)) ||
         e.buttons === 2 ||
         e.buttons === 4 ||
@@ -3284,7 +3290,11 @@
       if (isCleanTap) {
         if (E3D.screenToWorldHit) {
           const hit = E3D.screenToWorldHit(e.clientX, e.clientY);
-          if (hit.districtId) {
+          if (hit.liveEvent && L37) {
+            L37.handleMapEventTap(data, m28Helpers);
+          } else if (hit.interior) {
+            // 3B iç mekanda dokunma: odada kal
+          } else if (hit.districtId) {
             if (hit.districtId === "main") {
               if (E3D.focusDistrict) E3D.focusDistrict(0, 0);
               sfx.tap();
@@ -4620,6 +4630,25 @@
       el.cityEmergencyBar.classList.add("hidden");
     });
   }
+  const radioCycleBtn = document.getElementById("btnRadioCycle");
+  if (radioCycleBtn && L37) {
+    radioCycleBtn.addEventListener("click", () => {
+      L37.cycleRadioStation(data, m28Helpers);
+    });
+    L37.syncRadioButtonDOM((data.empire && data.empire.v37 && data.empire.v37.radioChannel) || "off");
+  }
+  const newsTickerEl = document.getElementById("cityNewsTickerBar");
+  if (newsTickerEl && L37) {
+    newsTickerEl.addEventListener("click", () => {
+      L37.dismissBreakingNews();
+    });
+  }
+  const liveMapEvBar = document.getElementById("liveMapEventBar");
+  if (liveMapEvBar && L37) {
+    liveMapEvBar.addEventListener("click", () => {
+      L37.handleMapEventTap(data, m28Helpers);
+    });
+  }
   [
     ["drvUpBtn", "up"],
     ["drvDownBtn", "down"],
@@ -5169,6 +5198,15 @@
     }
     if (emp.v16) {
       emp.v16.vipAssets = { yacht: true, helicopter: true, hq: true };
+    }
+    if (L37) {
+      emp.v37 = L37.createDefaultV37();
+      emp.v37.warehouseLvl = 2;
+      emp.v37.commodities = { hazelnut: 42, tea: 28, fish: 24 };
+      emp.v37.commodityTrends.hazelnut = "boom";
+      emp.v37.commodityPrices.hazelnut = 4680;
+      emp.v37.termsWon = 1;
+      L37.syncNeighborhoodVotes(data);
     }
     saveGame(true);
   }

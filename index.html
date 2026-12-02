@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./assets/app-icon.png" type="image/png" />
   <link rel="apple-touch-icon" href="./assets/app-icon.png" />
-  <link rel="stylesheet" href="./style.css?v=36.0" />
+  <link rel="stylesheet" href="./style.css?v=37.0" />
 </head>
 <body>
   <main class="phone-stage">
@@ -37,7 +37,7 @@
           ▶ OYUNA BAŞLA
         </button>
 
-        <div class="splash-meta">v36.0 Şehir Patronu • Düzenli Kategoriler &amp; Banka Merkezi • Dijitesla Studio</div>
+        <div class="splash-meta">v37.0 Şehir Patronu • 60 Günlük Seçim, Fındık İhracatı &amp; 3B İç Mekan • Dijitesla Studio</div>
       </div>
     </section>
 
@@ -119,6 +119,9 @@
         <button id="birdseyeExitBtn" class="sal-btn" style="white-space:nowrap; font-size:11px; padding:6px 9px; border-color:#38bdf8; color:#bae6fd;">⬇ İlçeye İn</button>
       </div>
 
+      <!-- 📺 KARADENİZ ANA HABER SON DAKİKA BÜLTEN ŞERİDİ (v37.0) -->
+      <div id="cityNewsTickerBar" class="news-ticker-bar hidden"></div>
+
       <!-- Sol Üst Kuşbakışı Şehir Radarı (Mini Harita — Tek Dokunuşla Bölgeye Uçuş!) -->
       <div id="miniRadarBox" class="mini-radar-box">
         <div class="mini-radar-head">
@@ -131,12 +134,16 @@
       <!-- Harita Üstü Yüzen Özel Gün Rozeti -->
       <div id="activeEffectBar" class="floating-effect-pill hidden"></div>
 
-      <!-- Sol Alt 3D Sürüş, Sokak Seviyesi Gezinti & Kamera Görünüm Modu -->
+      <!-- Sol Alt 3D Sürüş, Sokak Seviyesi Gezinti, Radyo & Kamera Görünüm Modu -->
       <div class="cam-controls-pill">
         <button id="btnDriveBossCar" class="cam-ctrl-btn drive-cam-btn" title="3D Patron Aracıyla Şehirde Gez &amp; Teftiş Yap">🏎️</button>
         <button id="btnStreetView" class="cam-ctrl-btn street-cam-btn" title="Sokak Seviyesinde Şehirde Gez">🚶</button>
+        <button id="btnRadioCycle" class="cam-ctrl-btn" title="Şehir &amp; Araç Radyosu (Karadeniz FM / Pop / Haber)">📻</button>
         <button id="btnCamAngle" class="cam-ctrl-btn" title="Görünüm Modu (Yakın / İzometrik / Tüm Şehir)">🎥</button>
       </div>
+
+      <!-- 3D Harita Üstü Canlı Şehir Olayı Müdahale Bandı (v37.0) -->
+      <button id="liveMapEventBar" class="live-map-event-bar hidden"></button>
 
       <!-- 3D Şehir Acil Müdahale Çağrı Bandı (Ambulans / İtfaiye Sevk) -->
       <button id="cityEmergencyBar" class="city-emergency-bar hidden"></button>
@@ -185,6 +192,9 @@
           <button id="drvExitBtn" class="drive-exit-btn">🚪 İn</button>
         </div>
       </div>
+
+      <!-- 🚪 3B İÇ MEKAN GÖRÜNÜM & TASARIM ÇUBUĞU (Makam Odası • Malikane Salonu • Oto Galeri) -->
+      <div id="interiorRoomHud" class="interior-room-hud hidden"></div>
 
       <!-- Sıfırdan Başlayanlar İçin 3 Adımlı Kısa Rehber Kartı (Tamamlanınca Otomatik Kaybolur!) -->
       <div id="onboardingGuide" class="onboarding-card hidden">
@@ -561,6 +571,7 @@
         </div>
         <div class="pill-tabs-scroll">
           <button class="rc29-tab-btn pill-tab active" data-rctab="bazaar">🏪 Çarşı &amp; OSB</button>
+          <button class="rc29-tab-btn pill-tab" data-rctab="commodities">🥜 Ürün &amp; İhracat</button>
           <button class="rc29-tab-btn pill-tab" data-rctab="builder">🏗️ Emlak &amp; Yurt</button>
           <button class="rc29-tab-btn pill-tab" data-rctab="coast">🚌 Ulaşım &amp; Deniz</button>
           <button class="rc29-tab-btn pill-tab" data-rctab="auto">🚗 Oto &amp; Sanayi</button>
@@ -590,24 +601,25 @@
     </div>
   </main>
 
-  <script src="./lib/three.min.js?v=36.0"></script>
-  <script src="./audio.js?v=36.0"></script>
-  <script src="./visuals.js?v=36.0"></script>
-  <script src="./map_renderer.js?v=36.0"></script>
-  <script src="./story_events.js?v=36.0"></script>
-  <script src="./land3.js?v=36.0"></script>
-  <script src="./lands_4_10.js?v=36.0"></script>
-  <script src="./holding_v16.js?v=36.0"></script>
-  <script src="./mechanics_v23.js?v=36.0"></script>
-  <script src="./city_v24.js?v=36.0"></script>
-  <script src="./metropolis_v28.js?v=36.0"></script>
-  <script src="./realcity_v29.js?v=36.0"></script>
-  <script src="./empire.js?v=36.0"></script>
-  <script src="./bank_v36.js?v=36.0"></script>
-  <script src="./models/ortak_parcalar.js?v=36.0"></script>
-  <script src="./models/modeller_82_paket.js?v=36.0"></script>
-  <script src="./custom_models3d.js?v=36.0"></script>
-  <script src="./engine3d.js?v=36.0"></script>
-  <script src="./game.js?v=36.0"></script>
+  <script src="./lib/three.min.js?v=37.0"></script>
+  <script src="./audio.js?v=37.0"></script>
+  <script src="./visuals.js?v=37.0"></script>
+  <script src="./map_renderer.js?v=37.0"></script>
+  <script src="./story_events.js?v=37.0"></script>
+  <script src="./land3.js?v=37.0"></script>
+  <script src="./lands_4_10.js?v=37.0"></script>
+  <script src="./holding_v16.js?v=37.0"></script>
+  <script src="./mechanics_v23.js?v=37.0"></script>
+  <script src="./city_v24.js?v=37.0"></script>
+  <script src="./metropolis_v28.js?v=37.0"></script>
+  <script src="./realcity_v29.js?v=37.0"></script>
+  <script src="./living_city_v37.js?v=37.0"></script>
+  <script src="./empire.js?v=37.0"></script>
+  <script src="./bank_v36.js?v=37.0"></script>
+  <script src="./models/ortak_parcalar.js?v=37.0"></script>
+  <script src="./models/modeller_82_paket.js?v=37.0"></script>
+  <script src="./custom_models3d.js?v=37.0"></script>
+  <script src="./engine3d.js?v=37.0"></script>
+  <script src="./game.js?v=37.0"></script>
 </body>
 </html>

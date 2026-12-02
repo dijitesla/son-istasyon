@@ -6,6 +6,9 @@ class SoundEngine {
     this.musicOn = false; // Varsayılan sakin sessiz başlangıç; oyuncu isterse 🎵 ile yumuşak ambiyans açar
     this.musicTimer = null;
     this.chordStep = 0;
+    this.radioChannel = "off"; // "off" | "karadeniz" | "pop" | "news"
+    this.radioTimer = null;
+    this.radioStep = 0;
     this.lastPumpTick = 0;
     this.lastCashSound = 0;
   }
@@ -230,6 +233,91 @@ class SoundEngine {
     this.softTone(659.25, 0.16, 0.042, 0.1);
     this.softTone(783.99, 0.18, 0.042, 0.2);
     this.softTone(1046.5, 0.36, 0.045, 0.3);
+  }
+
+  newsChime() {
+    // Karadeniz Ana Haber Son Dakika bülten sinyali
+    if (this.muted) return;
+    this.init();
+    if (!this.ctx) return;
+    this.softTone(523.25, 0.11, 0.032, 0);
+    this.softTone(659.25, 0.11, 0.032, 0.09);
+    this.softTone(880.0, 0.22, 0.034, 0.18);
+  }
+
+  playCityAmbience(kind = "city") {
+    // Çok hafif yaşayan şehir & Karadeniz sahil esintisi (kulak yormaz)
+    if (this.muted) return;
+    this.init();
+    if (!this.ctx) return;
+    if (kind === "sea") {
+      this.softTone(640, 0.2, 0.011, 0, 520);
+      this.softTone(196, 0.45, 0.009, 0.06, 184);
+    } else {
+      this.softTone(329.63, 0.28, 0.009, 0, 293.66);
+    }
+  }
+
+  setRadioChannel(chKey) {
+    this.radioChannel = chKey || "off";
+    if (this.radioTimer) {
+      clearInterval(this.radioTimer);
+      this.radioTimer = null;
+    }
+    this.radioStep = 0;
+    if (this.radioChannel === "off") return this.radioChannel;
+
+    // Radyo açıldığında arka plan ambiyans müziği çakışmasın
+    if (this.musicTimer) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+      this.musicOn = false;
+    }
+
+    this.init();
+    if (!this.ctx) return this.radioChannel;
+
+    if (this.radioChannel === "karadeniz") {
+      // Karadeniz FM: Yumuşak sahil & yayla ezgisi motifi
+      const melody = [293.66, 329.63, 349.23, 392.0, 440.0, 392.0, 349.23, 329.63];
+      const tick = () => {
+        if (this.muted || this.radioChannel !== "karadeniz" || !this.ctx) return;
+        const base = melody[this.radioStep % melody.length];
+        const next = melody[(this.radioStep + 1) % melody.length];
+        this.radioStep += 1;
+        this.softTone(base, 0.26, 0.018, 0);
+        this.softTone(next, 0.24, 0.016, 0.22);
+        this.softTone(146.83, 0.45, 0.01, 0);
+      };
+      tick();
+      this.radioTimer = setInterval(tick, 950);
+    } else if (this.radioChannel === "pop") {
+      // Otoyol Pop & Chill FM: Sıcak akor yürüyüşü
+      const popChords = [
+        [261.63, 329.63, 392.0],
+        [220.0, 261.63, 329.63],
+        [174.61, 220.0, 261.63],
+        [196.0, 246.94, 293.66]
+      ];
+      const tick = () => {
+        if (this.muted || this.radioChannel !== "pop" || !this.ctx) return;
+        const ch = popChords[this.radioStep % popChords.length];
+        this.radioStep += 1;
+        ch.forEach((f, idx) => this.softTone(f, 0.75, 0.013, idx * 0.07));
+      };
+      tick();
+      this.radioTimer = setInterval(tick, 1800);
+    } else if (this.radioChannel === "news") {
+      // Ekonomi & Haber FM: Zarif haber stüdyosu motifi
+      const newsNotes = [440.0, 523.25, 659.25, 523.25];
+      const tick = () => {
+        if (this.muted || this.radioChannel !== "news" || !this.ctx) return;
+        newsNotes.forEach((f, idx) => this.softTone(f, 0.16, 0.014, idx * 0.14));
+      };
+      tick();
+      this.radioTimer = setInterval(tick, 4200);
+    }
+    return this.radioChannel;
   }
 }
 
