@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./assets/app-icon.png" type="image/png" />
   <link rel="apple-touch-icon" href="./assets/app-icon.png" />
-  <link rel="stylesheet" href="./style.css?v=35.1" />
+  <link rel="stylesheet" href="./style.css?v=36.0" />
 </head>
 <body>
   <main class="phone-stage">
@@ -37,7 +37,7 @@
           ▶ OYUNA BAŞLA
         </button>
 
-        <div class="splash-meta">v35.1 Şehir Patronu • Zenginleştirilmiş Karadeniz Sahil Şehri • Dijitesla Studio</div>
+        <div class="splash-meta">v36.0 Şehir Patronu • Düzenli Kategoriler &amp; Banka Merkezi • Dijitesla Studio</div>
       </div>
     </section>
 
@@ -144,21 +144,25 @@
       <!-- Müdür Acil Çağrı Bandı (Yalnızca Acil Krizde Yüzer) -->
       <button id="managerAlertBar" class="manager-alert-bar hidden"></button>
 
-      <!-- Sağ Kenar Ferah 4'lü Ana Merkez Menüsü (Sade, Okunaklı & Adım Adım!) -->
+      <!-- Sağ Kenar 5'li Düzenli Ana Merkez Menüsü: Ticaret ➔ Belediye ➔ Banka ➔ Holding ➔ Menüler -->
       <div class="map-fab-stack">
-        <button id="realCityBizBtn" class="fab-btn fab-green" title="Çarşı, Müteahhitlik, Sahil, Kuyumcu, Sanayi, Banka, Yarış &amp; Belediye İşleri">
+        <button id="realCityBizBtn" class="fab-btn fab-green" title="Çarşı, OSB Fabrikaları, Müteahhitlik, Otogar, Liman, Oto Sanayi &amp; Medya">
           <span class="fab-ico">🏪</span>
           <span class="fab-lbl">Ticaret</span>
         </button>
-        <button id="metropolisBtn" class="fab-btn fab-purple" title="Belediye Başkanlığı, Tramvay, Kurye, Oto Pazarı, Kruvaziyer &amp; Kupalar">
+        <button id="metropolisBtn" class="fab-btn fab-purple" title="İlçe &amp; Büyükşehir Belediye Başkanlığı, Vergi, Kamu Hizmetleri &amp; İlçe Belediyeleri">
           <span class="fab-ico">🏛️</span>
           <span class="fab-lbl">Belediye</span>
         </button>
-        <button id="holdingHubBtn" class="fab-btn fab-gold" title="Holding Ligi, Günlük Görevler, Banka Kredileri &amp; VIP">
+        <button id="bankCenterBtn" class="fab-btn fab-blue" title="Ticari Kredi, Vadeli Merkez Kasa, Kendi Bankan, Altın/Döviz, Borsa &amp; Maaş">
+          <span class="fab-ico">🏦</span>
+          <span class="fab-lbl">Banka</span>
+        </button>
+        <button id="holdingHubBtn" class="fab-btn fab-gold" title="Holding Ligi, Yönetim Kurulu, Baş Müdürler, Bayilik, Görevler, Kupalar &amp; VIP">
           <span class="fab-ico">🏆</span>
           <span class="fab-lbl">Holding</span>
         </button>
-        <button id="openAllMenusBtn" class="fab-btn fab-cyan" title="Telefon, Komuta, Liman/Futbol, Şahsi Yaşam &amp; Günlük Bilanço">
+        <button id="openAllMenusBtn" class="fab-btn fab-cyan" title="İstasyon Komuta, Şahsi Yaşam, Telefon, Bilanço, Kuşbakışı Harita &amp; Kayıt Taşıma">
           <span class="fab-ico">🧭</span>
           <span class="fab-lbl">Menüler</span>
         </button>
@@ -367,18 +371,18 @@
       </div>
     </div>
 
-    <!-- MODAL 11: 🏆 HOLDİNG LİGİ, GÜNLÜK GÖREVLER, BANKA/IPO & VIP HELİKOPTER -->
+    <!-- MODAL 11: 🏆 HOLDİNG LİGİ, YÖNETİM KURULU, BAYİLİK, GÖREV/KUPA & VIP -->
     <div id="holdingHubModal" class="overlay-modal hidden">
       <div class="modal-box" style="border-color:#f59e0b;">
         <div class="modal-header">
-          <h2>🏆 Holding &amp; Patron Merkezi</h2>
+          <h2>🏆 Holding &amp; Yönetim Merkezi</h2>
           <span id="holdingRankBadge" class="shift-pill" style="color:#fde047;">⛽ Çırak</span>
         </div>
         <div class="subtab-row">
           <button class="hub-tab-btn active" data-hub="league">🏆 Lig</button>
-          <button class="hub-tab-btn" data-hub="quests">🎯 Görev</button>
-          <button class="hub-tab-btn" data-hub="bank">🏦 Banka</button>
-          <button class="hub-tab-btn" data-hub="vip">🚁 VIP</button>
+          <button class="hub-tab-btn" data-hub="board">👔 Yönetim</button>
+          <button class="hub-tab-btn" data-hub="quests">🎯 Görev &amp; Kupa</button>
+          <button class="hub-tab-btn" data-hub="vip">🚁 VIP &amp; SK</button>
         </div>
         <div id="holdingHubBody"></div>
         <button id="closeHoldingHubBtn" class="primary-btn" style="margin-top:10px;">Haritaya Dön</button>
@@ -449,7 +453,7 @@
       </div>
     </div>
 
-    <!-- MODAL 15: 🏛️ BELEDİYE & KAMU MERKEZİ (TEK ÇATI ALTINDA!) -->
+    <!-- MODAL 15: 🏛️ BELEDİYE & KAMU MERKEZİ (YALNIZCA BELEDİYE VE KAMU İŞLERİ!) -->
     <div id="metropolisModal" class="overlay-modal hidden">
       <div class="modal-box" style="border-color:#c084fc;">
         <div class="modal-header">
@@ -460,58 +464,67 @@
           <button class="metro28-tab-btn pill-tab active" data-mtab="mayor">🏛️ İlçe Makamı</button>
           <button class="metro28-tab-btn pill-tab" data-mtab="metro_hall">👑 Büyükşehir</button>
           <button class="metro28-tab-btn pill-tab" data-mtab="services">🚌 Kamu İşleri</button>
-          <button class="metro28-tab-btn pill-tab" data-mtab="logistics">🛵 Kurye &amp; Deniz</button>
-          <button class="metro28-tab-btn pill-tab" data-mtab="trophies">🏆 Harita &amp; Kayıt</button>
+          <button class="metro28-tab-btn pill-tab" data-mtab="districts_muni">🗺️ İlçe Belediyeleri</button>
         </div>
         <div id="metropolisBody"></div>
         <button id="closeMetropolisBtn" class="primary-btn" style="margin-top:10px;">Haritaya Dön</button>
       </div>
     </div>
 
-    <!-- MODAL 16: 🧭 TÜM MENÜLER — UYGULAMA KISAYOL EKRANI (v32.0 SADE & NET) -->
+    <!-- MODAL 16: 🧭 TÜM MENÜLER — DÜZENLİ KATEGORİ REHBERİ & KAYIT TAŞIMA (v36.0) -->
     <div id="quickMenuModal" class="overlay-modal hidden">
       <div class="modal-box" style="border-color:#38bdf8;">
         <div class="modal-header">
-          <h2>🧭 Hızlı Menü Ekranı</h2>
+          <h2>🧭 Tüm Menüler &amp; Araçlar</h2>
           <span id="quickMenuStepBadge" class="shift-pill" style="color:#86efac;">Aşama 1</span>
         </div>
         <p id="quickMenuProgressHint" style="font-size:12px; color:#cbd5e1; margin-bottom:6px;">
-          İstediğin merkeze tek dokunuşla gir:
+          Her işlem kendi bölümünde — aradığın merkeze tek dokunuşla gir:
         </p>
         <div class="quick-menu-grid">
-          <div class="qmenu-section-hdr">🏪 ŞEHİR TİCARETİ &amp; BELEDİYE</div>
+          <div class="qmenu-section-hdr">🏙️ 4 ANA YÖNETİM MERKEZİ</div>
           <button id="quickOpenBizBtn" class="qmenu-card qm-green">
             <span class="fab-ico">🏪</span>
-            <strong class="fab-lbl">Ticaret &amp; OSB</strong>
-            <small>Çarşı, fabrika, otogar, yurt, galeri, banka</small>
+            <strong class="fab-lbl">Ticaret &amp; Üretim</strong>
+            <small>Çarşı, kurye, OSB, emlak, ulaşım, sanayi, medya</small>
           </button>
           <button id="quickOpenMuniBtn" class="qmenu-card qm-blue">
             <span class="fab-ico">🏛️</span>
             <strong class="fab-lbl">Belediye &amp; Kamu</strong>
-            <small>Seçim, vergi, otobüs, radar, 112, köprü</small>
+            <small>İlçe &amp; Büyükşehir makamı, vergi, kamu hizmetleri</small>
           </button>
-          <div class="qmenu-section-hdr">⚡ İŞLETME &amp; ŞAHSİ YAŞAM</div>
-          <button id="reportBtn" class="qmenu-card qm-slate">
-            <span class="fab-ico">📊</span>
-            <strong class="fab-lbl">Günlük Bilanço</strong>
-            <small>Gelir, vergi, gider ve net kâr</small>
+          <button id="quickOpenBankBtn" class="qmenu-card qm-cyan">
+            <span class="fab-ico">🏦</span>
+            <strong class="fab-lbl">Banka &amp; Finans</strong>
+            <small>Kredi, vadeli kasa, kendi bankan, altın/döviz, borsa</small>
           </button>
+          <button id="quickOpenHoldingBtn" class="qmenu-card qm-gold">
+            <span class="fab-ico">🏆</span>
+            <strong class="fab-lbl">Holding &amp; Yönetim</strong>
+            <small>Holding ligi, yönetim kurulu, bayilik, görev &amp; kupa</small>
+          </button>
+          <div class="qmenu-section-hdr">⚡ İSTASYON KOMUTA &amp; ŞAHSİ YAŞAM</div>
           <button id="commandV23Btn" class="qmenu-card qm-red">
             <span class="fab-ico">⚡</span>
             <strong class="fab-lbl">Fiyat, Marka &amp; İhale</strong>
-            <small>Yakıt fiyatı, tabela adı, moral</small>
-          </button>
-          <button id="openPhoneBtn" class="qmenu-card qm-cyan">
-            <span class="fab-ico">📱</span>
-            <strong class="fab-lbl">Patron Telefonu</strong>
-            <small>Borsa, YolGram, Müdür &amp; Servet</small>
+            <small>Akaryakıt fiyatı, 3B tabela, ihale, moral &amp; sürüş</small>
           </button>
           <button id="openCityBtn" class="qmenu-card qm-green">
             <span class="fab-ico">🏡</span>
             <strong class="fab-lbl">Şahsi Yaşamım</strong>
-            <small>Maaşım, telefon, ev &amp; otomobil</small>
+            <small>Ev, otomobil galerisi, elektronik &amp; maaşım</small>
           </button>
-          <div class="qmenu-section-hdr">🌍 HARİTA &amp; ÖZEL BÖLGELER</div>
+          <button id="openPhoneBtn" class="qmenu-card qm-cyan">
+            <span class="fab-ico">📱</span>
+            <strong class="fab-lbl">Patron Telefonu</strong>
+            <small>Borsa, YolGram, Müdür Kemal &amp; Servet</small>
+          </button>
+          <button id="reportBtn" class="qmenu-card qm-slate">
+            <span class="fab-ico">📊</span>
+            <strong class="fab-lbl">Günlük Bilanço</strong>
+            <small>Gelir, gider, vergi ve net kâr raporu</small>
+          </button>
+          <div class="qmenu-section-hdr">🌍 HARİTA, ÖZEL BÖLGELER &amp; KAYIT</div>
           <button id="quickOpenWorldBtn" class="qmenu-card qm-gold">
             <span class="fab-ico">🦅</span>
             <strong class="fab-lbl">11 İlçe Kuşbakışı Harita</strong>
@@ -520,14 +533,26 @@
           <button id="cityDistrictBtn" class="qmenu-card qm-blue">
             <span class="fab-ico">⚓</span>
             <strong class="fab-lbl">Malikane, Liman &amp; SK</strong>
-            <small>Tepe evi, gemi, taksi &amp; futbol kulübü</small>
+            <small>Tepe malikanesi, gemi, taksi &amp; futbol kulübü</small>
           </button>
+          <div class="rep-section" style="grid-column: 1 / -1; border-color:#22c55e; margin-top:2px;">
+            <div style="font-size:11.5px; font-weight:900; color:#86efac; margin-bottom:4px;">💾 CİHAZLAR ARASI KAYIT TAŞIMA</div>
+            <p style="font-size:11px; color:#cbd5e1; margin-bottom:6px;">
+              Kayıt kodunu kopyala (<strong>Mac: Cmd+C / Windows: Ctrl+C</strong>) veya diğer cihazdan yapıştır:
+            </p>
+            <textarea id="qmSaveCodeArea" rows="2" placeholder="Kayıt kodu burada görünür veya buraya yapıştır..."
+              style="width:100%; background:#090d1a; color:#fde68a; border:1.5px solid #334155; border-radius:9px; padding:7px; font-size:11px; margin-bottom:6px;"></textarea>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+              <button id="qmExportSaveBtn" class="sal-btn">📋 Kodu Üret</button>
+              <button id="qmImportSaveBtn" class="sal-btn" style="border-color:#22c55e; color:#86efac;">📥 Kodu Yükle</button>
+            </div>
+          </div>
         </div>
         <button id="closeQuickMenuBtn" class="primary-btn" style="margin-top:12px;">Haritaya Dön</button>
       </div>
     </div>
 
-    <!-- MODAL 17: 🏪 ŞEHİR TİCARETİ, ÜRETİM, OTOGAR, YURT & OTO SANAYİ (SADE KARTLAR!) -->
+    <!-- MODAL 17: 🏪 ŞEHİR TİCARETİ, ÜRETİM, EMLAK, ULAŞIM, OTO SANAYİ & MEDYA -->
     <div id="realCityModal" class="overlay-modal hidden">
       <div class="modal-box" style="border-color:#22c55e;">
         <div class="modal-header">
@@ -537,33 +562,52 @@
         <div class="pill-tabs-scroll">
           <button class="rc29-tab-btn pill-tab active" data-rctab="bazaar">🏪 Çarşı &amp; OSB</button>
           <button class="rc29-tab-btn pill-tab" data-rctab="builder">🏗️ Emlak &amp; Yurt</button>
-          <button class="rc29-tab-btn pill-tab" data-rctab="coast">🚌 Otogar &amp; Sahil</button>
+          <button class="rc29-tab-btn pill-tab" data-rctab="coast">🚌 Ulaşım &amp; Deniz</button>
           <button class="rc29-tab-btn pill-tab" data-rctab="auto">🚗 Oto &amp; Sanayi</button>
-          <button class="rc29-tab-btn pill-tab" data-rctab="corp">🏦 Banka &amp; Medya</button>
+          <button class="rc29-tab-btn pill-tab" data-rctab="corp">📺 Medya &amp; Salon</button>
         </div>
         <div id="realCityBody"></div>
         <button id="closeRealCityBtn" class="primary-btn" style="margin-top:10px;">Haritaya Dön</button>
       </div>
     </div>
+
+    <!-- MODAL 18: 🏦 BANKA & FİNANS MERKEZİ (TÜM BANKA, KREDİ, KASA, DÖVİZ, BORSA & MAAŞ İŞLEMLERİ TEK YERDE!) -->
+    <div id="bankCenterModal" class="overlay-modal hidden">
+      <div class="modal-box" style="border-color:#38bdf8;">
+        <div class="modal-header">
+          <h2>🏦 Banka &amp; Finans Merkezi</h2>
+          <span style="font-size:15px; font-weight:900; color:#4ade80;">💵 <span id="bankCompanyCash">0</span> ₺</span>
+        </div>
+        <div class="subtab-row">
+          <button class="bank36-tab-btn city-tab-btn active" data-btab="loans">💳 Kredi &amp; Kasa</button>
+          <button class="bank36-tab-btn city-tab-btn" data-btab="mybank">🏦 Kendi Bankan</button>
+          <button class="bank36-tab-btn city-tab-btn" data-btab="markets">🪙 Döviz &amp; Borsa</button>
+          <button class="bank36-tab-btn city-tab-btn" data-btab="treasury">💼 Maaş &amp; Hazine</button>
+        </div>
+        <div id="bankCenterBody"></div>
+        <button id="closeBankCenterBtn" class="primary-btn" style="margin-top:10px;">Haritaya Dön</button>
+      </div>
+    </div>
   </main>
 
-  <script src="./lib/three.min.js?v=35.1"></script>
-  <script src="./audio.js?v=35.1"></script>
-  <script src="./visuals.js?v=35.1"></script>
-  <script src="./map_renderer.js?v=35.1"></script>
-  <script src="./story_events.js?v=35.1"></script>
-  <script src="./land3.js?v=35.1"></script>
-  <script src="./lands_4_10.js?v=35.1"></script>
-  <script src="./holding_v16.js?v=35.1"></script>
-  <script src="./mechanics_v23.js?v=35.1"></script>
-  <script src="./city_v24.js?v=35.1"></script>
-  <script src="./metropolis_v28.js?v=35.1"></script>
-  <script src="./realcity_v29.js?v=35.1"></script>
-  <script src="./empire.js?v=35.1"></script>
-  <script src="./models/ortak_parcalar.js?v=35.1"></script>
-  <script src="./models/modeller_82_paket.js?v=35.1"></script>
-  <script src="./custom_models3d.js?v=35.1"></script>
-  <script src="./engine3d.js?v=35.1"></script>
-  <script src="./game.js?v=35.1"></script>
+  <script src="./lib/three.min.js?v=36.0"></script>
+  <script src="./audio.js?v=36.0"></script>
+  <script src="./visuals.js?v=36.0"></script>
+  <script src="./map_renderer.js?v=36.0"></script>
+  <script src="./story_events.js?v=36.0"></script>
+  <script src="./land3.js?v=36.0"></script>
+  <script src="./lands_4_10.js?v=36.0"></script>
+  <script src="./holding_v16.js?v=36.0"></script>
+  <script src="./mechanics_v23.js?v=36.0"></script>
+  <script src="./city_v24.js?v=36.0"></script>
+  <script src="./metropolis_v28.js?v=36.0"></script>
+  <script src="./realcity_v29.js?v=36.0"></script>
+  <script src="./empire.js?v=36.0"></script>
+  <script src="./bank_v36.js?v=36.0"></script>
+  <script src="./models/ortak_parcalar.js?v=36.0"></script>
+  <script src="./models/modeller_82_paket.js?v=36.0"></script>
+  <script src="./custom_models3d.js?v=36.0"></script>
+  <script src="./engine3d.js?v=36.0"></script>
+  <script src="./game.js?v=36.0"></script>
 </body>
 </html>

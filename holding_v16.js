@@ -770,7 +770,23 @@ window.HoldingV16 = (function () {
       const myPos = board.findIndex((x) => x.isPlayer) + 1;
 
       const sd = getSpecialDay(v16);
+      const M28 = window.MetropolisV28;
+      const R29 = window.RealCityV29;
+      const alerts = M28 && M28.getActiveAlerts ? M28.getActiveAlerts() : {};
+      const rivalAttackHtml =
+        alerts.activeRivalMove && R29 && R29.uiCard
+          ? R29.uiCard({
+              id: "v16CounterRivalBtn",
+              emoji: "🔥",
+              title: `${alerts.activeRivalMove.boss}: ${alerts.activeRivalMove.title}`,
+              gain: `+${alerts.activeRivalMove.reward.toLocaleString("tr-TR")} ₺ Ciro`,
+              desc: alerts.activeRivalMove.desc,
+              gold: true,
+              btnText: `🔥 Karşı Kampanya Başlat • ${alerts.activeRivalMove.counterCost.toLocaleString("tr-TR")} ₺`
+            })
+          : "";
       let html = `
+        ${rivalAttackHtml}
         <div class="rep-section" style="margin-bottom:8px; border-color:${sd.color};">
           <div style="font-weight:900; color:${sd.color}; font-size:13.5px;">${sd.title}</div>
           <div style="font-size:12px; color:#cbd5e1; margin-top:2px;">${sd.desc}</div>
@@ -840,6 +856,13 @@ window.HoldingV16 = (function () {
       });
 
       body.innerHTML = html;
+
+      const cntRivBtn = document.getElementById("v16CounterRivalBtn");
+      if (cntRivBtn && M28 && M28.resolveRivalMove) {
+        cntRivBtn.addEventListener("click", () => {
+          M28.resolveRivalMove(data, helpers, () => renderHubModal(data, helpers));
+        });
+      }
 
       body.querySelectorAll(".rival-toggle-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -924,14 +947,172 @@ window.HoldingV16 = (function () {
       return;
     }
 
-    // 2) GÜNLÜK GÖREVLER & PATRON RÜTBESİ
+    // Eski "bank" sekmesi çağrılırsa doğrudan yeni Banka Merkezine yönlendir veya Yönetim sekmesini aç
+    if (currentHubTab === "bank") {
+      currentHubTab = "board";
+      document.querySelectorAll(".hub-tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.hub === currentHubTab);
+      });
+    }
+
+    // 2) 👔 YÖNETİM KURULU, BAŞ MÜDÜRLER & ÜLKE ÇAPI BAYİLİK (FRANCHISE)
+    if (currentHubTab === "board") {
+      const R29 = window.RealCityV29;
+      const M28 = window.MetropolisV28;
+      const v29 = R29 ? R29.ensureV29(data) : { board: {} };
+      const v28 = M28 ? M28.ensureV28(data) : { directors: {}, franchiseCount: 0 };
+      const brand = (data.empire && data.empire.v23 && data.empire.v23.brandName) || "ŞEHİR PATRONU";
+      const card =
+        R29 && R29.uiCard
+          ? R29.uiCard
+          : (o) =>
+              `<div class="upgrade-card"><div class="up-info"><h3>${o.emoji || ""} ${o.title}</h3><p>${o.gain || ""} ${o.desc || ""}</p></div><button ${o.id ? `id="${o.id}"` : ""} class="up-buy-btn ${o.cls || ""}" ${o.attrs || ""} ${o.disabled || o.done ? "disabled" : ""}>${o.btnText}</button></div>`;
+
+      const boardDefs = (R29 && R29.BOARD_MEMBERS) || [];
+      const dirDefs = (M28 && M28.HEAD_DIRECTORS) || [];
+      const franCost = Math.round(28000 * Math.pow(1.26, v28.franchiseCount || 0));
+      const canFranchise = (data.reputation || 50) >= 55;
+
+      const boardCards = boardDefs
+        .map((bm) => {
+          const hired = !!(v29.board && v29.board[bm.key]);
+          return card({
+            emoji: bm.emoji,
+            title: bm.name,
+            gain: hired ? "Kurulda Görevde ✓" : "Kalıcı Holding Avantajı",
+            desc: bm.desc,
+            done: hired,
+            cls: "v16-board-btn",
+            attrs: `data-bkey="${bm.key}"`,
+            btnText: hired ? "KURULDA ✓" : `Atama Yap • ${bm.cost.toLocaleString("tr-TR")} ₺`
+          });
+        })
+        .join("");
+
+      const dirCards = dirDefs
+        .map((hd) => {
+          const st = (v28.directors && v28.directors[hd.key]) || { lvl: 0, xp: 0 };
+          const cost = Math.round(hd.baseCost * Math.pow(1.65, st.lvl));
+          return card({
+            emoji: hd.emoji,
+            title: `${hd.name} ${st.lvl > 0 ? `(Sv.${st.lvl}/5)` : ""}`,
+            gain: st.lvl > 0 ? `Sv.${st.lvl} Aktif` : "Özel Baş Müdür",
+            desc: hd.superpower,
+            done: st.lvl >= 5,
+            cls: "v16-dir-btn",
+            attrs: `data-dkey="${hd.key}"`,
+            btnText: st.lvl === 0 ? `Ata • ${cost.toLocaleString("tr-TR")} ₺` : st.lvl >= 5 ? "UZMAN ✓" : `Eğit • ${cost.toLocaleString("tr-TR")} ₺`
+          });
+        })
+        .join("");
+
+      body.innerHTML = `
+        <div class="v32-sec-hdr">👔 HOLDİNG YÖNETİM KURULU</div>
+        ${boardCards}
+
+        <div class="v32-sec-hdr">⭐ SAHA BAŞ MÜDÜRLERİ &amp; KOORDİNATÖRLER</div>
+        ${dirCards}
+
+        <div class="v32-sec-hdr">⛽ ÜLKE ÇAPI İSTASYON BAYİLİĞİ (FRANCHISE)</div>
+        ${card({
+          id: "v16FranBtn",
+          emoji: "⛽",
+          title: `"${brand}" Ülke Çapı Bayilik (${v28.franchiseCount || 0}/25 Şube)`,
+          gain: "Düzenli İsim Hakkı (Royalty) Geliri",
+          desc: "Ülkenin dört bir yanında senin markanla çalışan istasyon şubeleri açar.",
+          done: (v28.franchiseCount || 0) >= 25,
+          disabled: !canFranchise,
+          btnText:
+            (v28.franchiseCount || 0) >= 25
+              ? "25 ŞUBE TAMAM ✓"
+              : !canFranchise
+              ? "🔒 İtibar 55 Gerekli"
+              : `Yeni Bayilik Ver • ${franCost.toLocaleString("tr-TR")} ₺`
+        })}
+      `;
+
+      body.querySelectorAll(".v16-board-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const bm = boardDefs.find((x) => x.key === btn.dataset.bkey);
+          if (!bm || v29.board[bm.key]) return;
+          helpers.payForBusiness(bm.cost, bm.name, () => {
+            v29.board[bm.key] = true;
+            helpers.sfx.perfectHit();
+            helpers.showToast(`👔 ${bm.name} Yönetim Kuruluna katıldı!`);
+            helpers.saveGame();
+            helpers.updateHUD();
+            renderHubModal(data, helpers);
+          });
+        });
+      });
+
+      body.querySelectorAll(".v16-dir-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const hd = dirDefs.find((x) => x.key === btn.dataset.dkey);
+          const st = v28.directors && v28.directors[hd.key];
+          if (!hd || !st || st.lvl >= 5) return;
+          const cost = Math.round(hd.baseCost * Math.pow(1.65, st.lvl));
+          helpers.payForBusiness(cost, hd.name, () => {
+            st.lvl += 1;
+            st.xp = 0;
+            helpers.sfx.perfectHit();
+            helpers.showToast(`⭐ ${hd.name} Sv.${st.lvl} oldu!`);
+            helpers.saveGame();
+            helpers.updateHUD();
+            renderHubModal(data, helpers);
+          });
+        });
+      });
+
+      const fBtn = document.getElementById("v16FranBtn");
+      if (fBtn && (v28.franchiseCount || 0) < 25 && canFranchise) {
+        fBtn.addEventListener("click", () => {
+          helpers.payForBusiness(franCost, `${brand} Bayiliği`, () => {
+            v28.franchiseCount = (v28.franchiseCount || 0) + 1;
+            helpers.sfx.cashRegister();
+            helpers.showToast(`⛽ ${v28.franchiseCount}. "${brand}" bayiliği imzalandı!`);
+            helpers.saveGame();
+            helpers.updateHUD();
+            renderHubModal(data, helpers);
+          });
+        });
+      }
+      return;
+    }
+
+    // 3) 🎯 GÜNLÜK GÖREVLER, FIRSAT GÖREVLERİ & 🏆 12 ÖDÜLLÜ KUPA VİTRİNİ
     if (currentHubTab === "quests") {
+      const M28 = window.MetropolisV28;
+      const R29 = window.RealCityV29;
+      const v28 = M28 ? M28.ensureV28(data) : { claimedAchievements: {} };
+      const achList = (M28 && M28.ACHIEVEMENTS) || [];
+      const alerts = M28 && M28.getActiveAlerts ? M28.getActiveAlerts() : {};
+      const card =
+        R29 && R29.uiCard
+          ? R29.uiCard
+          : (o) =>
+              `<div class="upgrade-card"><div class="up-info"><h3>${o.emoji || ""} ${o.title}</h3><p>${o.gain || ""} ${o.desc || ""}</p></div><button ${o.id ? `id="${o.id}"` : ""} class="up-buy-btn ${o.cls || ""}" ${o.attrs || ""} ${o.disabled || o.done ? "disabled" : ""}>${o.btnText}</button></div>`;
+
+      const flashHtml = alerts.activeFlashQuest
+        ? card({
+            id: "v16DoFlashBtn",
+            emoji: alerts.activeFlashQuest.emoji,
+            title: `⏱️ Süreli Fırsat: ${alerts.activeFlashQuest.title} (${Math.ceil(alerts.activeFlashQuest.timeLeft)}sn)`,
+            gain: `+${alerts.activeFlashQuest.reward.toLocaleString("tr-TR")} ₺ Ödül`,
+            desc: alerts.activeFlashQuest.desc,
+            gold: true,
+            btnText: `⚡ Fırsatı Değerlendir • ${alerts.activeFlashQuest.cost.toLocaleString("tr-TR")} ₺`
+          })
+        : "";
+
       const nextTxt = rk.next ? `Sonraki Rütbe: ${rk.next.icon} ${rk.next.title} (${rk.next.minXp} XP)` : "👑 Zirvedesin: Efsane İmparator!";
       let html = `
         <div class="rep-section" style="margin-bottom:9px; border-color:#facc15;">
           <h4>${rk.cur.icon} PATRON RÜTBEN: ${rk.cur.title} (${v16.xp} XP)</h4>
           <div style="font-size:12px; color:#cbd5e1;">${nextTxt}</div>
         </div>
+        ${flashHtml}
+        <div class="v32-sec-hdr">🎯 GÜNLÜK GÖREVLER</div>
       `;
 
       v16.quests.forEach((q, idx) => {
@@ -950,7 +1131,37 @@ window.HoldingV16 = (function () {
         `;
       });
 
+      const claimedCnt = Object.keys(v28.claimedAchievements || {}).length;
+      html += `<div class="v32-sec-hdr">🏆 HOLDİNG KUPALARI (${claimedCnt}/${achList.length})</div>`;
+      html += achList
+        .map((a) => {
+          const claimed = !!(v28.claimedAchievements && v28.claimedAchievements[a.id]);
+          const ready = a.check(data, v28);
+          return card({
+            emoji: a.icon,
+            title: a.title,
+            gain: `+${a.reward.toLocaleString("tr-TR")} ₺`,
+            sub: `+${a.xp} XP`,
+            desc: a.desc,
+            done: claimed,
+            gold: ready && !claimed,
+            disabled: !ready && !claimed,
+            cls: "v16-ach-btn",
+            attrs: `data-aid="${a.id}"`,
+            btnText: claimed ? "ALINDI ✓" : ready ? "🎁 KUPAYI TAHSİL ET" : "🔒 Henüz Tamamlanmadı"
+          });
+        })
+        .join("");
+
       body.innerHTML = html;
+
+      const fqBtn = document.getElementById("v16DoFlashBtn");
+      if (fqBtn && M28 && M28.resolveFlashQuest) {
+        fqBtn.addEventListener("click", () => {
+          M28.resolveFlashQuest(data, helpers, () => renderHubModal(data, helpers));
+        });
+      }
+
       body.querySelectorAll(".quest-claim-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           const q = v16.quests[Number(btn.dataset.qidx)];
@@ -966,114 +1177,16 @@ window.HoldingV16 = (function () {
           renderHubModal(data, helpers);
         });
       });
-      return;
-    }
 
-    // 3) KURUMSAL BANKA: TİCARİ KREDİ & KENDİ HOLDİNGİNİ BORSAYA AÇMA (IPO!)
-    if (currentHubTab === "bank") {
-      const myVal = calcPlayerHoldingValue(data);
-      const ipoBonus = Math.round(myVal * 0.2);
-      let html = `
-        <div class="rep-section" style="margin-bottom:10px; border-color:#38bdf8;">
-          <h4>🔔 KENDİ HOLDİNGİNİ BORSAYA AÇ (HALKA ARZ — SONH)</h4>
-          ${
-            v16.ipoLaunched
-              ? `
-                <div class="rep-row"><span>📈 Hisse Kodun: <strong>SONH</strong></span><span class="val-pos">${v16.ipoStockPrice} ₺</span></div>
-                <div class="rep-row"><span>💰 Günlük Patron Temettüsü</span><span class="val-pos">+${Math.round(v16.ipoStockPrice * 3.5)} ₺ / gün (Şahsi)</span></div>
-                <p style="font-size:12px; color:#cbd5e1; margin-top:4px;">Yeni arazi ve tesis kurdukça SONH hissen yükselir, temettün büyür!</p>
-              `
-              : `
-                <p style="font-size:12.5px; color:#cbd5e1; margin-bottom:8px;">
-                  Holding değerin <strong>${IPO_MIN_HOLDING_VALUE.toLocaleString("tr-TR")} ₺</strong>'yi geçtiğinde şirketini borsaya açıp tek seferde <strong>+${ipoBonus.toLocaleString("tr-TR")} ₺</strong> fon ve her gün temettü kazan!
-                </p>
-                <button id="btnLaunchIpo" class="primary-btn" style="padding:10px; font-size:14px;" ${myVal >= IPO_MIN_HOLDING_VALUE ? "" : "disabled"}>
-                  ${myVal >= IPO_MIN_HOLDING_VALUE ? `🔔 HALKA ARZ ET (+${ipoBonus.toLocaleString("tr-TR")} ₺ FON!)` : `🔒 Holding Değeri ${myVal.toLocaleString("tr-TR")} / 100.000 ₺`}
-                </button>
-              `
-          }
-        </div>
-        <div class="rep-section">
-          <h4>🏦 KURUMSAL TİCARİ KREDİ</h4>
-      `;
-
-      if (v16.activeLoan) {
-        const payoff = v16.activeLoan.remainingDays * v16.activeLoan.dailyPay;
-        html += `
-          <div class="rep-row"><span>Aktif Kredi</span><strong>${v16.activeLoan.name}</strong></div>
-          <div class="rep-row"><span>Kalan Taksit</span><span class="val-neg">${v16.activeLoan.remainingDays} gün x ${v16.activeLoan.dailyPay.toLocaleString("tr-TR")} ₺</span></div>
-          <button id="btnPayoffLoan" class="up-buy-btn" style="width:100%; margin-top:8px;">Krediyi Erken Kapat (${payoff.toLocaleString("tr-TR")} ₺)</button>
-        `;
-      } else {
-        html += `<p style="font-size:12px; color:#cbd5e1; margin-bottom:6px;">İhtiyacına uygun tutarı seç; anında <strong>Şirket Kasasına</strong> yatsın, günlük taksitle ödensin:</p>`;
-        LOAN_OFFERS.forEach((ln) => {
-          const fmtAmt = ln.amount >= 1000000
-            ? `${(ln.amount / 1000000).toLocaleString("tr-TR")}M ₺`
-            : `${(ln.amount / 1000).toLocaleString("tr-TR")}B ₺`;
-          html += `
-            <div class="upgrade-card" style="margin-top:6px;">
-              <div class="up-info">
-                <h3>${ln.name} <span style="color:#4ade80; font-size:13px;">(+${ln.amount.toLocaleString("tr-TR")} ₺)</span></h3>
-                <p>${ln.desc}</p>
-              </div>
-              <button class="up-buy-btn loan-take-btn" data-lkey="${ln.key}" style="min-width:74px;">+${fmtAmt}</button>
-            </div>
-          `;
-        });
-      }
-      html += `</div>`;
-      body.innerHTML = html;
-
-      const ipoBtn = document.getElementById("btnLaunchIpo");
-      if (ipoBtn) {
-        ipoBtn.addEventListener("click", () => {
-          if (v16.ipoLaunched || calcPlayerHoldingValue(data) < IPO_MIN_HOLDING_VALUE) return;
-          v16.ipoLaunched = true;
-          v16.ipoStockPrice = Math.max(120, Math.round(calcPlayerHoldingValue(data) / 1200));
-          v16.ipoPrevPrice = v16.ipoStockPrice;
-          data.cash += ipoBonus;
-          v16.xp += 250;
-          helpers.sfx.perfectHit();
-          helpers.showToast(`🔔 SONH Halka Arz Edildi! Kasaya +${ipoBonus.toLocaleString("tr-TR")} ₺ fon girdi!`);
-          helpers.saveGame();
-          helpers.updateHUD();
-          renderHubModal(data, helpers);
-        });
-      }
-
-      const payBtn = document.getElementById("btnPayoffLoan");
-      if (payBtn && v16.activeLoan) {
-        payBtn.addEventListener("click", () => {
-          const payoff = v16.activeLoan.remainingDays * v16.activeLoan.dailyPay;
-          const finishPayoff = () => {
-            v16.activeLoan = null;
-            helpers.sfx.perfectHit();
-            helpers.showToast("✅ Kredi borcunun tamamı kapatıldı!");
-            helpers.saveGame();
-            helpers.updateHUD();
-            renderHubModal(data, helpers);
-          };
-          if (helpers.payForBusiness) {
-            helpers.payForBusiness(payoff, "Kredi Erken Kapama", finishPayoff);
-          } else {
-            if (data.cash < payoff) {
-              helpers.sfx.burnFail();
-              return helpers.showToast(`Erken kapama için ${payoff.toLocaleString("tr-TR")} ₺ gerekli!`);
-            }
-            data.cash -= payoff;
-            finishPayoff();
-          }
-        });
-      }
-
-      body.querySelectorAll(".loan-take-btn").forEach((btn) => {
+      body.querySelectorAll(".v16-ach-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
-          const ln = LOAN_OFFERS.find((x) => x.key === btn.dataset.lkey);
-          if (!ln || v16.activeLoan) return;
-          data.cash += ln.amount;
-          v16.activeLoan = { key: ln.key, name: ln.name, remainingDays: ln.days, dailyPay: ln.dailyPay };
-          helpers.sfx.cashRegister();
-          helpers.showToast(`🏦 ${ln.amount.toLocaleString("tr-TR")} ₺ kredi şirket kasasına yatırıldı!`);
+          const a = achList.find((x) => x.id === btn.dataset.aid);
+          if (!a || v28.claimedAchievements[a.id] || !a.check(data, v28)) return;
+          v28.claimedAchievements[a.id] = true;
+          data.cash += a.reward;
+          v16.xp = (v16.xp || 0) + a.xp;
+          helpers.sfx.stadiumGoal();
+          helpers.showToast(`🏆 "${a.title}" kupası alındı: +${a.reward.toLocaleString("tr-TR")} ₺!`);
           helpers.saveGame();
           helpers.updateHUD();
           renderHubModal(data, helpers);
@@ -1082,15 +1195,16 @@ window.HoldingV16 = (function () {
       return;
     }
 
-    // 4) 🚁 VIP PRESTİJ: ÖZEL PLAKA, YAT, UÇAN HELİKOPTER & GENEL MERKEZ
+    // 4) 🚁 VIP PRESTİJ & ⚽ ŞEHİR FUTBOL KULÜBÜ: ÖZEL PLAKA, YAT, UÇAN HELİKOPTER & GENEL MERKEZ
+    const v24Club = (data.empire && data.empire.v24 && data.empire.v24.club) || { founded: false, wins: 0 };
     let html = `
       <div class="rep-section" style="margin-bottom:9px; border-color:#f472b6;">
         <h4>🔤 ÖZEL PATRON PLAKASI (Şahsi Bakiye: ${Math.round(data.empire.personalCash).toLocaleString("tr-TR")} ₺)</h4>
         <p style="font-size:12px; color:#cbd5e1; margin-bottom:7px;">
-          ${v16.customPlate ? `Aktif Özel Plakan: <strong style="color:#fde047;">${v16.customPlate}</strong> (+35 Prestij)` : `Kendi özel plakanı belirle (örn. 34 DİJİ 01) — Ücret: ${PLATE_COST} ₺ Şahsi`}
+          ${v16.customPlate ? `Aktif Özel Plakan: <strong style="color:#fde047;">${v16.customPlate}</strong> (+35 Prestij)` : `Kendi özel plakanı belirle (örn. 52 DİJİ 01) — Ücret: ${PLATE_COST} ₺ Şahsi`}
         </p>
         <div style="display:flex; gap:6px;">
-          <input id="customPlateInput" type="text" maxlength="12" placeholder="Örn: 34 DİJİ 01" value="${v16.customPlate || ""}" style="flex:1; background:#090d1a; color:#fff; border:1.5px solid #475569; border-radius:9px; padding:8px; font-weight:900; text-transform:uppercase;" />
+          <input id="customPlateInput" type="text" maxlength="12" placeholder="Örn: 52 DİJİ 01" value="${v16.customPlate || ""}" style="flex:1; background:#090d1a; color:#fff; border:1.5px solid #475569; border-radius:9px; padding:8px; font-weight:900; text-transform:uppercase;" />
           <button id="savePlateBtn" class="up-buy-btn">${v16.customPlate ? "Değiştir" : `${PLATE_COST}₺ Al`}</button>
         </div>
       </div>
@@ -1107,7 +1221,25 @@ window.HoldingV16 = (function () {
         </div>
       `;
     });
+
+    html += `
+      <div class="upgrade-card" style="border-color:#4ade80; margin-top:4px;">
+        <div class="up-info">
+          <h3>⚽ Şehir Futbol Kulübü (${v24Club.founded ? `${v24Club.wins} Galibiyet` : "Henüz Kurulmadı"})</h3>
+          <p>Holding sponsorluğunda şehir futbol kulübünü kur, yıldız futbolcular transfer et ve canlı maçlara çık!</p>
+        </div>
+        <button id="v16OpenClubBtn" class="up-buy-btn btn-ready">⚽ Kulübü Yönet ➔</button>
+      </div>
+    `;
     body.innerHTML = html;
+
+    const openClubBtn = document.getElementById("v16OpenClubBtn");
+    if (openClubBtn && window.CityV24) {
+      openClubBtn.addEventListener("click", () => {
+        document.getElementById("holdingHubModal").classList.add("hidden");
+        window.CityV24.openDistrictModal("club", data, helpers);
+      });
+    }
 
     const plateBtn = document.getElementById("savePlateBtn");
     if (plateBtn) {
@@ -1162,6 +1294,8 @@ window.HoldingV16 = (function () {
     RIVAL_DEFS,
     SPECIAL_DAYS,
     VIP_ASSETS,
+    LOAN_OFFERS,
+    IPO_MIN_HOLDING_VALUE,
     createDefaultV16,
     mergeV16,
     getSpecialDay,

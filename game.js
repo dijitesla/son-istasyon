@@ -12,6 +12,7 @@
   const C24 = window.CityV24;
   const M28 = window.MetropolisV28;
   const R29 = window.RealCityV29;
+  const B36 = window.BankV36;
   const E3D = window.Engine3D;
 
   const SAVE_KEY = "son_istasyon_v12_pro";
@@ -357,6 +358,9 @@
     holdingHubBtn: document.getElementById("holdingHubBtn"),
     holdingHubModal: document.getElementById("holdingHubModal"),
     closeHoldingHubBtn: document.getElementById("closeHoldingHubBtn"),
+    bankCenterBtn: document.getElementById("bankCenterBtn"),
+    bankCenterModal: document.getElementById("bankCenterModal"),
+    closeBankCenterBtn: document.getElementById("closeBankCenterBtn"),
     payChoiceModal: document.getElementById("payChoiceModal"),
     payChoiceTitle: document.getElementById("payChoiceTitle"),
     payChoiceAmount: document.getElementById("payChoiceAmount"),
@@ -927,7 +931,15 @@
     if (phLbl) phLbl.textContent = data.empire.electronics.phone ? "Telefon" : "Kilitli";
 
     if (el.holdingHubBtn && H16) {
-      el.holdingHubBtn.classList.toggle("reward-ready", H16.hasClaimableQuest(data));
+      const mAlerts = M28 && M28.getActiveAlerts ? M28.getActiveAlerts() : {};
+      const achReady = M28 && M28.hasClaimableAchievement ? M28.hasClaimableAchievement(data) : false;
+      el.holdingHubBtn.classList.toggle(
+        "reward-ready",
+        !!(H16.hasClaimableQuest(data) || achReady || mAlerts.activeRivalMove || mAlerts.activeFlashQuest)
+      );
+    }
+    if (el.bankCenterBtn && B36 && B36.hasBankAlert) {
+      el.bankCenterBtn.classList.toggle("reward-ready", B36.hasBankAlert(data));
     }
     if (el.quickMenuStepBadge && R29) {
       el.quickMenuStepBadge.textContent = R29.getPlayerStage(data).badge;
@@ -1422,7 +1434,7 @@
 
   function toggleProvinceBirdseye() {
     sfx.tap();
-    ["landsDirectoryModal", "quickMenuModal", "metropolisModal", "realCityModal", "land3Modal"].forEach((id) => {
+    ["landsDirectoryModal", "quickMenuModal", "metropolisModal", "realCityModal", "bankCenterModal", "holdingHubModal", "land3Modal"].forEach((id) => {
       const m = document.getElementById(id);
       if (m) m.classList.add("hidden");
     });
@@ -4115,6 +4127,17 @@
     saveGame,
     updateHUD,
     payForBusiness,
+    fillMainTankFull() {
+      data.fuelStock = maxFuelCapacity();
+    },
+    openPersonalSalary() {
+      EMP.setCityTab("salary");
+      EMP.renderCityModal(data, empireHelpers);
+      el.cityModal.classList.remove("hidden");
+    },
+    openDailyReport() {
+      openDayReport(false);
+    },
     triggerVipRush(sec) {
       vipRushTimer = Math.max(vipRushTimer, sec || 30);
     }
@@ -4452,6 +4475,60 @@
       el.metropolisModal.classList.remove("hidden");
     });
   }
+  const qBankBtn = document.getElementById("quickOpenBankBtn");
+  if (qBankBtn && B36 && el.bankCenterModal) {
+    qBankBtn.addEventListener("click", () => {
+      sfx.tap();
+      if (el.quickMenuModal) el.quickMenuModal.classList.add("hidden");
+      B36.openBankModal(null, data, empireHelpers);
+    });
+  }
+  const qHoldBtn = document.getElementById("quickOpenHoldingBtn");
+  if (qHoldBtn && H16 && el.holdingHubModal) {
+    qHoldBtn.addEventListener("click", () => {
+      sfx.tap();
+      if (el.quickMenuModal) el.quickMenuModal.classList.add("hidden");
+      H16.renderHubModal(data, empireHelpers);
+      el.holdingHubModal.classList.remove("hidden");
+    });
+  }
+  const qmExpBtn = document.getElementById("qmExportSaveBtn");
+  if (qmExpBtn) {
+    qmExpBtn.addEventListener("click", () => {
+      try {
+        saveGame(true);
+        const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+        const area = document.getElementById("qmSaveCodeArea");
+        if (area) {
+          area.value = encoded;
+          if (area.select) area.select();
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(encoded).catch(() => {});
+        }
+        sfx.perfectHit();
+        showToast("📋 Kayıt kodun kutuya hazırlandı!");
+      } catch (_) {}
+    });
+  }
+  const qmImpBtn = document.getElementById("qmImportSaveBtn");
+  if (qmImpBtn) {
+    qmImpBtn.addEventListener("click", () => {
+      const area = document.getElementById("qmSaveCodeArea");
+      const raw = ((area && area.value) || "").trim();
+      if (!raw) return showToast("Önce kayıt kodunu kutuya yapıştır!");
+      try {
+        const parsed = JSON.parse(decodeURIComponent(escape(atob(raw))));
+        if (!parsed || typeof parsed.cash !== "number") throw new Error("Invalid");
+        m28Helpers.applyImportedSave(parsed);
+        sfx.perfectHit();
+        showToast("✅ Kayıt başarıyla yüklendi!");
+      } catch (_) {
+        sfx.burnFail();
+        showToast("⚠️ Geçersiz kayıt kodu!");
+      }
+    });
+  }
   if (el.quickOpenWorldBtn) {
     el.quickOpenWorldBtn.addEventListener("click", () => {
       toggleProvinceBirdseye();
@@ -4465,6 +4542,27 @@
           el.quickMenuModal.classList.add("hidden");
         });
       }
+    });
+  }
+
+  // v36.0 — 🏦 Birleşik Banka & Finans Merkezi (Kredi, Vadeli Kasa, Kendi Bankan, Döviz/Altın, Borsa/IPO, Maaş & Hazine)
+  if (el.bankCenterBtn && B36) {
+    el.bankCenterBtn.addEventListener("click", () => {
+      sfx.tap();
+      B36.openBankModal(null, data, empireHelpers);
+    });
+  }
+  if (el.closeBankCenterBtn && el.bankCenterModal) {
+    el.closeBankCenterBtn.addEventListener("click", () => el.bankCenterModal.classList.add("hidden"));
+  }
+  if (el.bankCenterModal) {
+    el.bankCenterModal.querySelectorAll(".bank36-tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!B36) return;
+        sfx.tap();
+        B36.setBankTab(btn.dataset.btab);
+        B36.renderBankModal(data, empireHelpers);
+      });
     });
   }
 

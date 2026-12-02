@@ -1439,7 +1439,13 @@ window.ExtraLandsSystem = (function () {
         `
         : "";
 
+      const bankTowerShortcutHtml =
+        proj.key === "banktower"
+          ? `<button id="btnExtOpenBankHub" class="v32-btn gold" style="margin-bottom:10px; padding:10px; font-size:13px;">🏦 Banka &amp; Finans Merkezini Aç (Kredi, Kasa, Döviz &amp; Borsa) ➔</button>`
+          : "";
+
       inner.innerHTML = `
+        ${bankTowerShortcutHtml}
         ${mixedHtml}
         <div class="upgrade-card">
           <div class="up-info">
@@ -1481,6 +1487,15 @@ window.ExtraLandsSystem = (function () {
           </button>
         </div>
       `;
+
+      const openBankHubBtn = document.getElementById("btnExtOpenBankHub");
+      if (openBankHubBtn && window.BankV36) {
+        openBankHubBtn.addEventListener("click", () => {
+          const m = document.getElementById("land3Modal");
+          if (m) m.classList.add("hidden");
+          window.BankV36.openBankModal("mybank", data, helpers);
+        });
+      }
 
       inner.querySelectorAll(".mixed-tier-btn").forEach((btn) => {
         btn.addEventListener("click", () => {

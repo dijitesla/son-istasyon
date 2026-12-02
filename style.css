@@ -970,6 +970,7 @@ html, body {
 }
 
 .toast-banner.hidden { opacity: 0; pointer-events: none; }
+.phone-stage:has(.overlay-modal:not(.hidden)) .toast-banner { top: 10px !important; }
 
 /* MODALLAR — TAMAMI BÜYÜK, CAM EFEKTLİ VE RAHAT OKUNAKLI! */
 @keyframes modalPop {
@@ -1093,6 +1094,7 @@ html, body {
 #cityDistrictBody,
 #metropolisBody,
 #realCityBody,
+#bankCenterBody,
 #quickMenuModal .quick-menu-grid {
   flex: 1 1 auto;
   min-height: 0;
@@ -1117,6 +1119,7 @@ html, body {
 #cityDistrictBody::-webkit-scrollbar,
 #metropolisBody::-webkit-scrollbar,
 #realCityBody::-webkit-scrollbar,
+#bankCenterBody::-webkit-scrollbar,
 .modal-box::-webkit-scrollbar {
   width: 5px;
 }
@@ -1133,6 +1136,7 @@ html, body {
 #cityDistrictBody::-webkit-scrollbar-thumb,
 #metropolisBody::-webkit-scrollbar-thumb,
 #realCityBody::-webkit-scrollbar-thumb,
+#bankCenterBody::-webkit-scrollbar-thumb,
 .modal-box::-webkit-scrollbar-thumb {
   background: rgba(100, 116, 139, 0.55);
   border-radius: 999px;
@@ -1167,6 +1171,7 @@ html, body {
 #cityDistrictBody,
 #metropolisBody,
 #realCityBody,
+#bankCenterBody,
 #quickMenuModal .quick-menu-grid {
   border-bottom: 1px solid rgba(148, 163, 184, 0.16);
   margin-bottom: 10px;
@@ -2139,28 +2144,35 @@ html, body {
    v29.0 — FERAH KULLANIŞLI MENÜLER, KAYDIRILABİLİR HAP SEKMELER & SOKAK KAMERASI
    ========================================================================= */
 .map-fab-stack {
-  gap: 8px;
+  gap: 6px;
 }
 
 .map-fab-stack .fab-btn {
-  width: 56px;
-  padding: 7px 3px 6px;
-  border-radius: 14px;
+  width: 55px;
+  padding: 5.5px 3px 5px;
+  border-radius: 13px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
 }
 
 .map-fab-stack .fab-btn .fab-ico {
-  font-size: 19px;
+  font-size: 17.5px;
 }
 
 .map-fab-stack .fab-btn .fab-lbl {
-  font-size: 9px;
-  margin-top: 2px;
+  font-size: 8.8px;
+  margin-top: 1.5px;
   letter-spacing: 0.1px;
   max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+@media (max-height: 680px) {
+  .map-fab-stack { gap: 4px; }
+  .map-fab-stack .fab-btn { width: 46px; padding: 3.5px 2px 3px; }
+  .map-fab-stack .fab-btn .fab-ico { font-size: 15px; }
+  .map-fab-stack .fab-btn .fab-lbl { font-size: 7.6px; }
 }
 
 .cam-ctrl-btn.street-cam-btn {

@@ -6903,7 +6903,7 @@ window.Engine3D = (function () {
           const tw = overlayCtx.measureText(lbl.text).width + 12;
           let dy = Math.max(46, Math.min(ch - 24, sc.y));
           const minL = dy > ch - 145 ? 48 : 6;
-          const maxR = dy > 135 && dy < 405 ? cw - 68 : cw - 6;
+          const maxR = dy > 110 && dy < 438 ? cw - 68 : cw - 6;
           if (maxR - minL < tw) return;
           const dx = Math.max(minL + tw / 2, Math.min(maxR - tw / 2, sc.x));
 

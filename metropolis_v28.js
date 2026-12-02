@@ -880,7 +880,7 @@ window.MetropolisV28 = (function () {
         } else {
           activeHeist = { timeLeft: 28, potentialLoss: Math.min(2500, Math.round(data.cash * 0.06)), bounty: 1200 };
           if (helpers && helpers.showToast) {
-            helpers.showToast("🚨 HIRSIZ ALARMI! 🌐 Büyükşehir -> Oto Pazar & Kasa sekmesinden hemen yakala!");
+            helpers.showToast("🚨 HIRSIZ ALARMI! 🏦 Banka -> Kredi & Kasa sekmesinden hemen yakala!");
           }
         }
       }
@@ -941,15 +941,89 @@ window.MetropolisV28 = (function () {
   }
 
   function hasClaimableAchievement(data, v28) {
-    return ACHIEVEMENTS.some((a) => !v28.claimedAchievements[a.id] && a.check(data, v28));
+    const v = v28 || ensureV28(data);
+    return ACHIEVEMENTS.some((a) => !v.claimedAchievements[a.id] && a.check(data, v));
+  }
+
+  function getActiveAlerts() {
+    return { activeHeist, activeRivalMove, activeFlashQuest };
+  }
+
+  function resolveHeist(data, helpers) {
+    if (!activeHeist) return false;
+    const v28 = ensureV28(data);
+    data.cash += activeHeist.bounty;
+    v28.heistsStopped = (v28.heistsStopped || 0) + 1;
+    activeHeist = null;
+    if (helpers) {
+      if (helpers.sfx && helpers.sfx.policeSiren) helpers.sfx.policeSiren();
+      if (helpers.showToast) helpers.showToast("🚓 Gece kasa hırsızı yakalandı!");
+      if (helpers.saveGame) helpers.saveGame();
+      if (helpers.updateHUD) helpers.updateHUD();
+    }
+    return true;
+  }
+
+  function resolveFlashQuest(data, helpers, onDone) {
+    if (!activeFlashQuest || !helpers || !helpers.payForBusiness) return;
+    const fq = activeFlashQuest;
+    helpers.payForBusiness(fq.cost, fq.title, () => {
+      data.cash += fq.reward;
+      if (data.daily) data.daily.eventIncome = (data.daily.eventIncome || 0) + (fq.reward - fq.cost);
+      if (fq.fillTank && helpers.fillMainTankFull) helpers.fillMainTankFull();
+      if (fq.vipRush && helpers.triggerVipRush) helpers.triggerVipRush(fq.vipRush);
+      if (fq.rep) data.reputation = Math.min(100, (data.reputation || 50) + fq.rep);
+      activeFlashQuest = null;
+      if (helpers.sfx && helpers.sfx.perfectHit) helpers.sfx.perfectHit();
+      if (helpers.showToast) helpers.showToast(`⚡ Fırsat değerlendirildi: +${fq.reward.toLocaleString("tr-TR")} ₺!`);
+      if (helpers.saveGame) helpers.saveGame();
+      if (helpers.updateHUD) helpers.updateHUD();
+      if (onDone) onDone();
+    });
+  }
+
+  function resolveRivalMove(data, helpers, onDone) {
+    if (!activeRivalMove || !helpers || !helpers.payForBusiness) return;
+    const rm = activeRivalMove;
+    helpers.payForBusiness(rm.counterCost, "Rakibe Karşı Kampanya", () => {
+      data.cash += rm.reward;
+      if (data.daily) data.daily.eventIncome = (data.daily.eventIncome || 0) + (rm.reward - rm.counterCost);
+      activeRivalMove = null;
+      if (helpers.sfx && helpers.sfx.perfectHit) helpers.sfx.perfectHit();
+      if (helpers.showToast) helpers.showToast(`🔥 Karşı hamle kazandırdı: +${rm.reward.toLocaleString("tr-TR")} ₺!`);
+      if (helpers.saveGame) helpers.saveGame();
+      if (helpers.updateHUD) helpers.updateHUD();
+      if (onDone) onDone();
+    });
+  }
+
+  function isCruiseActive() {
+    return !!cruiseShip;
   }
 
   function syncMetroFabBadge(data, v28Ref) {
-    const btn = document.getElementById("metropolisBtn");
-    if (!btn) return;
     const v28 = v28Ref || ensureV28(data);
-    const alertOn = !!(activeHeist || activeRivalMove || activeFlashQuest || hasClaimableAchievement(data, v28));
-    btn.classList.toggle("reward-ready", alertOn);
+    const btn = document.getElementById("metropolisBtn");
+    if (btn) {
+      const R29 = window.RealCityV29;
+      const mStatus = R29 && R29.getMayorElectionStatus ? R29.getMayorElectionStatus(data) : { canRun: false };
+      const metroSt = getMetroMayorStatus(data);
+      btn.classList.toggle("reward-ready", !!(mStatus.canRun || metroSt.canRunMetro));
+    }
+    const bankBtn = document.getElementById("bankCenterBtn");
+    if (bankBtn && window.BankV36 && window.BankV36.hasBankAlert) {
+      bankBtn.classList.toggle("reward-ready", window.BankV36.hasBankAlert(data));
+    }
+    const holdBtn = document.getElementById("holdingHubBtn");
+    if (holdBtn && window.HoldingV16) {
+      const holdAlert = !!(
+        window.HoldingV16.hasClaimableQuest(data) ||
+        hasClaimableAchievement(data, v28) ||
+        activeRivalMove ||
+        activeFlashQuest
+      );
+      holdBtn.classList.toggle("reward-ready", holdAlert);
+    }
   }
 
   // =========================================================================
@@ -1517,9 +1591,16 @@ window.MetropolisV28 = (function () {
     const wMode = WEATHER_MODES[v28.weatherKey] || WEATHER_MODES.sunny;
     if (badge) badge.textContent = wMode.badge;
 
-    // Eski sekme adları için otomatik yönlendirme
-    if (currentMetroTab === "transit" || currentMetroTab === "market") currentMetroTab = "logistics";
-    if (currentMetroTab === "rivals") currentMetroTab = "trophies";
+    // Eski sekme adları için otomatik yönlendirme (yalnızca belediye sekmeleri kalır!)
+    if (
+      currentMetroTab === "transit" ||
+      currentMetroTab === "market" ||
+      currentMetroTab === "logistics" ||
+      currentMetroTab === "rivals" ||
+      currentMetroTab === "trophies"
+    ) {
+      currentMetroTab = "districts_muni";
+    }
 
     const modalEl = document.getElementById("metropolisModal");
     if (modalEl) {
@@ -2082,296 +2163,51 @@ window.MetropolisV28 = (function () {
     }
 
     // =====================================================================
-    // SEKME 3: 🛵 KURYE FİLOSU, BAYİLİK, ZIRHLI KASA & DEV KRUVAZİYER
+    // SEKME 4: 🗺️ 11 İLÇE BELEDİYELERİ & ALTYAPI PROTOKOLLERİ (YALNIZCA BELEDİYE İŞLERİ!)
     // =====================================================================
-    if (currentMetroTab === "logistics") {
-      const nextCourierCost = Math.round(3800 * Math.pow(1.38, v28.couriers.count));
-      const franCost = Math.round(28000 * Math.pow(1.26, v28.franchiseCount || 0));
-      const canFranchise = (data.reputation || 50) >= 55;
-
-      const heistHtml = activeHeist
-        ? `
-          <div class="v32-alert-strip danger">
-            <strong>🚨 GECE HIRSIZI (${Math.ceil(activeHeist.timeLeft)}sn)</strong>
-            <button id="m28CatchThiefBtn" class="up-buy-btn" style="background:#16a34a; color:#fff;">🚓 Yakala (+${activeHeist.bounty}₺)</button>
-          </div>
-        `
-        : "";
-
-      body.innerHTML = `
-        ${heistHtml}
-        <div class="v32-sec-hdr">🛡️ MERKEZ KASA (+%4/GÜN FAİZ)</div>
-        <div class="rep-section" style="border-color:#facc15; margin-bottom:10px;">
-          <div class="rep-row"><span>🔐 Vadeli Kasa:</span><strong style="color:#4ade80; font-size:15px;">${Math.round(v28.vaultBalance || 0).toLocaleString("tr-TR")} ₺</strong></div>
-          <div class="rep-row"><span>💰 Yarınki Faiz:</span><span class="val-pos">+${Math.round((v28.vaultBalance || 0) * 0.04).toLocaleString("tr-TR")} ₺</span></div>
-          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:7px;">
-            <button id="m28VaultDep10" class="sal-btn">🛡️ 10B₺ Yatır</button>
-            <button id="m28VaultDepHalf" class="sal-btn">🛡️ Yarısını Yatır</button>
-            <button id="m28VaultWithdraw" class="sal-btn" style="border-color:#22c55e; color:#86efac;">💵 Hepsini Çek</button>
-          </div>
-        </div>
-
-        <div class="v32-sec-hdr">🛵 KURYE, BAYİLİK &amp; 🛳️ KRUVAZİYER</div>
-        ${card({
-          id: "m28CourierBtn",
-          emoji: "🛵",
-          title: `3D Motokurye Filosu (${v28.couriers.count}/10 Kurye)`,
-          gain: "Yağmurda +%50 Paket Kârı",
-          desc: "Market, Restoran ve AVM siparişlerini evlere taşır.",
-          done: v28.couriers.count >= 10,
-          btnText: v28.couriers.count >= 10 ? "10 KURYE TAMAM ✓" : `Kurye Ekle • ${nextCourierCost.toLocaleString("tr-TR")} ₺`
-        })}
-        ${card({
-          id: "m28FranBtn",
-          emoji: "⛽",
-          title: `"${brand}" Ülke Çapı Bayilik (${v28.franchiseCount}/25 Şube)`,
-          gain: "Düzenli İsim Hakkı Geliri",
-          done: v28.franchiseCount >= 25,
-          disabled: !canFranchise,
-          btnText: v28.franchiseCount >= 25 ? "25 ŞUBE ✓" : !canFranchise ? "🔒 İtibar 55 Gerekli" : `Bayilik Ver • ${franCost.toLocaleString("tr-TR")} ₺`
-        })}
-        ${card({
-          id: "m28CruiseBtn",
-          emoji: "🛳️",
-          title: "Dev 3D Kruvaziyer Turist Gemisi",
-          gain: "Yüksek Turist & Döviz Geliri",
-          desc: "Güney limanına 4 katlı dev yolcu gemisi yanaşır.",
-          gold: v28.sea.cruiseUnlocked && !cruiseShip,
-          disabled: v28.sea.cruiseUnlocked && !!cruiseShip,
-          btnText: !v28.sea.cruiseUnlocked ? "İskeleyi Aç • 54.000 ₺" : cruiseShip ? "🛳️ Gemi Limanda" : "🛳️ Kruvaziyer Çağır"
-        })}
-
-        <div class="rep-section" style="border-color:#a855f7; margin-top:6px;">
-          <div style="font-size:12px; font-weight:900; color:#e9d5ff; margin-bottom:5px;">🏭 AKTİF SİNERJİ ZİNCİRLERİ</div>
-          <div class="rep-row"><span>🌾 Çiftlik ➔ Market/Restoran +%35</span><strong style="color:${syn.hasFarm ? "#4ade80" : "#64748b"};">${syn.hasFarm ? "AKTİF ✅" : "Kapalı"}</strong></div>
-          <div class="rep-row"><span>🚗 Oto Fabrika ➔ Taksi/Galeri +%35</span><strong style="color:${syn.hasAuto ? "#4ade80" : "#64748b"};">${syn.hasAuto ? "AKTİF ✅" : "Kapalı"}</strong></div>
-          <div class="rep-row"><span>🏭 Rafineri ➔ Bedava Tanker</span><strong style="color:${syn.hasRefinery ? "#4ade80" : "#64748b"};">${syn.hasRefinery ? "AKTİF ✅" : "Kapalı"}</strong></div>
-          <div class="rep-row"><span>⚡ Enerji Santrali ➔ Fatura -%50</span><strong style="color:${syn.hasPower ? "#4ade80" : "#64748b"};">${syn.hasPower ? "AKTİF ✅" : "Kapalı"}</strong></div>
-        </div>
-      `;
-
-      const catchBtn = document.getElementById("m28CatchThiefBtn");
-      if (catchBtn && activeHeist) {
-        catchBtn.addEventListener("click", () => {
-          data.cash += activeHeist.bounty;
-          v28.heistsStopped = (v28.heistsStopped || 0) + 1;
-          activeHeist = null;
-          helpers.sfx.policeSiren();
-          helpers.showToast("🚓 Hırsız yakalandı!");
-          helpers.saveGame();
-          helpers.updateHUD();
-          renderMetropolisModal(data, helpers);
-        });
-      }
-      document.getElementById("m28VaultDep10").addEventListener("click", () => {
-        if ((data.cash || 0) < 10000) return helpers.showToast("Kasada en az 10.000 ₺ olmalı!");
-        sendArmoredDeposit(10000, data, helpers);
-        renderMetropolisModal(data, helpers);
-      });
-      document.getElementById("m28VaultDepHalf").addEventListener("click", () => {
-        const half = Math.floor((data.cash || 0) * 0.5);
-        if (half < 500) return helpers.showToast("Yeterli nakit yok!");
-        sendArmoredDeposit(half, data, helpers);
-        renderMetropolisModal(data, helpers);
-      });
-      document.getElementById("m28VaultWithdraw").addEventListener("click", () => {
-        if ((v28.vaultBalance || 0) <= 0) return;
-        const amt = v28.vaultBalance;
-        v28.vaultBalance = 0;
-        data.cash += amt;
-        helpers.sfx.cashRegister();
-        helpers.showToast(`💵 ${amt.toLocaleString("tr-TR")} ₺ kasaya çekildi!`);
-        helpers.saveGame();
-        helpers.updateHUD();
-        renderMetropolisModal(data, helpers);
-      });
-
-      const cBtn = document.getElementById("m28CourierBtn");
-      if (cBtn && v28.couriers.count < 10) {
-        cBtn.addEventListener("click", () => {
-          helpers.payForBusiness(nextCourierCost, "Yeni 3D Motokurye", () => {
-            v28.couriers.count += 1;
-            helpers.sfx.carHorn();
-            helpers.saveGame();
-            helpers.updateHUD();
-            renderMetropolisModal(data, helpers);
-          });
-        });
-      }
-      const fBtn = document.getElementById("m28FranBtn");
-      if (fBtn && v28.franchiseCount < 25 && canFranchise) {
-        fBtn.addEventListener("click", () => {
-          helpers.payForBusiness(franCost, `${brand} Bayiliği`, () => {
-            v28.franchiseCount += 1;
-            helpers.sfx.cashRegister();
-            helpers.saveGame();
-            helpers.updateHUD();
-            renderMetropolisModal(data, helpers);
-          });
-        });
-      }
-      const crBtn = document.getElementById("m28CruiseBtn");
-      if (crBtn) {
-        crBtn.addEventListener("click", () => {
-          if (!v28.sea.cruiseUnlocked) {
-            helpers.payForBusiness(54000, "Dev Kruvaziyer İskelesi", () => {
-              v28.sea.cruiseUnlocked = true;
-              startCruiseArrival(data, helpers, false);
-              helpers.sfx.shipHorn();
-              helpers.saveGame();
-              helpers.updateHUD();
-              renderMetropolisModal(data, helpers);
-            });
-          } else if (!cruiseShip) {
-            startCruiseArrival(data, helpers, false);
-            helpers.sfx.shipHorn();
-            renderMetropolisModal(data, helpers);
-          }
-        });
-      }
-      return;
-    }
-
-    // =====================================================================
-    // SEKME 4: 🏆 1+10 ŞEHİR HARİTASI, BAŞ MÜDÜRLER, KAYIT & KUPALAR
-    // =====================================================================
-    const flashHtml = activeFlashQuest
-      ? card({
-          id: "m28DoFlashBtn",
-          emoji: activeFlashQuest.emoji,
-          title: `⏱️ Fırsat: ${activeFlashQuest.title} (${Math.ceil(activeFlashQuest.timeLeft)}sn)`,
-          gain: `+${activeFlashQuest.reward.toLocaleString("tr-TR")} ₺ Ödül`,
-          desc: activeFlashQuest.desc,
-          gold: true,
-          btnText: `⚡ Değerlendir • ${activeFlashQuest.cost.toLocaleString("tr-TR")} ₺`
-        })
-      : "";
-
-    const rivalAttackHtml = activeRivalMove
-      ? card({
-          id: "m28CounterRivalBtn",
-          emoji: "🔥",
-          title: `${activeRivalMove.boss}: ${activeRivalMove.title}`,
-          gain: `+${activeRivalMove.reward.toLocaleString("tr-TR")} ₺ Ciro`,
-          desc: activeRivalMove.desc,
-          gold: true,
-          btnText: `🔥 Karşı Kampanya • ${activeRivalMove.counterCost.toLocaleString("tr-TR")} ₺`
-        })
-      : "";
-
-    const dirCards = HEAD_DIRECTORS.map((hd) => {
-      const st = v28.directors[hd.key] || { lvl: 0, xp: 0 };
-      const cost = Math.round(hd.baseCost * Math.pow(1.65, st.lvl));
+    const metroSt = getMetroMayorStatus(data);
+    const unlockedCount = getUnlockedSurroundingCount(data);
+    const districtCards = SURROUNDING_CITIES.map((c) => {
+      const st = v28.surroundingCities[c.id];
+      const comp = getSubCityCompletion(st);
+      const dMayor = DISTRICT_MAYORS[c.id] || "İlçe Belediye Başkanı";
+      const protoDone = !!st.hallProtocol;
+      const protoCost = Math.round(c.basePlotCost * 1.15);
       return card({
-        emoji: hd.emoji,
-        title: `${hd.name} ${st.lvl > 0 ? `(Sv.${st.lvl}/5)` : ""}`,
-        gain: st.lvl > 0 ? `Sv.${st.lvl} Aktif` : "Baş Müdür",
-        desc: hd.superpower,
-        done: st.lvl >= 5,
-        cls: "m28-dir-btn",
-        attrs: `data-dkey="${hd.key}"`,
-        btnText: st.lvl === 0 ? `Ata • ${cost.toLocaleString("tr-TR")} ₺` : st.lvl >= 5 ? "UZMAN ✓" : `Eğit • ${cost.toLocaleString("tr-TR")} ₺`
-      });
-    }).join("");
-
-    const achCards = ACHIEVEMENTS.map((a) => {
-      const claimed = !!v28.claimedAchievements[a.id];
-      const ready = a.check(data, v28);
-      return card({
-        emoji: a.icon,
-        title: a.title,
-        gain: `+${a.reward.toLocaleString("tr-TR")} ₺`,
-        sub: `+${a.xp} XP`,
-        desc: a.desc,
-        done: claimed,
-        gold: ready && !claimed,
-        disabled: !ready && !claimed,
-        cls: "m28-ach-btn",
-        attrs: `data-aid="${a.id}"`,
-        btnText: claimed ? "ALINDI ✓" : ready ? "🎁 ÖDÜLÜ TAHSİL ET" : "🔒 Henüz Tamamlanmadı"
+        emoji: c.emoji,
+        title: `${c.num}. ${c.name} Belediyesi`,
+        gain: protoDone ? "✅ Protokol Aktif (+%20 Gelir)" : st.unlocked ? `🏗️ İmar: ${comp.built}/8 Yapı` : "🔒 Kilitli İlçe",
+        sub: dMayor,
+        desc: st.unlocked
+          ? `${dMayor} yönetimindeki ilçe belediyesiyle ortak altyapı protokolü imzalayabilir veya belediye binasına gidebilirsin.`
+          : "Önceki ilçedeki tüm arsaları tamamladığında 3B kuşbakışı haritadan bu ilçenin kilidini açabilirsin.",
+        done: protoDone,
+        muni: st.unlocked && !protoDone,
+        disabled: !st.unlocked && !protoDone,
+        cls: "m28-dist-hall-btn",
+        attrs: `data-cid="${c.id}"`,
+        btnText: !st.unlocked
+          ? "🔒 Haritadan Açılır"
+          : protoDone
+          ? "🏛️ Belediye Binasına Git ➔"
+          : `🤝 Altyapı Protokolü & Makam (${protoCost.toLocaleString("tr-TR")} ₺)`
       });
     }).join("");
 
     body.innerHTML = `
-      ${flashHtml}
-      ${rivalAttackHtml}
+      <div class="rep-section" style="border-color:#c084fc; margin-bottom:10px;">
+        <div class="rep-row"><span>🏛️ <strong>1. Merkez İlçe Belediyesi:</strong></span><strong style="color:${metroSt.districtMayor ? "#4ade80" : "#fde047"};">${metroSt.districtMayor ? "Başkan Sensin ✓" : "Bşk. Ekrem Çetin"}</strong></div>
+        <div class="rep-row"><span>👑 <strong>Büyükşehir Belediye Sarayı:</strong></span><strong style="color:${metroSt.metroElected ? "#4ade80" : "#fde047"};">${metroSt.metroElected ? "Büyükşehir Başkanısın ✓" : metroSt.incumbentMetroMayor}</strong></div>
+        <div class="rep-row"><span>🗺️ <strong>Açık İlçe Belediyeleri:</strong></span><strong style="color:#38bdf8;">${1 + unlockedCount} / 11 İlçe</strong></div>
+      </div>
 
       <button id="m28JumpWorldMapBtn" class="v32-btn gold" style="margin-bottom:10px; padding:11px; font-size:13.5px;">
         🦅 3B KUŞBAKIŞI İL HARİTASINI AÇ (11 İLÇE) ➔
       </button>
 
-      <div class="v32-sec-hdr">⭐ ÖZEL BAŞ MÜDÜRLER</div>
-      ${dirCards}
-
-      <div class="v32-sec-hdr">💾 CİHAZLAR ARASI KAYIT TAŞIMA</div>
-      <div class="rep-section" style="border-color:#22c55e; margin-bottom:10px;">
-        <p style="font-size:11px; color:#cbd5e1; margin-bottom:6px;">
-          Kodu kopyala (<strong>Mac: Cmd+C / Windows: Ctrl+C</strong>) veya diğer cihazdan yapıştır:
-        </p>
-        <textarea id="m28SaveCodeArea" rows="2" placeholder="Kayıt kodu burada görünür veya buraya yapıştır..."
-          style="width:100%; background:#090d1a; color:#fde68a; border:1.5px solid #334155; border-radius:9px; padding:7px; font-size:11px; margin-bottom:6px;"></textarea>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
-          <button id="m28ExportSaveBtn" class="sal-btn">📋 Kodu Üret</button>
-          <button id="m28ImportSaveBtn" class="sal-btn" style="border-color:#22c55e; color:#86efac;">📥 Kodu Yükle</button>
-        </div>
-      </div>
-
-      <div class="v32-sec-hdr">🏆 KUPALAR (${Object.keys(v28.claimedAchievements).length}/${ACHIEVEMENTS.length})</div>
-      ${achCards}
+      <div class="v32-sec-hdr">🏛️ KOMŞU İLÇE BELEDİYELERİ &amp; İMAR PROTOKOLLERİ</div>
+      ${districtCards}
     `;
-
-    const fqBtn = document.getElementById("m28DoFlashBtn");
-    if (fqBtn && activeFlashQuest) {
-      fqBtn.addEventListener("click", () => {
-        const fq = activeFlashQuest;
-        helpers.payForBusiness(fq.cost, fq.title, () => {
-          data.cash += fq.reward;
-          if (data.daily) data.daily.eventIncome = (data.daily.eventIncome || 0) + (fq.reward - fq.cost);
-          if (fq.fillTank && helpers.fillMainTankFull) helpers.fillMainTankFull();
-          if (fq.vipRush && helpers.triggerVipRush) helpers.triggerVipRush(fq.vipRush);
-          if (fq.rep) data.reputation = Math.min(100, (data.reputation || 50) + fq.rep);
-          activeFlashQuest = null;
-          helpers.sfx.perfectHit();
-          helpers.showToast(`⚡ Fırsat alındı: +${fq.reward.toLocaleString("tr-TR")} ₺!`);
-          helpers.saveGame();
-          helpers.updateHUD();
-          renderMetropolisModal(data, helpers);
-        });
-      });
-    }
-    const cntBtn = document.getElementById("m28CounterRivalBtn");
-    if (cntBtn && activeRivalMove) {
-      cntBtn.addEventListener("click", () => {
-        const rm = activeRivalMove;
-        helpers.payForBusiness(rm.counterCost, "Rakibe Karşı Kampanya", () => {
-          data.cash += rm.reward;
-          if (data.daily) data.daily.eventIncome = (data.daily.eventIncome || 0) + (rm.reward - rm.counterCost);
-          activeRivalMove = null;
-          helpers.sfx.perfectHit();
-          helpers.showToast(`🔥 Karşı hamle kazandırdı: +${rm.reward.toLocaleString("tr-TR")} ₺!`);
-          helpers.saveGame();
-          helpers.updateHUD();
-          renderMetropolisModal(data, helpers);
-        });
-      });
-    }
-
-    body.querySelectorAll(".m28-dir-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const hd = HEAD_DIRECTORS.find((x) => x.key === btn.dataset.dkey);
-        const st = v28.directors[hd.key];
-        if (!hd || !st || st.lvl >= 5) return;
-        const cost = Math.round(hd.baseCost * Math.pow(1.65, st.lvl));
-        helpers.payForBusiness(cost, hd.name, () => {
-          st.lvl += 1;
-          st.xp = 0;
-          helpers.sfx.perfectHit();
-          helpers.saveGame();
-          helpers.updateHUD();
-          renderMetropolisModal(data, helpers);
-        });
-      });
-    });
 
     document.getElementById("m28JumpWorldMapBtn").addEventListener("click", () => {
       document.getElementById("metropolisModal").classList.add("hidden");
@@ -2382,53 +2218,17 @@ window.MetropolisV28 = (function () {
       }
     });
 
-    document.getElementById("m28ExportSaveBtn").addEventListener("click", () => {
-      try {
-        if (helpers.saveGame) helpers.saveGame(true);
-        const json = JSON.stringify(data);
-        const encoded = btoa(unescape(encodeURIComponent(json)));
-        const area = document.getElementById("m28SaveCodeArea");
-        if (area) {
-          area.value = encoded;
-          if (area.select) area.select();
-        }
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(encoded).catch(() => {});
-        }
-        helpers.sfx.perfectHit();
-        helpers.showToast("📋 Kayıt kodun kutuya hazırlandı!");
-      } catch (_) {}
-    });
-
-    document.getElementById("m28ImportSaveBtn").addEventListener("click", () => {
-      const area = document.getElementById("m28SaveCodeArea");
-      const raw = ((area && area.value) || "").trim();
-      if (!raw) return helpers.showToast("Önce kayıt kodunu yapıştır!");
-      try {
-        const parsed = JSON.parse(decodeURIComponent(escape(atob(raw))));
-        if (!parsed || typeof parsed.cash !== "number") throw new Error("Invalid");
-        if (helpers.applyImportedSave) helpers.applyImportedSave(parsed);
-        helpers.sfx.perfectHit();
-        helpers.showToast("✅ Kayıt başarıyla yüklendi!");
-        renderMetropolisModal(data, helpers);
-      } catch (_) {
-        helpers.sfx.burnFail();
-        helpers.showToast("⚠️ Geçersiz kayıt kodu!");
-      }
-    });
-
-    body.querySelectorAll(".m28-ach-btn").forEach((btn) => {
+    body.querySelectorAll(".m28-dist-hall-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const a = ACHIEVEMENTS.find((x) => x.id === btn.dataset.aid);
-        if (!a || v28.claimedAchievements[a.id] || !a.check(data, v28)) return;
-        v28.claimedAchievements[a.id] = true;
-        data.cash += a.reward;
-        if (data.empire && data.empire.v16) data.empire.v16.xp = (data.empire.v16.xp || 0) + a.xp;
-        helpers.sfx.stadiumGoal();
-        helpers.showToast(`🏆 "${a.title}" kupası alındı: +${a.reward.toLocaleString("tr-TR")} ₺!`);
-        helpers.saveGame();
-        helpers.updateHUD();
-        renderMetropolisModal(data, helpers);
+        const cid = btn.dataset.cid;
+        const cDef = SURROUNDING_CITIES.find((x) => x.id === cid);
+        const st = cDef && v28.surroundingCities[cid];
+        if (!cDef || !st || !st.unlocked) return;
+        document.getElementById("metropolisModal").classList.add("hidden");
+        if (window.Engine3D && window.Engine3D.focusWorldPoint) {
+          window.Engine3D.focusWorldPoint(cDef.wx, cDef.wz - 44);
+        }
+        openDistrictMunicipalityModal(cid, data, helpers);
       });
     });
   }
@@ -2457,6 +2257,9 @@ window.MetropolisV28 = (function () {
     SUBCITY_PLOTS,
     METRO_MEGA_PROJECTS,
     CIVIC_MONUMENTS,
+    HEAD_DIRECTORS,
+    ACHIEVEMENTS,
+    DISTRICT_MAYORS,
     createDefaultV28,
     mergeV28,
     ensureV28,
@@ -2478,6 +2281,15 @@ window.MetropolisV28 = (function () {
     onRivalPlotConquered,
     handleDistrictMapTap,
     openSingleDistrictPlotModal,
+    openDistrictMunicipalityModal,
+    sendArmoredDeposit,
+    startCruiseArrival,
+    isCruiseActive,
+    getActiveAlerts,
+    resolveHeist,
+    resolveFlashQuest,
+    resolveRivalMove,
+    hasClaimableAchievement,
     refreshCarLot,
     replaceSoldCar,
     updateV28,
