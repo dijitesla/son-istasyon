@@ -884,6 +884,9 @@ window.CityV24 = (function () {
             <button id="v24PlayMatchBtn" class="primary-btn" style="background:linear-gradient(180deg,#16a34a,#15803d);" ${matchCooldown > 0 ? "disabled" : ""}>
               ${matchCooldown > 0 ? `⏳ Takım Dinleniyor (${Math.ceil(matchCooldown)}sn)` : "⚽ CANLI MAÇA ÇIK (Tribün & Yayın Geliri!)"}
             </button>
+            <button id="v38ClubPenaltyBtn" class="v32-btn gold" style="margin-top:7px; width:100%;">
+              🥅 90+4 Canlı Penaltı Şutuna Çık! (Bizzat Köşe Seç &amp; Şampiyon Ol!)
+            </button>
           </div>
         `;
 
@@ -905,6 +908,14 @@ window.CityV24 = (function () {
       body.innerHTML = `${matchBox}${trCards}`;
 
       const playBtn = document.getElementById("v24PlayMatchBtn");
+      const penBtn = document.getElementById("v38ClubPenaltyBtn");
+      if (penBtn && window.GameplayV38) {
+        penBtn.addEventListener("click", () => {
+          const dm = document.getElementById("cityDistrictModal");
+          if (dm) dm.classList.add("hidden");
+          window.GameplayV38.openArenaModal("penalty", data, helpers);
+        });
+      }
       if (playBtn && !liveMatch && matchCooldown <= 0) {
         playBtn.addEventListener("click", () => {
           startClubMatch(data, helpers);

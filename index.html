@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./assets/app-icon.png" type="image/png" />
   <link rel="apple-touch-icon" href="./assets/app-icon.png" />
-  <link rel="stylesheet" href="./style.css?v=37.0" />
+  <link rel="stylesheet" href="./style.css?v=38.0" />
 </head>
 <body>
   <main class="phone-stage">
@@ -37,7 +37,7 @@
           ▶ OYUNA BAŞLA
         </button>
 
-        <div class="splash-meta">v37.0 Şehir Patronu • 60 Günlük Seçim, Fındık İhracatı &amp; 3B İç Mekan • Dijitesla Studio</div>
+        <div class="splash-meta">v38.0 Şehir Patronu • Helikopter, Tekne, Canlı Mezat, X-Ray &amp; Meclis İmar • Dijitesla Studio</div>
       </div>
     </section>
 
@@ -134,8 +134,9 @@
       <!-- Harita Üstü Yüzen Özel Gün Rozeti -->
       <div id="activeEffectBar" class="floating-effect-pill hidden"></div>
 
-      <!-- Sol Alt 3D Sürüş, Sokak Seviyesi Gezinti, Radyo & Kamera Görünüm Modu -->
+      <!-- Sol Alt 3D Helikopter/Tekne, Sürüş, Sokak Seviyesi Gezinti, Radyo & Kamera Görünüm Modu -->
       <div class="cam-controls-pill">
+        <button id="btnPilotCraft" class="cam-ctrl-btn" title="Denizde Tekne Sür &amp; Ağ At / 3B Helikopterle 11 İlçede Uç">🚁</button>
         <button id="btnDriveBossCar" class="cam-ctrl-btn drive-cam-btn" title="3D Patron Aracıyla Şehirde Gez &amp; Teftiş Yap">🏎️</button>
         <button id="btnStreetView" class="cam-ctrl-btn street-cam-btn" title="Sokak Seviyesinde Şehirde Gez">🚶</button>
         <button id="btnRadioCycle" class="cam-ctrl-btn" title="Şehir &amp; Araç Radyosu (Karadeniz FM / Pop / Haber)">📻</button>
@@ -473,6 +474,7 @@
         <div class="pill-tabs-scroll">
           <button class="metro28-tab-btn pill-tab active" data-mtab="mayor">🏛️ İlçe Makamı</button>
           <button class="metro28-tab-btn pill-tab" data-mtab="metro_hall">👑 Büyükşehir</button>
+          <button class="metro28-tab-btn pill-tab" data-mtab="council">⚖️ Meclis &amp; İmar</button>
           <button class="metro28-tab-btn pill-tab" data-mtab="services">🚌 Kamu İşleri</button>
           <button class="metro28-tab-btn pill-tab" data-mtab="districts_muni">🗺️ İlçe Belediyeleri</button>
         </div>
@@ -545,6 +547,11 @@
             <strong class="fab-lbl">Malikane, Liman &amp; SK</strong>
             <small>Tepe malikanesi, gemi, taksi &amp; futbol kulübü</small>
           </button>
+          <button id="quickOpenArenaBtn" class="qmenu-card qm-red" style="grid-column: 1 / -1;">
+            <span class="fab-ico">🎮</span>
+            <strong class="fab-lbl">Canlı Mezat, X-Ray Denetim &amp; Penaltı Arenası</strong>
+            <small>3 rakiple açık artırma, tır X-Ray taraması, 90+4 penaltı &amp; ustabaşı kombo</small>
+          </button>
           <div class="rep-section" style="grid-column: 1 / -1; border-color:#22c55e; margin-top:2px;">
             <div style="font-size:11.5px; font-weight:900; color:#86efac; margin-bottom:4px;">💾 CİHAZLAR ARASI KAYIT TAŞIMA</div>
             <p style="font-size:11px; color:#cbd5e1; margin-bottom:6px;">
@@ -599,27 +606,46 @@
         <button id="closeBankCenterBtn" class="primary-btn" style="margin-top:10px;">Haritaya Dön</button>
       </div>
     </div>
+
+    <!-- MODAL 19: 🎮 ETKİLEŞİMLİ MİNİ-OYUN ARENASI (CANLI MEZAT • X-RAY • PENALTI • USTABAŞI KOMBO — v38.0) -->
+    <div id="interactiveArenaModal" class="overlay-modal hidden">
+      <div class="modal-box" style="border-color:#facc15;">
+        <div class="modal-header">
+          <h2 id="interactiveArenaTitle">🔨 Canlı Açık Artırma</h2>
+          <span id="interactiveArenaBadge" class="shift-pill" style="color:#fde047;">Canlı</span>
+        </div>
+        <div class="subtab-row">
+          <button class="arena38-tab-btn city-tab-btn active" data-amode="auction">🔨 Mezat</button>
+          <button class="arena38-tab-btn city-tab-btn" data-amode="xray">🕵️ X-Ray</button>
+          <button class="arena38-tab-btn city-tab-btn" data-amode="penalty">⚽ Penaltı</button>
+          <button class="arena38-tab-btn city-tab-btn" data-amode="skillbar">⚡ Kombo</button>
+        </div>
+        <div id="interactiveArenaBody"></div>
+        <button id="closeInteractiveArenaBtn" class="primary-btn" style="margin-top:10px;">Haritaya Dön</button>
+      </div>
+    </div>
   </main>
 
-  <script src="./lib/three.min.js?v=37.0"></script>
-  <script src="./audio.js?v=37.0"></script>
-  <script src="./visuals.js?v=37.0"></script>
-  <script src="./map_renderer.js?v=37.0"></script>
-  <script src="./story_events.js?v=37.0"></script>
-  <script src="./land3.js?v=37.0"></script>
-  <script src="./lands_4_10.js?v=37.0"></script>
-  <script src="./holding_v16.js?v=37.0"></script>
-  <script src="./mechanics_v23.js?v=37.0"></script>
-  <script src="./city_v24.js?v=37.0"></script>
-  <script src="./metropolis_v28.js?v=37.0"></script>
-  <script src="./realcity_v29.js?v=37.0"></script>
-  <script src="./living_city_v37.js?v=37.0"></script>
-  <script src="./empire.js?v=37.0"></script>
-  <script src="./bank_v36.js?v=37.0"></script>
-  <script src="./models/ortak_parcalar.js?v=37.0"></script>
-  <script src="./models/modeller_82_paket.js?v=37.0"></script>
-  <script src="./custom_models3d.js?v=37.0"></script>
-  <script src="./engine3d.js?v=37.0"></script>
-  <script src="./game.js?v=37.0"></script>
+  <script src="./lib/three.min.js?v=38.0"></script>
+  <script src="./audio.js?v=38.0"></script>
+  <script src="./visuals.js?v=38.0"></script>
+  <script src="./map_renderer.js?v=38.0"></script>
+  <script src="./story_events.js?v=38.0"></script>
+  <script src="./land3.js?v=38.0"></script>
+  <script src="./lands_4_10.js?v=38.0"></script>
+  <script src="./holding_v16.js?v=38.0"></script>
+  <script src="./mechanics_v23.js?v=38.0"></script>
+  <script src="./city_v24.js?v=38.0"></script>
+  <script src="./metropolis_v28.js?v=38.0"></script>
+  <script src="./realcity_v29.js?v=38.0"></script>
+  <script src="./living_city_v37.js?v=38.0"></script>
+  <script src="./gameplay_v38.js?v=38.0"></script>
+  <script src="./empire.js?v=38.0"></script>
+  <script src="./bank_v36.js?v=38.0"></script>
+  <script src="./models/ortak_parcalar.js?v=38.0"></script>
+  <script src="./models/modeller_82_paket.js?v=38.0"></script>
+  <script src="./custom_models3d.js?v=38.0"></script>
+  <script src="./engine3d.js?v=38.0"></script>
+  <script src="./game.js?v=38.0"></script>
 </body>
 </html>

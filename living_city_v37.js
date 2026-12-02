@@ -617,12 +617,13 @@ window.LivingCityV37 = (function () {
     const ext = (data.empire && data.empire.extraLands) || {};
     const hasAgri = Object.values(ext).some((st) => st && st.owned && st.projectKey === "agrifarm");
 
-    let hazelnutRate = 1; // Temel yerel bahçe alımı
+    const osbNightBonus = window.GameplayV38 ? window.GameplayV38.getOsbNightShiftBonusTons(data) : 0;
+    let hazelnutRate = 1 + osbNightBonus; // Temel yerel bahçe alımı + OSB Gece Vardiyası
     if (hasAgri) hazelnutRate += 2;
     if (v29.osbChain && v29.osbChain.hazelnut) hazelnutRate += 3;
     if (v28.surroundingCities && v28.surroundingCities.city4 && v28.surroundingCities.city4.unlocked) hazelnutRate += 4;
 
-    let teaRate = 1;
+    let teaRate = 1 + osbNightBonus;
     if (hasAgri) teaRate += 2;
     if (v29.osbChain && v29.osbChain.flour) teaRate += 2;
     if (v28.surroundingCities && v28.surroundingCities.city1 && v28.surroundingCities.city1.unlocked) teaRate += 2;
@@ -666,7 +667,8 @@ window.LivingCityV37 = (function () {
     const used = getTotalStoredTons(data);
     const rates = calcProductionRates(data);
     const portReady = !!(data.empire && data.empire.v24 && data.empire.v24.port && data.empire.v24.port.unlocked);
-    const portMult = portReady ? 1.25 : 1.0;
+    const freePortMult = window.GameplayV38 ? window.GameplayV38.getFreePortExportMult(data) : 1.0;
+    const portMult = (portReady ? 1.25 : 1.0) * freePortMult;
     const nextWh = WAREHOUSE_LEVELS.find((w) => w.lvl === (v37.warehouseLvl || 1) + 1);
 
     const commCards = COMMODITIES.map((c) => {
@@ -711,6 +713,17 @@ window.LivingCityV37 = (function () {
         <div class="mall-stat-pill"><span class="lbl">🚢 TOPLAM İHRACAT</span><span class="val" style="color:#fde047;">${v37.shipmentsExported || 0} Gemi</span></div>
       </div>
 
+      ${
+        window.GameplayV38
+          ? `
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:10px;">
+              <button id="v38CommOpenAuctionBtn" class="v32-btn gold" style="font-size:11.5px; padding:8px;">🔨 Canlı Gümrük Mezatı</button>
+              <button id="v38CommOpenXrayBtn" class="v32-btn muni" style="font-size:11.5px; padding:8px;">🕵️ Liman X-Ray Arama</button>
+            </div>
+          `
+          : ""
+      }
+
       ${nextWh
         ? card({
             id: "v37UpWarehouseBtn",
@@ -728,6 +741,22 @@ window.LivingCityV37 = (function () {
     `;
 
     const upWhBtn = body.querySelector("#v37UpWarehouseBtn");
+    const openAucBtn = body.querySelector("#v38CommOpenAuctionBtn");
+    if (openAucBtn && window.GameplayV38) {
+      openAucBtn.addEventListener("click", () => {
+        const rm = document.getElementById("realCityModal");
+        if (rm) rm.classList.add("hidden");
+        window.GameplayV38.openArenaModal("auction", data, helpers);
+      });
+    }
+    const openXrBtn = body.querySelector("#v38CommOpenXrayBtn");
+    if (openXrBtn && window.GameplayV38) {
+      openXrBtn.addEventListener("click", () => {
+        const rm = document.getElementById("realCityModal");
+        if (rm) rm.classList.add("hidden");
+        window.GameplayV38.openArenaModal("xray", data, helpers);
+      });
+    }
     if (upWhBtn && nextWh) {
       upWhBtn.addEventListener("click", () => {
         helpers.payForBusiness(nextWh.cost, nextWh.title, () => {

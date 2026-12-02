@@ -558,7 +558,8 @@ window.MetropolisV28 = (function () {
     });
     const chiefLvl = (v28.directors.cityChief && v28.directors.cityChief.lvl) || 0;
     const mp = (v28.mayor && v28.mayor.metroProjects) || {};
-    const metroBonus = (mp.metroLine ? 1.25 : 1.0) * (mp.coastalHighway ? 1.2 : 1.0);
+    const osbBillMult = data.empire && data.empire.v38 && data.empire.v38.passedBills && data.empire.v38.passedBills.osb_night_shift ? 1.25 : 1.0;
+    const metroBonus = (mp.metroLine ? 1.25 : 1.0) * (mp.coastalHighway ? 1.2 : 1.0) * osbBillMult;
     return Math.round(sum * (1 + chiefLvl * 0.08) * metroBonus);
   }
 
@@ -1620,6 +1621,12 @@ window.MetropolisV28 = (function () {
     const card = R29 && R29.uiCard
       ? R29.uiCard
       : (o) => `<div class="upgrade-card"><div class="up-info"><h3>${o.emoji || ""} ${o.title}</h3><p>${o.gain || ""} ${o.desc || ""}</p></div><button ${o.id ? `id="${o.id}"` : ""} class="up-buy-btn ${o.cls || ""}" ${o.attrs || ""} ${o.disabled || o.done ? "disabled" : ""}>${o.btnText}</button></div>`;
+
+    // SEKME: ⚖️ BELEDİYE MECLİSİ & İMAR / YÜKSEK KAT YASALARI (v38.0!)
+    if (currentMetroTab === "council" && window.GameplayV38) {
+      window.GameplayV38.renderCouncilTabInto(body, data, helpers, () => renderMetropolisModal(data, helpers));
+      return;
+    }
 
     // =====================================================================
     // SEKME 2: 🚌 KAMU HİZMETLERİ (Tamamı Belediye Bütçesinden!)

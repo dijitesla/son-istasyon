@@ -177,6 +177,10 @@ window.Engine3D = (function () {
   let activeInteriorRoom = null;
   const interiorTurntables = [];
   const savedExteriorCam = { yaw: 0.46, pitch: 0.68, zoom: 1.0, panX: -112, panZ: -36 };
+  let pilotHeliMesh = null;
+  let pilotBoatMesh = null;
+  let fishShoalsGroup = null;
+  const fishShoalMeshes = [];
 
   function registerSPController(rootGrp, modelObj) {
     if (!modelObj || !modelObj.userData || typeof modelObj.userData.update !== "function") return modelObj;
@@ -673,6 +677,8 @@ window.Engine3D = (function () {
     interiorGroup = new THREE.Group();
     interiorGroup.visible = false;
     scene.add(interiorGroup);
+    fishShoalsGroup = new THREE.Group();
+    scene.add(fishShoalsGroup);
 
     // v26.0 Gökyüzünde Yumuşak Süzülen 3D Bulut Kümeleri
     const cloudMat = new THREE.MeshStandardMaterial({
@@ -1376,6 +1382,7 @@ window.Engine3D = (function () {
       if (weatherGroup) weatherGroup.visible = true;
       if (provinceDistrictsGroup) provinceDistrictsGroup.visible = true;
       if (liveEventGroup) liveEventGroup.visible = !!currentEventKind;
+      if (fishShoalsGroup) fishShoalsGroup.visible = true;
       targetYaw = savedExteriorCam.yaw;
       targetPitch = savedExteriorCam.pitch;
       targetZoom = savedExteriorCam.zoom;
@@ -1399,6 +1406,9 @@ window.Engine3D = (function () {
     if (provinceDistrictsGroup) provinceDistrictsGroup.visible = false;
     if (liveEventGroup) liveEventGroup.visible = false;
     if (campaignBusMesh) campaignBusMesh.visible = false;
+    if (fishShoalsGroup) fishShoalsGroup.visible = false;
+    if (pilotHeliMesh) pilotHeliMesh.visible = false;
+    if (pilotBoatMesh) pilotBoatMesh.visible = false;
 
     buildInterior3DRoom(interiorGroup, roomKey, data);
     interiorGroup.visible = true;
@@ -5933,6 +5943,122 @@ window.Engine3D = (function () {
     } else if (liveEventGroup) {
       liveEventGroup.visible = false;
       currentEventKind = "";
+    }
+
+    // v38.0 — 🚤 KARADENİZ TEKNE SÜRÜŞÜ, 🐟 DENİZDE BALIK SÜRÜLERİ & 🚁 3B SERBEST HELİKOPTER UÇUŞU
+    const s38 = window.GameplayV38 && data ? window.GameplayV38.get3DRenderState(data) : null;
+    if (s38 && s38.screenTrauma > 0.01) {
+      const sh = s38.screenTrauma * s38.screenTrauma * 1.35;
+      camera.position.x += Math.sin(nowMs * 0.055) * sh;
+      camera.position.y += Math.cos(nowMs * 0.072) * sh * 0.7;
+    }
+
+    if (s38 && fishShoalsGroup) {
+      const shoals = s38.fishShoals || [];
+      while (fishShoalMeshes.length < shoals.length) {
+        const sg = new THREE.Group();
+        const ring = new THREE.Mesh(
+          getCylGeo(5.8, 6.2, 0.14, 20),
+          getMat("#22d3ee", { emissive: "#38bdf8", emInt: 0.85, op: 0.65 })
+        );
+        sg.add(ring);
+        for (let fi = 0; fi < 3; fi++) {
+          const fish = new THREE.Mesh(getBoxGeo(1.1, 0.35, 0.45), getMat("#fde047", { emissive: "#facc15", emInt: 0.55 }));
+          fish.position.set(Math.cos(fi * 2.1) * 2.8, 0.35, Math.sin(fi * 2.1) * 2.8);
+          sg.add(fish);
+        }
+        fishShoalsGroup.add(sg);
+        fishShoalMeshes.push(sg);
+      }
+      for (let si = 0; si < fishShoalMeshes.length; si++) {
+        const sm = fishShoalMeshes[si];
+        const sh = shoals[si];
+        sm.visible = !!(sh && sh.active && !isBirdseye);
+        if (sm.visible) {
+          sm.position.set(sh.wx, 0.16, sh.wz);
+          sm.rotation.y = nowMs * 0.0012 + si;
+          if (s38.pilotState && s38.pilotState.mode === "boat") {
+            overlayLabels.push({
+              wx: sh.wx,
+              wz: sh.wz,
+              h: 2.6,
+              text: `🐟 Balık Sürüsü (+${sh.tons} Ton)`,
+              bg: "rgba(8, 145, 178, 0.92)",
+              brd: "#fde047",
+              major: true
+            });
+          }
+        }
+      }
+    }
+
+    if (s38 && s38.pilotState && s38.pilotState.mode === "boat") {
+      if (!pilotBoatMesh) {
+        pilotBoatMesh = new THREE.Group();
+        const hull = new THREE.Mesh(getBoxGeo(3.6, 1.35, 8.8), getMat("#f8fafc", { rough: 0.25 }));
+        hull.position.set(0, 0.55, 0);
+        pilotBoatMesh.add(hull);
+        const stripe = new THREE.Mesh(getBoxGeo(3.72, 0.35, 8.9), getMat("#0284c7", { emissive: "#38bdf8", emInt: 0.35 }));
+        stripe.position.set(0, 0.85, 0);
+        pilotBoatMesh.add(stripe);
+        const cabin = new THREE.Mesh(getBoxGeo(2.6, 1.6, 3.8), getMat("#0f172a", { rough: 0.2 }));
+        cabin.position.set(0, 1.85, -0.4);
+        pilotBoatMesh.add(cabin);
+        const wake = new THREE.Mesh(getBoxGeo(3.2, 0.1, 4.6), getMat("#e0f2fe", { emissive: "#bae6fd", emInt: 0.65, op: 0.7 }));
+        wake.position.set(0, 0.08, 6.2);
+        pilotBoatMesh.add(wake);
+        scene.add(pilotBoatMesh);
+      }
+      pilotBoatMesh.visible = true;
+      if (pilotHeliMesh) pilotHeliMesh.visible = false;
+      const ps = s38.pilotState;
+      pilotBoatMesh.position.set(ps.wx, 0.22 + Math.sin(nowMs * 0.005) * 0.14, ps.wz);
+      pilotBoatMesh.rotation.set(0, -ps.angle, ps.bankRoll * 0.45);
+      overlayLabels.push({
+        wx: ps.wx,
+        wz: ps.wz,
+        h: 4.4,
+        text: "🚤 Senin Teknen",
+        bg: "rgba(3, 105, 161, 0.94)",
+        brd: "#fde047",
+        major: true
+      });
+    } else if (s38 && s38.pilotState && s38.pilotState.mode === "heli") {
+      if (!pilotHeliMesh) {
+        pilotHeliMesh = new THREE.Group();
+        const hModel = createHelicopter3D();
+        hModel.scale.setScalar(1.35);
+        pilotHeliMesh.add(hModel);
+        pilotHeliMesh.userData.rotorPivot = hModel.userData && hModel.userData.rotorPivot;
+        const groundRing = new THREE.Mesh(
+          getCylGeo(4.2, 4.5, 0.12, 20),
+          getMat("#fde047", { emissive: "#facc15", emInt: 0.75, op: 0.55 })
+        );
+        groundRing.position.set(0, -24.6, 0);
+        pilotHeliMesh.add(groundRing);
+        scene.add(pilotHeliMesh);
+      }
+      pilotHeliMesh.visible = true;
+      if (pilotBoatMesh) pilotBoatMesh.visible = false;
+      const ps = s38.pilotState;
+      pilotHeliMesh.position.set(ps.wx, ps.wy + Math.sin(nowMs * 0.004) * 0.35, ps.wz);
+      pilotHeliMesh.rotation.set(0, -ps.angle, ps.bankRoll);
+      if (pilotHeliMesh.userData.rotorPivot) {
+        pilotHeliMesh.userData.rotorPivot.rotation.y = ps.rotorPhase;
+      }
+      overlayLabels.push({
+        wx: ps.wx,
+        wz: ps.wz,
+        h: ps.wy + 4.2,
+        text: "🚁 VIP Helikopterin",
+        bg: "rgba(180, 83, 9, 0.94)",
+        brd: "#fde047",
+        major: true,
+        provinceMajor: true
+      });
+    } else {
+      if (pilotBoatMesh) pilotBoatMesh.visible = false;
+      if (pilotHeliMesh) pilotHeliMesh.visible = false;
     }
 
     // 1. ARAZİ (İSTASYON) CANLI VERİLERİ + İÇERİDEKİ MÜŞTERİ GÖRÜNÜRLÜĞÜ!

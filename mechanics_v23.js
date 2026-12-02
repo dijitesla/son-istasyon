@@ -330,7 +330,8 @@ window.MechanicsV23 = (function () {
     keyboardBound = true;
 
     window.addEventListener("keydown", (e) => {
-      if (!bossDrive.active) return;
+      const piloting = !!(window.GameplayV38 && window.GameplayV38.isPiloting && window.GameplayV38.isPiloting());
+      if (!bossDrive.active && !piloting) return;
       const tag = (e.target && e.target.tagName) || "";
       if (tag === "INPUT" || tag === "TEXTAREA") return;
       const anyModalOpen = Array.from(document.querySelectorAll(".overlay-modal")).some(
@@ -352,10 +353,15 @@ window.MechanicsV23 = (function () {
         e.preventDefault();
       } else if (e.code === "Space") {
         e.preventDefault();
-        if (latestDataRef && latestHelpersRef) honkAndInspect(latestDataRef, latestHelpersRef);
+        if (piloting && latestDataRef && latestHelpersRef) {
+          window.GameplayV38.triggerPilotAction(latestDataRef, latestHelpersRef);
+        } else if (latestDataRef && latestHelpersRef) {
+          honkAndInspect(latestDataRef, latestHelpersRef);
+        }
       } else if (e.code === "Escape") {
         e.preventDefault();
-        stopDriving(latestHelpersRef);
+        if (piloting) window.GameplayV38.stopPilotMode(latestHelpersRef);
+        else stopDriving(latestHelpersRef);
       }
     });
 
@@ -401,6 +407,9 @@ window.MechanicsV23 = (function () {
     if (bossDrive.active) {
       stopDriving(helpers);
       return false;
+    }
+    if (window.GameplayV38 && window.GameplayV38.isPiloting && window.GameplayV38.isPiloting()) {
+      window.GameplayV38.stopPilotMode();
     }
 
     const carDef = getChosenBossCar(data);
@@ -1339,9 +1348,17 @@ window.MechanicsV23 = (function () {
         <p style="font-size:12.5px; color:#cbd5e1; margin-bottom:8px;">
           Mac/Windows'ta <strong>WASD veya Yön Tuşları</strong> (Korna/Teftiş: <strong>Boşluk [Space]</strong>), telefonda ise ekrandaki <strong>yön tuşlarıyla</strong> 10 araziyi gez!
         </p>
-        <button id="v23StartDriveModalBtn" class="primary-btn" style="background:linear-gradient(180deg,#ef4444,#991b1b); margin-bottom:10px;">
+        <button id="v23StartDriveModalBtn" class="primary-btn" style="background:linear-gradient(180deg,#ef4444,#991b1b); margin-bottom:8px;">
           🏎️ ŞİMDİ DİREKSİYONA GEÇ (${curCar.name})
         </button>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:10px;">
+          <button id="v38CmdBoatBtn" class="v32-btn muni">🚤 Denizde Tekne Sür &amp; Ağ At</button>
+          <button id="v38CmdHeliBtn" class="v32-btn gold">🚁 3B Helikopterle Uç</button>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:10px;">
+          <button id="v38CmdXrayBtn" class="sal-btn" style="border-color:#22d3ee; color:#67e8f9;">🕵️ Kantar X-Ray Tarayıcısı</button>
+          <button id="v38CmdSkillBtn" class="sal-btn" style="border-color:#facc15; color:#fde047;">⚡ Ustabaşı Servis Kombosu</button>
+        </div>
         ${carSelectHtml}
       </div>
 
@@ -1369,6 +1386,44 @@ window.MechanicsV23 = (function () {
         const modal = document.getElementById("commandV23Modal");
         if (modal) modal.classList.add("hidden");
         if (!bossDrive.active) toggleDriving(data, helpers.getActiveLand ? helpers.getActiveLand() : "station", helpers);
+      });
+    }
+    const cmdBoat = document.getElementById("v38CmdBoatBtn");
+    if (cmdBoat && window.GameplayV38) {
+      cmdBoat.addEventListener("click", () => {
+        latestDataRef = data;
+        latestHelpersRef = helpers;
+        bindDrivingKeyboard();
+        const modal = document.getElementById("commandV23Modal");
+        if (modal) modal.classList.add("hidden");
+        window.GameplayV38.startPilotMode("boat", data, helpers);
+      });
+    }
+    const cmdHeli = document.getElementById("v38CmdHeliBtn");
+    if (cmdHeli && window.GameplayV38) {
+      cmdHeli.addEventListener("click", () => {
+        latestDataRef = data;
+        latestHelpersRef = helpers;
+        bindDrivingKeyboard();
+        const modal = document.getElementById("commandV23Modal");
+        if (modal) modal.classList.add("hidden");
+        window.GameplayV38.startPilotMode("heli", data, helpers);
+      });
+    }
+    const cmdXray = document.getElementById("v38CmdXrayBtn");
+    if (cmdXray && window.GameplayV38) {
+      cmdXray.addEventListener("click", () => {
+        const modal = document.getElementById("commandV23Modal");
+        if (modal) modal.classList.add("hidden");
+        window.GameplayV38.openArenaModal("xray", data, helpers);
+      });
+    }
+    const cmdSkill = document.getElementById("v38CmdSkillBtn");
+    if (cmdSkill && window.GameplayV38) {
+      cmdSkill.addEventListener("click", () => {
+        const modal = document.getElementById("commandV23Modal");
+        if (modal) modal.classList.add("hidden");
+        window.GameplayV38.openArenaModal("skillbar", data, helpers);
       });
     }
 
@@ -1399,6 +1454,13 @@ window.MechanicsV23 = (function () {
     stopDriving,
     honkAndInspect,
     setTouchDir,
+    bindDrivingKeyboard,
+    getDriveInputState: () => ({
+      up: !!(keysHeld.up || touchHeld.up),
+      down: !!(keysHeld.down || touchHeld.down),
+      left: !!(keysHeld.left || touchHeld.left),
+      right: !!(keysHeld.right || touchHeld.right)
+    }),
     isDriving: () => bossDrive.active,
     dispatchEmergency,
     dismissEmergencyBanner,

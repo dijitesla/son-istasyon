@@ -244,6 +244,7 @@ window.EmpireSystem = (function () {
       v28: window.MetropolisV28 ? window.MetropolisV28.createDefaultV28() : null,
       v29: window.RealCityV29 ? window.RealCityV29.createDefaultV29() : null,
       v37: window.LivingCityV37 ? window.LivingCityV37.createDefaultV37() : null,
+      v38: window.GameplayV38 ? window.GameplayV38.createDefaultV38() : null,
 
       // Çok Kaynaklı Şahsi Maaş Sistemi!
       personalCash: 0,
@@ -326,6 +327,9 @@ window.EmpireSystem = (function () {
     if (window.LivingCityV37) {
       out.v37 = window.LivingCityV37.mergeV37(saved.v37);
     }
+    if (window.GameplayV38) {
+      out.v38 = window.GameplayV38.mergeV38(saved.v38);
+    }
 
     out.electronics = Object.assign({}, saved.electronics || {});
     out.properties = Object.assign({}, saved.properties || {});
@@ -387,8 +391,9 @@ window.EmpireSystem = (function () {
   function getMallTotalCycleRent(emp) {
     if (!emp.mallUnlocked) return 0;
     const osbMult = emp.v29 && emp.v29.osbChain && emp.v29.osbChain.textile ? 1.3 : 1.0;
+    const imarMult = emp.v38 && emp.v38.passedBills && emp.v38.passedBills.highrise_12f ? 1.25 : 1.0;
     const base = MALL_SHOPS.reduce((sum, s) => sum + getShopCycleRent(s, emp.mallShops[s.key], emp), 0);
-    return Math.round(base * osbMult);
+    return Math.round(base * osbMult * imarMult);
   }
 
   function getMallCounts(emp) {
@@ -438,6 +443,9 @@ window.EmpireSystem = (function () {
     }
     if (window.CityV24 && emp.v24) {
       total += window.CityV24.calcMansionDailyBonus(emp.v24);
+    }
+    if (emp.v38 && emp.v38.passedBills && emp.v38.passedBills.highrise_12f) {
+      total = Math.round(total * 1.25);
     }
     return total;
   }
@@ -2253,6 +2261,7 @@ window.EmpireSystem = (function () {
     INITIAL_STOCKS,
     createDefaultEmpire,
     mergeEmpire,
+    getMallTotalCycleRent,
     calcSalaryBreakdown,
     calcDailyRent,
     calcPrestige,

@@ -13,6 +13,7 @@
   const M28 = window.MetropolisV28;
   const R29 = window.RealCityV29;
   const L37 = window.LivingCityV37;
+  const G38 = window.GameplayV38;
   const B36 = window.BankV36;
   const E3D = window.Engine3D;
 
@@ -1939,6 +1940,7 @@
     if (M28) M28.updateV28(dt, data, m28Helpers);
     if (R29) R29.updateV29(dt, data, m28Helpers);
     if (L37) L37.updateV37(dt, data, v23Helpers);
+    if (G38) G38.updateV38(dt, data, m28Helpers);
     EMP.updateEmpire(dt, data, {
       onStockTick() {
         if (!el.phoneModal.classList.contains("hidden")) {
@@ -4669,12 +4671,55 @@
   });
   const drvInspectBtn = document.getElementById("drvInspectBtn");
   if (drvInspectBtn && M23) {
-    drvInspectBtn.addEventListener("click", () => M23.honkAndInspect(data, v23Helpers));
+    drvInspectBtn.addEventListener("click", () => {
+      if (G38 && G38.isPiloting()) {
+        G38.triggerPilotAction(data, m28Helpers);
+      } else {
+        M23.honkAndInspect(data, v23Helpers);
+      }
+    });
   }
   const drvExitBtn = document.getElementById("drvExitBtn");
   if (drvExitBtn && M23) {
-    drvExitBtn.addEventListener("click", () => M23.stopDriving(v23Helpers));
+    drvExitBtn.addEventListener("click", () => {
+      if (G38 && G38.isPiloting()) {
+        G38.stopPilotMode(m28Helpers);
+      } else {
+        M23.stopDriving(v23Helpers);
+      }
+    });
   }
+
+  // v38.0 — 🚁 3B Helikopter / 🚤 Tekne Kontrolü & 🎮 Etkileşimli Mini-Oyun Arenası
+  const pilotCraftBtn = document.getElementById("btnPilotCraft");
+  if (pilotCraftBtn && G38) {
+    pilotCraftBtn.addEventListener("click", () => {
+      if (M23 && M23.bindDrivingKeyboard) M23.bindDrivingKeyboard();
+      G38.cyclePilotMode(data, m28Helpers);
+    });
+  }
+  const quickArenaBtn = document.getElementById("quickOpenArenaBtn");
+  if (quickArenaBtn && G38) {
+    quickArenaBtn.addEventListener("click", () => {
+      if (el.quickMenuModal) el.quickMenuModal.classList.add("hidden");
+      sfx.tap();
+      G38.openArenaModal("auction", data, m28Helpers);
+    });
+  }
+  const closeArenaBtn = document.getElementById("closeInteractiveArenaBtn");
+  if (closeArenaBtn && G38) {
+    closeArenaBtn.addEventListener("click", () => {
+      sfx.tap();
+      G38.closeArenaModal();
+    });
+  }
+  document.querySelectorAll(".arena38-tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (!G38) return;
+      sfx.tap();
+      G38.openArenaModal(btn.dataset.amode, data, m28Helpers);
+    });
+  });
 
   // v24.0 — ⚓ Malikane, Futbol Kulübü, Taksi Hattı, Liman & Köşe Mini Radar!
   if (el.cityDistrictBtn && C24) {
