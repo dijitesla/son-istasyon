@@ -12,7 +12,7 @@ window.MetropolisV28 = (function () {
   // =========================================================================
   const SURROUNDING_CITIES = [
     {
-      id: "city1", num: 2, emoji: "🌲", name: "Yayla & Doğa İlçesi", wx: 260, wz: -365, padCol: "#1f5f38",
+      id: "city1", num: 2, emoji: "🌲", name: "Yayla & Doğa İlçesi", wx: 318, wz: -376, padCol: "#1f5f38",
       specialty: "Yayla Turizmi, Alabalık & Mandıra (+%12 İl Geliri)",
       basePlotCost: 95000, cycleBase: 460,
       rivals: ["Hakkı Bey", "Selçuk Bey"],
@@ -23,7 +23,7 @@ window.MetropolisV28 = (function () {
       ]
     },
     {
-      id: "city2", num: 3, emoji: "⚓", name: "Tersane & Liman İlçesi", wx: -315, wz: 18, padCol: "#334155",
+      id: "city2", num: 3, emoji: "⚓", name: "Tersane & Liman İlçesi", wx: -332, wz: 22, padCol: "#334155",
       specialty: "Gemi İnşa, Soğuk Balık & Marina (+%14 İl Geliri)",
       basePlotCost: 145000, cycleBase: 680,
       rivals: ["Selçuk Bey", "Aysel Hanım"],
@@ -34,7 +34,7 @@ window.MetropolisV28 = (function () {
       ]
     },
     {
-      id: "city3", num: 4, emoji: "🏭", name: "Ağır Sanayi İlçesi", wx: 260, wz: -235, padCol: "#3f3f46",
+      id: "city3", num: 4, emoji: "🏭", name: "Ağır Sanayi İlçesi", wx: 328, wz: -242, padCol: "#3f3f46",
       specialty: "Çelik Döküm, Yan Sanayi & Antrepo (+%16 İl Geliri)",
       basePlotCost: 220000, cycleBase: 980,
       rivals: ["Hakkı Bey", "Turgut Bey"],
@@ -45,7 +45,7 @@ window.MetropolisV28 = (function () {
       ]
     },
     {
-      id: "city4", num: 5, emoji: "🌾", name: "Tarım & Fındık İlçesi", wx: -260, wz: -235, padCol: "#365314",
+      id: "city4", num: 5, emoji: "🌾", name: "Tarım & Fındık İlçesi", wx: -328, wz: -242, padCol: "#365314",
       specialty: "Fındık Entegre, Çay & Silolar (+%18 İl Geliri)",
       basePlotCost: 330000, cycleBase: 1380,
       rivals: ["Aysel Hanım", "Selçuk Bey"],
@@ -56,7 +56,7 @@ window.MetropolisV28 = (function () {
       ]
     },
     {
-      id: "city5", num: 6, emoji: "🏔️", name: "Termal & Dağ İlçesi", wx: 0, wz: -365, padCol: "#475569",
+      id: "city5", num: 6, emoji: "🏔️", name: "Termal & Dağ İlçesi", wx: 0, wz: -378, padCol: "#475569",
       specialty: "Kaplıca Oteller, Kaynak Suyu & Kayak (+%20 İl Geliri)",
       basePlotCost: 490000, cycleBase: 1920,
       rivals: ["Turgut Bey", "Aysel Hanım"],
@@ -67,7 +67,7 @@ window.MetropolisV28 = (function () {
       ]
     },
     {
-      id: "city6", num: 7, emoji: "🎓", name: "Kampüs & Bilim İlçesi", wx: -260, wz: -365, padCol: "#1e293b",
+      id: "city6", num: 7, emoji: "🎓", name: "Kampüs & Bilim İlçesi", wx: -318, wz: -376, padCol: "#1e293b",
       specialty: "Üniversite, Teknokent & E-Spor (+%22 İl Geliri)",
       basePlotCost: 720000, cycleBase: 2650,
       rivals: ["Turgut Bey", "Cemil Soylu"],
@@ -78,7 +78,7 @@ window.MetropolisV28 = (function () {
       ]
     },
     {
-      id: "city7", num: 8, emoji: "🏖️", name: "Turizm & Plaj İlçesi", wx: 315, wz: 18, padCol: "#28804a",
+      id: "city7", num: 8, emoji: "🏖️", name: "Turizm & Plaj İlçesi", wx: 332, wz: 22, padCol: "#28804a",
       specialty: "5★ Tatil Köyleri, Aquapark & Villalar (+%25 İl Geliri)",
       basePlotCost: 1050000, cycleBase: 3550,
       rivals: ["Aysel Hanım", "Cemil Soylu"],
@@ -89,7 +89,7 @@ window.MetropolisV28 = (function () {
       ]
     },
     {
-      id: "city8", num: 9, emoji: "⚡", name: "Enerji & Rafineri İlçesi", wx: -315, wz: -105, padCol: "#334155",
+      id: "city8", num: 9, emoji: "⚡", name: "Enerji & Rafineri İlçesi", wx: -336, wz: -112, padCol: "#334155",
       specialty: "Rüzgar, Güneş & Dolum Terminali (+%28 İl Geliri)",
       basePlotCost: 1550000, cycleBase: 4750,
       rivals: ["Hakkı Bey", "Cemil Soylu"],
@@ -100,7 +100,7 @@ window.MetropolisV28 = (function () {
       ]
     },
     {
-      id: "city9", num: 10, emoji: "🏦", name: "Ticaret & Fuar İlçesi", wx: 315, wz: -105, padCol: "#1e293b",
+      id: "city9", num: 10, emoji: "🏦", name: "Ticaret & Fuar İlçesi", wx: 336, wz: -112, padCol: "#1e293b",
       specialty: "Finans Kulesi, Fuar & Toptancılar (+%32 İl Geliri)",
       basePlotCost: 2300000, cycleBase: 6450,
       rivals: ["Turgut Bey", "Cemil Soylu"],
@@ -111,7 +111,7 @@ window.MetropolisV28 = (function () {
       ]
     },
     {
-      id: "city10", num: 11, emoji: "🏙️", name: "Yenişehir & Gökdelenler İlçesi", wx: 0, wz: -235, padCol: "#172033",
+      id: "city10", num: 11, emoji: "🏙️", name: "Yenişehir & Gökdelenler İlçesi", wx: 0, wz: -238, padCol: "#172033",
       specialty: "Prestij İkiz Kuleler, Hızlı Tren & Bölge Hastanesi (+%40 İl Çarpanı!)",
       basePlotCost: 3500000, cycleBase: 9100,
       rivals: ["Cemil Soylu", "Turgut Bey"],

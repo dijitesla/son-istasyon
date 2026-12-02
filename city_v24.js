@@ -596,16 +596,23 @@ window.CityV24 = (function () {
     ctx.fillStyle = "#0369a1";
     ctx.fillRect(0, ch * 0.78, cw, ch * 0.22);
 
-    // Kumsal şeridi
+    // Kumsal şeridi + İki Yaka Irmakları (Elekçi & Melet)
     ctx.fillStyle = "#fde68a";
     ctx.fillRect(0, ch * 0.765, cw, 2.2);
+    ctx.fillStyle = "rgba(6, 182, 212, 0.75)";
+    ctx.fillRect(6, 0, 3.2, ch * 0.78);
+    ctx.fillRect(cw - 9.2, 0, 3.2, ch * 0.78);
 
-    // 2. İki Ana Otoyol Bulvarı
+    // 2. İki Ana Otoyol Bulvarı & Merkez Dönel Kavşak
     ctx.fillStyle = "#334155";
     const r1 = worldToRadar(0, -63, cw, ch).y;
     const r2 = worldToRadar(0, 9, cw, ch).y;
     ctx.fillRect(4, r1 - 2, cw - 8, 4);
     ctx.fillRect(4, r2 - 2, cw - 8, 4);
+    ctx.fillStyle = "#facc15";
+    ctx.beginPath();
+    ctx.arc(cw * 0.5, r2, 2.6, 0, Math.PI * 2);
+    ctx.fill();
 
     // 3. Bölgeler (Malikane, 1..16 Araziler, Liman — Rakip Araziler Kırmızı Görünür!)
     CITY_ZONES.forEach((z) => {
