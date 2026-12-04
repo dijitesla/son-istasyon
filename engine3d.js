@@ -2494,21 +2494,186 @@ window.Engine3D = (function () {
     }
   }
 
+  // =========================================================================
+  // v41.0 — GERÇEKÇİ DENİZCİLİK & LİMAN GEOMETRİ / DOKU YARDIMCILARI (ÖNBELLEKLİ!)
+  // =========================================================================
+  function getShipHullGeo(w, h, len, bowRatio = 0.28, bowDir = 1) {
+    const key = `hull_${w}_${h}_${len}_${bowRatio}_${bowDir}`;
+    if (geoCache[key]) return geoCache[key];
+    const hw = w * 0.5;
+    const hl = len * 0.5;
+    const bowStart = hl - len * bowRatio;
+    const sternCurve = hl - len * 0.08;
+    const shape = new THREE.Shape();
+    // Shape XY -> rotateX(-PI/2) => X=x, Y=extrude(depth), Z=-y
+    // bowDir=1 -> bow at +Z (y = -hl); bowDir=-1 -> bow at -Z (y = +hl)
+    const s = -bowDir;
+    shape.moveTo(0, s * hl);
+    shape.quadraticCurveTo(hw * 0.96, s * (bowStart + (hl - bowStart) * 0.35), hw, s * bowStart);
+    shape.lineTo(hw, -s * sternCurve);
+    shape.quadraticCurveTo(hw * 0.88, -s * hl, hw * 0.58, -s * hl);
+    shape.lineTo(-hw * 0.58, -s * hl);
+    shape.quadraticCurveTo(-hw * 0.88, -s * hl, -hw, -s * sternCurve);
+    shape.lineTo(-hw, s * bowStart);
+    shape.quadraticCurveTo(-hw * 0.96, s * (bowStart + (hl - bowStart) * 0.35), 0, s * hl);
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false, curveSegments: 6 });
+    geo.rotateX(-Math.PI / 2);
+    geoCache[key] = markCached(geo);
+    return geo;
+  }
+
+  function createPierConcreteTexture() {
+    const key = "pier_concrete_v41";
+    if (texCache[key]) return texCache[key];
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 256;
+    const g = c.getContext("2d");
+    g.fillStyle = "#525d6b";
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 1600; i++) {
+      const v = i % 2 === 0 ? "rgba(255,255,255,0.06)" : "rgba(15,23,42,0.12)";
+      g.fillStyle = v;
+      g.fillRect((i * 47) % 256, (i * 89) % 256, 3, 3);
+    }
+    // Beton dilatasyon derzleri
+    g.strokeStyle = "rgba(15,23,42,0.28)";
+    g.lineWidth = 2;
+    for (let p = 0; p < 256; p += 64) {
+      g.beginPath(); g.moveTo(p, 0); g.lineTo(p, 256); g.stroke();
+      g.beginPath(); g.moveTo(0, p); g.lineTo(256, p); g.stroke();
+    }
+    const tex = applyAniso(new THREE.CanvasTexture(c));
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(6, 3);
+    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+    texCache[key] = markCached(tex);
+    return tex;
+  }
+
+  function createContainerBumpTexture() {
+    const key = "container_rib_bump_v41";
+    if (texCache[key]) return texCache[key];
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 64;
+    const g = c.getContext("2d");
+    g.fillStyle = "#808080";
+    g.fillRect(0, 0, 128, 64);
+    for (let x = 0; x < 128; x += 8) {
+      g.fillStyle = "#b8b8b8";
+      g.fillRect(x, 4, 3, 56);
+      g.fillStyle = "#4c4c4c";
+      g.fillRect(x + 3, 4, 3, 56);
+    }
+    const tex = applyAniso(new THREE.CanvasTexture(c));
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    texCache[key] = markCached(tex);
+    return tex;
+  }
+
+  function createWakeTexture() {
+    const key = "ship_wake_v41";
+    if (texCache[key]) return texCache[key];
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 256;
+    const g = c.getContext("2d");
+    g.clearRect(0, 0, 128, 256);
+    const grad = g.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, "rgba(240,249,255,0.68)");
+    grad.addColorStop(0.45, "rgba(224,242,254,0.34)");
+    grad.addColorStop(1, "rgba(224,242,254,0)");
+    g.fillStyle = grad;
+    g.beginPath();
+    g.moveTo(48, 0);
+    g.lineTo(80, 0);
+    g.lineTo(122, 252);
+    g.lineTo(6, 252);
+    g.closePath();
+    g.fill();
+    // Köpük çizgileri
+    g.strokeStyle = "rgba(255,255,255,0.52)";
+    g.lineWidth = 3;
+    g.beginPath(); g.moveTo(52, 6); g.lineTo(22, 220); g.stroke();
+    g.beginPath(); g.moveTo(76, 6); g.lineTo(106, 220); g.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+    texCache[key] = markCached(tex);
+    return tex;
+  }
+
+  function createShipWakeMesh(w, l, bowDir = 1) {
+    const wakeMatKey = "ship_wake_mat_v41";
+    if (!matCache[wakeMatKey]) {
+      matCache[wakeMatKey] = markCached(new THREE.MeshBasicMaterial({
+        map: createWakeTexture(),
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false
+      }));
+    }
+    const geoKey = `plane_wake_${w}_${l}`;
+    if (!geoCache[geoKey]) {
+      geoCache[geoKey] = markCached(new THREE.PlaneGeometry(w, l));
+    }
+    const m = new THREE.Mesh(geoCache[geoKey], matCache[wakeMatKey]);
+    m.rotation.x = -Math.PI / 2;
+    if (bowDir < 0) m.rotation.z = Math.PI;
+    return m;
+  }
+
   function createSailboat3D(sailHex = "#f8fafc", hullHex = "#0284c7") {
     const g = new THREE.Group();
-    const hull = box(1.8, 0.65, 5.4, hullHex, { rough: 0.35, shadow: false });
-    hull.position.y = 0.32;
-    const deck = box(1.6, 0.16, 4.9, "#f8fafc", { shadow: false });
-    deck.position.y = 0.68;
-    const mast = cyl(0.06, 0.08, 5.6, 6, "#e2e8f0", { shadow: false });
-    mast.position.set(0, 3.4, -0.2);
-    const mainSail = new THREE.Mesh(
-      new THREE.ConeGeometry(1.65, 4.6, 3),
-      getMat(sailHex, { emissive: "#e0f2fe", emInt: 0.25, rough: 0.5, shadow: false })
-    );
-    mainSail.scale.set(0.18, 1.0, 1.15);
-    mainSail.position.set(0, 3.35, 0.75);
-    g.add(hull, deck, mast, mainSail);
+    const hull = new THREE.Mesh(getShipHullGeo(2.0, 0.72, 6.2, 0.36, 1), getMat(hullHex, { rough: 0.24, metal: 0.22, shadow: false }));
+    hull.position.y = 0.04;
+    const deck = new THREE.Mesh(getShipHullGeo(1.78, 0.16, 5.7, 0.36, 1), getMat("#f1f5f9", { rough: 0.45, shadow: false }));
+    deck.position.y = 0.74;
+    const cockpit = box(1.15, 0.22, 2.2, "#92400e", { rough: 0.72, shadow: false });
+    cockpit.position.set(0, 0.88, -0.75);
+    const cabin = box(1.1, 0.42, 1.5, "#f8fafc", { rough: 0.26, shadow: false });
+    cabin.position.set(0, 1.05, 0.65);
+    const mast = cyl(0.055, 0.075, 6.2, 6, "#cbd5e1", { metal: 0.75, rough: 0.25, shadow: false });
+    mast.position.set(0, 3.85, 0.15);
+    const boom = box(0.08, 0.08, 2.5, "#cbd5e1", { metal: 0.7, shadow: false });
+    boom.position.set(0, 1.85, -1.05);
+    const sailMat = getMat(sailHex, { rough: 0.55, shadow: false });
+    const mainSailGeoKey = "sail_main_v41";
+    if (!geoCache[mainSailGeoKey]) {
+      const sh = new THREE.Shape();
+      sh.moveTo(0, 0);
+      sh.lineTo(0, 4.9);
+      sh.quadraticCurveTo(-1.35, 2.6, -2.35, 0.15);
+      sh.closePath();
+      const sGeo = new THREE.ShapeGeometry(sh);
+      sGeo.rotateY(Math.PI / 2);
+      geoCache[mainSailGeoKey] = markCached(sGeo);
+    }
+    const jibGeoKey = "sail_jib_v41";
+    if (!geoCache[jibGeoKey]) {
+      const jh = new THREE.Shape();
+      jh.moveTo(0, 0);
+      jh.lineTo(0, 3.8);
+      jh.lineTo(1.75, 0.05);
+      jh.closePath();
+      const jGeo = new THREE.ShapeGeometry(jh);
+      jGeo.rotateY(Math.PI / 2);
+      geoCache[jibGeoKey] = markCached(jGeo);
+    }
+    const sailMatDS = getMat(sailHex + "_ds", { rough: 0.55, shadow: false });
+    sailMatDS.color.set(sailHex);
+    sailMatDS.side = THREE.DoubleSide;
+    const mainSail = new THREE.Mesh(geoCache[mainSailGeoKey], sailMatDS);
+    mainSail.position.set(0, 1.88, 0.12);
+    mainSail.rotation.y = 0.12;
+    const jibSail = new THREE.Mesh(geoCache[jibGeoKey], sailMatDS);
+    jibSail.position.set(0, 1.4, 0.26);
+    jibSail.rotation.y = -0.08;
+    const wake = createShipWakeMesh(1.8, 3.6, 1);
+    wake.position.set(0, 0.04, -4.4);
+    g.add(hull, deck, cockpit, cabin, mast, boom, mainSail, jibSail, wake);
     return g;
   }
 
@@ -5455,76 +5620,225 @@ window.Engine3D = (function () {
 
   function createCargoShip3D() {
     const g = new THREE.Group();
-    // 26m Kırmızı/Lacivert Okyanus İhracat Kargo Gemisi Gövdesi
-    const lowerHull = box(6.8, 1.8, 25.0, "#991b1b", { rough: 0.48 });
-    lowerHull.position.y = 0.85;
-    const upperHull = box(7.2, 1.6, 26.2, "#0f172a", { metal: 0.35, rough: 0.38 });
-    upperHull.position.y = 2.45;
-    const deck = box(6.8, 0.25, 25.4, "#334155");
-    deck.position.y = 3.35;
-    g.add(lowerHull, upperHull, deck);
+    // v41.0 — 30m Gerçekçi Sivri Pruvalı Okyanus Konteyner Gemisi (Tek InstancedMesh Konteyner Yığını + Köpüklü Dümen Suyu!)
+    const lowerHull = new THREE.Mesh(
+      getShipHullGeo(7.2, 1.65, 29.0, 0.24, 1),
+      getMat("#8f1d1d", { rough: 0.44, metal: 0.18 })
+    );
+    lowerHull.position.y = 0.02;
+    const upperHull = new THREE.Mesh(
+      getShipHullGeo(7.6, 1.9, 30.2, 0.25, 1),
+      getMat("#162338", { metal: 0.42, rough: 0.32 })
+    );
+    upperHull.position.y = 1.62;
+    upperHull.castShadow = true;
+    upperHull.receiveShadow = true;
+    const gunwale = new THREE.Mesh(
+      getShipHullGeo(7.72, 0.26, 30.4, 0.25, 1),
+      getMat("#e2e8f0", { rough: 0.35, shadow: false })
+    );
+    gunwale.position.y = 3.45;
+    const deck = new THREE.Mesh(
+      getShipHullGeo(7.1, 0.22, 28.8, 0.24, 1),
+      getMat("#3b4758", { rough: 0.82, shadow: false })
+    );
+    deck.position.y = 3.5;
+    // Pruva dalga kıran & çapa direği
+    const bowBreakwater = box(4.6, 0.75, 0.55, "#e2e8f0", { rough: 0.4, shadow: false });
+    bowBreakwater.position.set(0, 4.0, 10.6);
+    const bowMast = cyl(0.08, 0.11, 2.8, 6, "#f1f5f9", { shadow: false });
+    bowMast.position.set(0, 4.9, 12.6);
+    g.add(lowerHull, upperHull, gunwale, deck, bowBreakwater, bowMast);
 
-    // Kıç Köprüüstü Kulesi & Baca
-    const bridge = box(5.8, 4.4, 4.4, "#f8fafc", { rough: 0.28 });
-    bridge.position.set(0, 5.5, -8.8);
-    const bridgeGlass = box(6.0, 0.75, 4.6, "#38bdf8", { emissive: "#0284c7", emInt: 0.55, metal: 0.8 });
-    bridgeGlass.position.set(0, 6.85, -8.8);
-    const funnel = cyl(0.72, 0.92, 2.8, 10, "#f59e0b");
-    funnel.position.set(0, 8.6, -9.6);
-    g.add(bridge, bridgeGlass, funnel);
+    // Kıç Köprüüstü Kulesi (3 Kademeli Beyaz Üst Yapı + Yan Köprü Kanatları + Yansımalı Koyu Cam + Radar & Filikalar!)
+    const bridgeBase = box(6.2, 2.6, 4.8, "#f1f5f9", { rough: 0.26 });
+    bridgeBase.position.set(0, 4.9, -10.2);
+    const bridgeMid = box(5.4, 1.9, 3.8, "#f8fafc", { rough: 0.24 });
+    bridgeMid.position.set(0, 7.1, -10.0);
+    const bridgeWings = box(8.4, 0.92, 1.6, "#f8fafc", { rough: 0.24 });
+    bridgeWings.position.set(0, 8.35, -9.2);
+    const bridgeGlass = box(8.55, 0.58, 1.72, "#0b192c", { metal: 0.9, rough: 0.06, shadow: false });
+    bridgeGlass.position.set(0, 8.42, -9.15);
+    const bridgePortWin = box(6.3, 0.42, 4.4, "#0b192c", { metal: 0.88, rough: 0.08, shadow: false });
+    bridgePortWin.position.set(0, 5.2, -10.2);
+    // Baca (Sarı + Lacivert Şerit + Siyah Egzoz)
+    const funnelBody = box(1.65, 2.6, 2.35, "#f59e0b", { rough: 0.34 });
+    funnelBody.position.set(0, 8.9, -11.9);
+    const funnelTop = box(1.7, 0.65, 2.4, "#0f172a", { rough: 0.45, shadow: false });
+    funnelTop.position.set(0, 10.45, -11.9);
+    // Radar Direği + Sancak(Yeşil) / İskele(Kırmızı) Seyir Fenerleri
+    const radarMast = cyl(0.09, 0.14, 3.2, 6, "#cbd5e1", { metal: 0.7, shadow: false });
+    radarMast.position.set(0, 10.2, -9.4);
+    const radarBar = box(2.4, 0.12, 0.18, "#e2e8f0", { shadow: false });
+    radarBar.position.set(0, 11.1, -9.4);
+    const navGreen = box(0.28, 0.28, 0.28, "#22c55e", { emissive: "#22c55e", emInt: 1.4, shadow: false });
+    navGreen.position.set(4.25, 8.5, -9.1);
+    const navRed = box(0.28, 0.28, 0.28, "#ef4444", { emissive: "#ef4444", emInt: 1.4, shadow: false });
+    navRed.position.set(-4.25, 8.5, -9.1);
+    // İki Yan Turuncu Can Filikası
+    [-3.35, 3.35].forEach((lx) => {
+      const boat = box(0.68, 0.56, 2.1, "#f97316", { rough: 0.32, shadow: false });
+      boat.position.set(lx, 4.65, -10.3);
+      g.add(boat);
+    });
+    g.add(bridgeBase, bridgeMid, bridgeWings, bridgeGlass, bridgePortWin, funnelBody, funnelTop, radarMast, radarBar, navGreen, navRed);
 
-    // Güverte Üstü Renkli İhracat Konteyner Yığınları
-    const cCols = ["#ef4444", "#2563eb", "#16a34a", "#f59e0b", "#06b6d4", "#a855f7"];
-    let ci = 0;
-    for (let cz = -3.5; cz <= 8.5; cz += 4.2) {
-      for (let cx = -1.7; cx <= 1.7; cx += 3.4) {
-        for (let lv = 0; lv < 2; lv++) {
-          const cont = box(2.8, 1.45, 3.8, cCols[ci % cCols.length], { metal: 0.25, rough: 0.5 });
-          cont.position.set(cx, 4.2 + lv * 1.5, cz);
-          g.add(cont);
-          ci++;
+    // Güverte Üstü Nervürlü Renkli Konteyner İstifleri (Tek InstancedMesh = 1 Draw Call!)
+    const contMatKey = "cargo_cont_inst_v41";
+    if (!matCache[contMatKey]) {
+      matCache[contMatKey] = markCached(new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        bumpMap: createContainerBumpTexture(),
+        bumpScale: 0.08,
+        roughness: 0.44,
+        metalness: 0.34
+      }));
+    }
+    const cHex = [0xb91c1c, 0x1d4ed8, 0x15803d, 0xc2410c, 0x0f766e, 0x475569, 0xb45309];
+    const contSpecs = [];
+    for (let bz = -5.2; bz <= 8.2; bz += 4.35) {
+      const maxLv = bz > 4.5 ? 2 : 3;
+      for (let bx = -1.95; bx <= 1.95; bx += 1.95) {
+        for (let lv = 0; lv < maxLv; lv++) {
+          contSpecs.push([bx, 4.42 + lv * 1.48, bz]);
         }
       }
     }
+    if (THREE.InstancedMesh) {
+      const inst = new THREE.InstancedMesh(getBoxGeo(1.78, 1.42, 4.05), matCache[contMatKey], contSpecs.length);
+      inst.castShadow = true;
+      inst.receiveShadow = true;
+      const dObj = new THREE.Object3D();
+      const tmpC = new THREE.Color();
+      for (let i = 0; i < contSpecs.length; i++) {
+        const s = contSpecs[i];
+        dObj.position.set(s[0], s[1], s[2]);
+        dObj.updateMatrix();
+        inst.setMatrixAt(i, dObj.matrix);
+        tmpC.setHex(cHex[(i * 3 + 1) % cHex.length]);
+        inst.setColorAt(i, tmpC);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      g.add(inst);
+    }
+
+    // Kıç Köpüklü Dümen Suyu
+    const wake = createShipWakeMesh(7.4, 14.5, 1);
+    wake.position.set(0, 0.06, -21.8);
+    g.add(wake);
+
     g.rotation.y = Math.PI / 2; // Batı -> Doğu yönünde yüzer
     return g;
   }
 
   function createCruiseShip3D() {
     const g = new THREE.Group();
-    const hull = box(7.8, 2.6, 32.0, "#f8fafc", { rough: 0.24, metal: 0.25 });
-    hull.position.y = 1.3;
-    const blueBand = box(8.0, 0.55, 32.2, "#0284c7", { shadow: false });
-    blueBand.position.y = 0.85;
-    g.add(hull, blueBand);
-    for (let d = 0; d < 3; d++) {
-      const len = 27.5 - d * 3.2;
-      const deck = box(7.0 - d * 0.4, 1.45, len, "#ffffff", { rough: 0.22 });
-      deck.position.set(0, 3.3 + d * 1.5, -0.5);
-      const winBand = box(7.2 - d * 0.4, 0.48, len - 0.6, "#fde68a", { emissive: "#38bdf8", emInt: 0.75, shadow: false });
-      winBand.position.set(0, 3.35 + d * 1.5, -0.5);
+    // v41.0 — 36m Lüks Akdeniz/Karadeniz Kruvaziyer Gemisi (Sivri Pruva, Panoramik Balkon Camları, Çift Havuz & İkiz Baca!)
+    const lowerHull = new THREE.Mesh(
+      getShipHullGeo(8.0, 1.3, 35.0, 0.27, 1),
+      getMat("#172554", { rough: 0.34, metal: 0.28 })
+    );
+    lowerHull.position.y = 0.02;
+    const upperHull = new THREE.Mesh(
+      getShipHullGeo(8.3, 2.0, 36.2, 0.28, 1),
+      getMat("#f1f5f9", { rough: 0.2, metal: 0.24 })
+    );
+    upperHull.position.y = 1.28;
+    upperHull.castShadow = true;
+    const goldStripe = new THREE.Mesh(
+      getShipHullGeo(8.42, 0.28, 36.3, 0.28, 1),
+      getMat("#d97706", { metal: 0.65, rough: 0.26, shadow: false })
+    );
+    goldStripe.position.y = 1.38;
+    g.add(lowerHull, upperHull, goldStripe);
+
+    // 4 Kademeli Teraslı Balkon Güverteleri (Yansımalı Koyu Cam + Sıcak Kabin Işığı!)
+    for (let d = 0; d < 4; d++) {
+      const len = 29.5 - d * 3.4;
+      const w = 7.4 - d * 0.42;
+      const zOff = -1.2 - d * 0.55;
+      const deck = new THREE.Mesh(
+        getShipHullGeo(w, 1.28, len, 0.26, 1),
+        getMat("#f8fafc", { rough: 0.22, metal: 0.18 })
+      );
+      deck.position.set(0, 3.25 + d * 1.34, zOff);
+      const winBand = new THREE.Mesh(
+        getShipHullGeo(w + 0.14, 0.56, len - 0.5, 0.26, 1),
+        getMat("#0b192c", { emissive: "#f59e0b", emInt: 0.28, metal: 0.88, rough: 0.07, shadow: false })
+      );
+      winBand.position.set(0, 3.6 + d * 1.34, zOff);
       g.add(deck, winBand);
     }
-    const pool = box(3.6, 0.22, 7.2, "#22d3ee", { emissive: "#0284c7", emInt: 0.9, shadow: false });
-    pool.position.set(0, 7.2, 2.2);
-    const funnel = cyl(0.95, 1.25, 3.2, 12, "#0284c7");
-    funnel.position.set(0, 8.4, -5.5);
-    g.add(pool, funnel);
+
+    // Üst Güverte Tik Zemin + 2 Turkuaz Havuz + Beyaz Güneşlikler + İkiz Mavi-Altın Baca
+    const teakDeck = box(5.4, 0.14, 15.5, "#92400e", { rough: 0.72, shadow: false });
+    teakDeck.position.set(0, 8.68, -2.5);
+    const pool1 = box(3.0, 0.18, 4.4, "#06b6d4", { emissive: "#0ea5e9", emInt: 0.55, rough: 0.1, shadow: false });
+    pool1.position.set(0, 8.78, 1.4);
+    const pool2 = box(2.4, 0.18, 3.0, "#22d3ee", { emissive: "#38bdf8", emInt: 0.5, rough: 0.1, shadow: false });
+    pool2.position.set(0, 8.78, -5.8);
+    // Kaptan Köşkü Camı
+    const helm = box(6.6, 0.9, 2.2, "#0b192c", { metal: 0.9, rough: 0.06, shadow: false });
+    helm.position.set(0, 7.65, 8.6);
+    // İkiz İmzalı Baca
+    [-1.4, 1.4].forEach((fx) => {
+      const fBody = box(1.25, 2.8, 3.2, "#0369a1", { metal: 0.35, rough: 0.28 });
+      fBody.position.set(fx, 10.0, -7.8);
+      fBody.rotation.x = -0.18;
+      const fCap = box(1.35, 0.45, 3.4, "#f59e0b", { metal: 0.5, rough: 0.28, shadow: false });
+      fCap.position.set(fx, 11.4, -8.1);
+      g.add(fBody, fCap);
+    });
+    const wake = createShipWakeMesh(8.2, 17.5, 1);
+    wake.position.set(0, 0.06, -26.2);
+    g.add(teakDeck, pool1, pool2, helm, wake);
     g.rotation.y = Math.PI / 2;
     return g;
   }
 
   function createFishingBoat3D() {
     const g = new THREE.Group();
-    const hull = box(2.4, 0.85, 6.2, "#dc2626", { rough: 0.55 });
-    hull.position.y = 0.45;
-    const deck = box(2.2, 0.2, 5.8, "#f8fafc");
-    deck.position.y = 0.92;
-    const cab = box(1.7, 1.35, 2.0, "#f8fafc", { rough: 0.35 });
-    cab.position.set(0, 1.6, -0.6);
-    const mast = cyl(0.08, 0.1, 2.6, 6, "#facc15");
-    mast.position.set(0, 2.3, 1.2);
-    g.add(hull, deck, cab, mast);
+    // v41.0 — Gerçekçi Karadeniz Balıkçı Takası / Trol Teknesi
+    const lowerHull = new THREE.Mesh(
+      getShipHullGeo(2.8, 0.52, 7.6, 0.32, 1),
+      getMat("#991b1b", { rough: 0.46, shadow: false })
+    );
+    lowerHull.position.y = 0.02;
+    const upperHull = new THREE.Mesh(
+      getShipHullGeo(3.0, 0.62, 8.0, 0.32, 1),
+      getMat("#1e3a8a", { rough: 0.34, metal: 0.22 })
+    );
+    upperHull.position.y = 0.52;
+    const trim = new THREE.Mesh(
+      getShipHullGeo(3.08, 0.14, 8.1, 0.32, 1),
+      getMat("#f8fafc", { rough: 0.3, shadow: false })
+    );
+    trim.position.y = 1.12;
+    const deck = new THREE.Mesh(
+      getShipHullGeo(2.65, 0.12, 7.2, 0.3, 1),
+      getMat("#92400e", { rough: 0.78, shadow: false })
+    );
+    deck.position.y = 1.14;
+    const cab = box(1.95, 1.45, 2.3, "#f8fafc", { rough: 0.28 });
+    cab.position.set(0, 1.92, 0.45);
+    const cabGlass = box(2.04, 0.58, 1.6, "#0b192c", { metal: 0.9, rough: 0.06, shadow: false });
+    cabGlass.position.set(0, 2.15, 0.85);
+    const cabRoof = box(2.15, 0.14, 2.55, "#0284c7", { rough: 0.35, shadow: false });
+    cabRoof.position.set(0, 2.7, 0.45);
+    // Kıç Trol Vinç Kemeri & Ağ Tamburu
+    const gantryL = cyl(0.06, 0.07, 2.2, 6, "#f59e0b", { shadow: false });
+    gantryL.position.set(-0.95, 2.2, -2.5);
+    const gantryR = cyl(0.06, 0.07, 2.2, 6, "#f59e0b", { shadow: false });
+    gantryR.position.set(0.95, 2.2, -2.5);
+    const gantryTop = box(2.1, 0.14, 0.16, "#f59e0b", { shadow: false });
+    gantryTop.position.set(0, 3.25, -2.5);
+    const netDrum = cyl(0.38, 0.38, 1.5, 8, "#334155", { rough: 0.8, shadow: false });
+    netDrum.rotation.z = Math.PI / 2;
+    netDrum.position.set(0, 1.6, -1.7);
+    const wake = createShipWakeMesh(2.4, 4.8, 1);
+    wake.position.set(0, 0.04, -6.2);
+    g.add(lowerHull, upperHull, trim, deck, cab, cabGlass, cabRoof, gantryL, gantryR, gantryTop, netDrum, wake);
     g.rotation.y = 0.35;
     return g;
   }
@@ -5784,83 +6098,260 @@ window.Engine3D = (function () {
   }
 
   // =========================================================================
-  // GÜNEY DENİZ KIYISI — ⚓ ULUSLARARASI TİCARET LİMANI, DENİZ FENERİ & YAT MARİNASI
+  // GÜNEY DENİZ KIYISI — ⚓ v41.0 ULUSLARARASI TİCARET LİMANI, DENİZ FENERİ & YAT MARİNASI
   // =========================================================================
   function buildPortScene(group, data) {
     const emp = data.empire || {};
     const pState = (emp.v24 && emp.v24.port) || {};
     const hasYacht = !!(emp.v16 && emp.v16.vipAssets && emp.v16.vipAssets.yacht);
 
-    // Ana Beton Liman Rıhtımı + Kordon Yoluyla Bağlantılı Resmi Gümrük Giriş Asfaltı!
-    const portAccess = box(14.5, 0.22, 11.8, "#2b2f36", { rough: 0.88, shadow: false });
+    // 1) Gümrük Giriş Asfaltı + Güvenlik Kulübesi & Bariyer
+    const portAccess = box(14.8, 0.22, 12.2, "#2b2f36", { rough: 0.88, shadow: false });
     portAccess.position.set(0, 0.12, -19.2);
-    const portCurbL = box(0.45, 0.3, 11.6, "#facc15", { shadow: false });
-    portCurbL.position.set(-7.3, 0.2, -19.2);
-    const portCurbR = box(0.45, 0.3, 11.6, "#facc15", { shadow: false });
-    portCurbR.position.set(7.3, 0.2, -19.2);
-    const pier = box(78, 1.3, 28, "#475569", { rough: 0.78 });
-    pier.position.set(0, 0.45, -2);
-    const pierEdge = box(78.4, 0.35, 0.85, "#facc15", { shadow: false });
-    pierEdge.position.set(0, 1.12, 11.8);
-    group.add(portAccess, portCurbL, portCurbR, pier, pierEdge);
+    const portCurbL = box(0.45, 0.3, 12.0, "#d97706", { shadow: false });
+    portCurbL.position.set(-7.5, 0.2, -19.2);
+    const portCurbR = box(0.45, 0.3, 12.0, "#d97706", { shadow: false });
+    portCurbR.position.set(7.5, 0.2, -19.2);
+    const gateBooth = box(2.6, 2.5, 2.4, "#e2e8f0", { rough: 0.38 });
+    gateBooth.position.set(-9.4, 1.4, -17.5);
+    const gateGlass = box(2.7, 0.85, 2.5, "#0b192c", { metal: 0.88, rough: 0.08, shadow: false });
+    gateGlass.position.set(-9.4, 1.85, -17.5);
+    const gateRoof = box(3.2, 0.22, 3.0, "#1e3a8a", { rough: 0.35, shadow: false });
+    gateRoof.position.set(-9.4, 2.75, -17.5);
+    group.add(portAccess, portCurbL, portCurbR, gateBooth, gateGlass, gateRoof);
 
-    // Kırmızı-Beyaz Deniz Feneri (Sağ Burun)
-    const lhBase = cyl(1.6, 2.1, 9.5, 12, "#f8fafc", { rough: 0.4 });
-    lhBase.position.set(35, 5.2, 8);
-    const lhBand = cyl(1.75, 1.9, 2.6, 12, "#dc2626");
-    lhBand.position.set(35, 5.5, 8);
-    const lhLamp = cyl(1.2, 1.2, 1.6, 10, "#fef08a", { emissive: "#fde047", emInt: 1.8 });
-    lhLamp.position.set(35, 10.6, 8);
-    group.add(lhBase, lhBand, lhLamp);
+    // 2) Derzli Beton Ana Rıhtım + Su İçi Taş Temel + Kauçuk Usturmaçalar (Fenders) + Baba (Bollards)
+    const pierTex = createPierConcreteTexture();
+    const pierMatKey = "port_pier_mat_v41";
+    if (!matCache[pierMatKey]) {
+      matCache[pierMatKey] = markCached(new THREE.MeshStandardMaterial({
+        map: pierTex,
+        roughness: 0.86,
+        metalness: 0.05
+      }));
+    }
+    const pier = new THREE.Mesh(getBoxGeo(80, 1.35, 28.6), matCache[pierMatKey]);
+    pier.position.set(0, 0.48, -2);
+    pier.receiveShadow = true;
+    const seawall = box(81.2, 0.75, 29.6, "#334155", { rough: 0.92, shadow: false });
+    seawall.position.set(0, -0.02, -2);
+    const pierEdge = box(80.2, 0.24, 0.65, "#eab308", { rough: 0.55, shadow: false });
+    pierEdge.position.set(0, 1.18, 12.05);
+    // Rıhtım Kenarı Su Köpüğü Şeridi
+    const quayFoam = box(82.4, 0.06, 1.4, "#bae6fd", { op: 0.36, shadow: false });
+    quayFoam.position.set(0, 0.01, 13.3);
+    // Kıyı Vinç Rayları (Çift Çelik Ray)
+    [-2.5, 9.6].forEach((rz) => {
+      const rail = box(72, 0.1, 0.28, "#94a3b8", { metal: 0.82, rough: 0.24, shadow: false });
+      rail.position.set(0, 1.18, rz);
+      group.add(rail);
+    });
+    // Kauçuk Usturmaçalar & Demir Palamar Babaları
+    for (let bx = -34; bx <= 34; bx += 8.5) {
+      const fender = box(1.2, 0.95, 0.52, "#111827", { rough: 0.88, shadow: false });
+      fender.position.set(bx, 0.65, 12.55);
+      const bollard = cyl(0.24, 0.3, 0.55, 8, "#eab308", { metal: 0.55, rough: 0.35, shadow: false });
+      bollard.position.set(bx + 3.2, 1.4, 11.4);
+      group.add(fender, bollard);
+    }
+    group.add(pier, seawall, pierEdge, quayFoam);
 
-    // Sol VIP Yat Marinası + Lüks Motor Yat (28m)
-    const marinaDock = box(18, 0.7, 16, "#92400e", { rough: 0.75 });
-    marinaDock.position.set(-50, 0.35, 2);
-    group.add(marinaDock);
+    // 3) Klasik Karadeniz Kırmızı-Beyaz Deniz Feneri (Doğu Burnu — Taş Kaide + Galeri + Kubbe)
+    const lhRock = cyl(3.4, 4.4, 1.5, 10, "#475569", { rough: 0.94, shadow: false });
+    lhRock.position.set(36, 0.72, 8.5);
+    const lhTower = cyl(1.35, 2.05, 9.6, 14, "#f1f5f9", { rough: 0.38 });
+    lhTower.position.set(36, 6.2, 8.5);
+    const lhBand1 = cyl(1.52, 1.72, 2.1, 14, "#b91c1c", { rough: 0.42, shadow: false });
+    lhBand1.position.set(36, 7.6, 8.5);
+    const lhBand2 = cyl(1.82, 1.98, 2.0, 14, "#b91c1c", { rough: 0.42, shadow: false });
+    lhBand2.position.set(36, 3.6, 8.5);
+    const lhGallery = cyl(1.95, 1.85, 0.38, 14, "#1e293b", { metal: 0.6, shadow: false });
+    lhGallery.position.set(36, 11.1, 8.5);
+    const lhLamp = cyl(1.05, 1.05, 1.55, 12, "#fef08a", { emissive: "#fde047", emInt: 1.9, shadow: false });
+    lhLamp.position.set(36, 12.05, 8.5);
+    const lhCap = new THREE.Mesh(
+      markCached(new THREE.ConeGeometry(1.38, 1.45, 12)),
+      getMat("#991b1b", { rough: 0.35, metal: 0.35, shadow: false })
+    );
+    lhCap.position.set(36, 13.52, 8.5);
+    group.add(lhRock, lhTower, lhBand1, lhBand2, lhGallery, lhLamp, lhCap);
+
+    // 4) Batı VIP Yat Marinası (Ahşap Ana İskele + 3 Parmak İskele + Fener Direkleri + Bağlı Tekneler + 28m Süper Yat!)
+    const marinaMain = box(24, 0.55, 5.2, "#92400e", { rough: 0.78 });
+    marinaMain.position.set(-54, 0.45, -1.5);
+    group.add(marinaMain);
+    [-62, -54, -46].forEach((fx) => {
+      const finger = box(2.1, 0.42, 14.5, "#a16207", { rough: 0.76, shadow: false });
+      finger.position.set(fx, 0.4, 7.2);
+      const pile = cyl(0.2, 0.22, 1.8, 6, "#451a03", { shadow: false });
+      pile.position.set(fx, 0.72, 14.2);
+      const mLamp = cyl(0.14, 0.14, 0.32, 6, "#fef08a", { emissive: "#fde047", emInt: 1.4, shadow: false });
+      mLamp.position.set(fx, 1.75, 14.2);
+      group.add(finger, pile, mLamp);
+    });
+    // Marinada bağlı şık sahil yatı (her zaman canlı liman atmosferi!)
+    const guestCruiser = new THREE.Group();
+    const gHull = new THREE.Mesh(getShipHullGeo(2.5, 0.85, 8.2, 0.34, 1), getMat("#f8fafc", { rough: 0.2, metal: 0.22, shadow: false }));
+    const gStripe = new THREE.Mesh(getShipHullGeo(2.58, 0.22, 8.3, 0.34, 1), getMat("#0369a1", { rough: 0.24, shadow: false }));
+    gStripe.position.y = 0.24;
+    const gCab = box(1.85, 0.85, 3.4, "#f8fafc", { rough: 0.2, shadow: false });
+    gCab.position.set(0, 1.15, -0.3);
+    const gGlass = box(1.94, 0.42, 2.2, "#0b192c", { metal: 0.9, rough: 0.06, shadow: false });
+    gGlass.position.set(0, 1.25, 0.4);
+    guestCruiser.add(gHull, gStripe, gCab, gGlass);
+    guestCruiser.position.set(-58, 0.06, 8.5);
+    group.add(guestCruiser);
+
     if (hasYacht) {
-      const yachtHull = box(3.6, 1.3, 11.5, "#f8fafc", { rough: 0.18, metal: 0.25 });
-      yachtHull.position.set(-50, 0.7, 15.5);
-      yachtHull.rotation.y = Math.PI / 2;
-      const yachtDeck = box(3.0, 1.1, 6.8, "#e0f2fe", { emissive: "#38bdf8", emInt: 0.45, metal: 0.7 });
-      yachtDeck.position.set(-50, 1.75, 15.5);
-      yachtDeck.rotation.y = Math.PI / 2;
-      group.add(yachtHull, yachtDeck);
+      // 28m Patron Süper Yatı (Sivri Gövde, Panoramik Siyah Cam Salon, Flybridge & Jakuzi!)
+      const sy = new THREE.Group();
+      const yLower = new THREE.Mesh(getShipHullGeo(4.4, 0.72, 15.8, 0.34, 1), getMat("#0f172a", { rough: 0.26, metal: 0.3 }));
+      const yUpper = new THREE.Mesh(getShipHullGeo(4.65, 1.15, 16.6, 0.35, 1), getMat("#f8fafc", { rough: 0.16, metal: 0.28 }));
+      yUpper.position.y = 0.7;
+      yUpper.castShadow = true;
+      const ySalon = box(3.6, 1.25, 8.4, "#f8fafc", { rough: 0.18, metal: 0.24 });
+      ySalon.position.set(0, 2.35, -1.0);
+      const yGlass = box(3.74, 0.68, 6.8, "#0b192c", { metal: 0.92, rough: 0.05, shadow: false });
+      yGlass.position.set(0, 2.45, -0.4);
+      const yFly = box(3.1, 0.85, 5.2, "#f1f5f9", { rough: 0.2, shadow: false });
+      yFly.position.set(0, 3.35, -1.8);
+      const yFlyGlass = box(3.22, 0.36, 3.6, "#0b192c", { metal: 0.9, rough: 0.06, shadow: false });
+      yFlyGlass.position.set(0, 3.55, -1.0);
+      const yPool = box(1.8, 0.18, 1.6, "#22d3ee", { emissive: "#0ea5e9", emInt: 0.65, shadow: false });
+      yPool.position.set(0, 1.92, 4.4);
+      const yRadar = cyl(0.08, 0.12, 1.5, 6, "#e2e8f0", { shadow: false });
+      yRadar.position.set(0, 4.4, -2.0);
+      sy.add(yLower, yUpper, ySalon, yGlass, yFly, yFlyGlass, yPool, yRadar);
+      sy.position.set(-49.8, 0.06, 12.2);
+      sy.rotation.y = Math.PI * 0.15;
+      group.add(sy);
     }
 
     if (!pState.unlocked) {
       const tex = createSignTexture("⚓ LİMAN KUR (42.000₺)", "#0f172a", "#bae6fd", "#38bdf8");
-      const sMat = new THREE.MeshStandardMaterial({ map: tex, emissive: new THREE.Color("#ffffff"), emissiveMap: tex, emissiveIntensity: 0.6 });
+      const sMat = new THREE.MeshStandardMaterial({ map: tex, emissive: new THREE.Color("#ffffff"), emissiveMap: tex, emissiveIntensity: 0.55 });
       const brd = new THREE.Mesh(new THREE.BoxGeometry(15, 3.2, 0.45), sMat);
       brd.position.set(0, 4.2, -2);
       group.add(brd);
       return;
     }
 
-    // Gümrük & Liman Yönetim Binası
+    // 5) Modern Cam Cepheli Liman & Gümrük Yönetim Binası + Trafik Gözetleme Kulesi
     const bShort = window.MechanicsV23 ? window.MechanicsV23.getBrandShort(data) : "SON";
-    const hq = box(14, 4.6, 8.5, "#1e3a8a", { rough: 0.45 });
-    hq.position.set(-24, 3.3, -6);
-    addDetailedRoof(group, -24, 5.7, -6, 14.4, 8.8, "#0f172a", "#38bdf8", `${bShort} LİMAN`, "#0284c7");
-    group.add(hq);
+    const hq = box(15.2, 5.2, 9.0, "#1e293b", { rough: 0.38, metal: 0.25 });
+    hq.position.set(-25, 3.7, -6.5);
+    const hqGlass = box(15.4, 3.2, 9.2, "#0b192c", { metal: 0.88, rough: 0.08, shadow: false });
+    hqGlass.position.set(-25, 4.0, -6.5);
+    const hqBand = box(15.5, 0.48, 9.3, "#0284c7", { metal: 0.45, rough: 0.28, shadow: false });
+    hqBand.position.set(-25, 2.25, -6.5);
+    // Liman Kulesi (VTS Radar Kulesi)
+    const vtsShaft = box(3.2, 4.2, 3.2, "#cbd5e1", { rough: 0.35 });
+    vtsShaft.position.set(-30, 8.2, -6.5);
+    const vtsCab = box(4.2, 1.5, 4.2, "#0b192c", { metal: 0.9, rough: 0.06, shadow: false });
+    vtsCab.position.set(-30, 10.7, -6.5);
+    const vtsRoof = box(4.5, 0.26, 4.5, "#f1f5f9", { shadow: false });
+    vtsRoof.position.set(-30, 11.55, -6.5);
+    addDetailedRoof(group, -25, 6.35, -6.5, 15.4, 9.2, "#0f172a", "#38bdf8", `${bShort} LİMAN`, "#0369a1");
+    group.add(hq, hqGlass, hqBand, vtsShaft, vtsCab, vtsRoof);
 
-    // Rıhtım Konteyner İstifleri
-    const cols = ["#ef4444", "#2563eb", "#16a34a", "#f59e0b", "#06b6d4"];
-    for (let i = 0; i < 8; i++) {
-      const c = box(2.8, 1.5, 4.2, cols[i % cols.length], { metal: 0.3 });
-      c.position.set(-8 + (i % 4) * 4.2, 1.85 + Math.floor(i / 4) * 1.55, -6);
-      group.add(c);
+    // 6) Rıhtım Konteyner Sahası (Nervürlü Çelik Konteynerler — Tek InstancedMesh = 1 Draw Call!)
+    const yardMatKey = "port_yard_cont_v41";
+    if (!matCache[yardMatKey]) {
+      matCache[yardMatKey] = markCached(new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        bumpMap: createContainerBumpTexture(),
+        bumpScale: 0.08,
+        roughness: 0.46,
+        metalness: 0.32
+      }));
+    }
+    const yCols = [0xb91c1c, 0x1d4ed8, 0x15803d, 0xc2410c, 0x0f766e, 0x334155];
+    const yardSpecs = [];
+    for (let r = 0; r < 2; r++) {
+      for (let col = 0; col < 5; col++) {
+        const tiers = (col + r) % 3 === 0 ? 3 : 2;
+        for (let lv = 0; lv < tiers; lv++) {
+          yardSpecs.push([-10 + col * 4.4, 1.9 + lv * 1.52, -10.5 + r * 5.2]);
+        }
+      }
+    }
+    if (THREE.InstancedMesh) {
+      const yInst = new THREE.InstancedMesh(getBoxGeo(2.35, 1.46, 4.4), matCache[yardMatKey], yardSpecs.length);
+      yInst.castShadow = true;
+      yInst.receiveShadow = true;
+      const dObj = new THREE.Object3D();
+      const tmpC = new THREE.Color();
+      for (let i = 0; i < yardSpecs.length; i++) {
+        dObj.position.set(yardSpecs[i][0], yardSpecs[i][1], yardSpecs[i][2]);
+        dObj.updateMatrix();
+        yInst.setMatrixAt(i, dObj.matrix);
+        tmpC.setHex(yCols[(i * 5 + 2) % yCols.length]);
+        yInst.setColorAt(i, tmpC);
+      }
+      yInst.instanceMatrix.needsUpdate = true;
+      if (yInst.instanceColor) yInst.instanceColor.needsUpdate = true;
+      group.add(yInst);
     }
 
-    // Dev Konteyner Kıyı Vinçleri (Gantry Cranes — Geminin Üzerine Uzanır!)
+    // Yüksek Liman Projektör Direkleri
+    [-34, 28].forEach((px) => {
+      const pole = cyl(0.16, 0.24, 12.5, 6, "#cbd5e1", { metal: 0.65, shadow: false });
+      pole.position.set(px, 7.2, -13.5);
+      const lampBar = box(2.4, 0.42, 0.65, "#f8fafc", { emissive: "#fef08a", emInt: 1.2, shadow: false });
+      lampBar.position.set(px, 13.4, -13.2);
+      group.add(pole, lampBar);
+    });
+
+    // 7) Gerçekçi STS Dev Konteyner Kıyı Vinçleri (4 Ayaklı Portal + A-Çerçeve + Gergi Halatları + Operatör Kabini & Spreader!)
     const craneCount = Math.min(3, 1 + Math.floor((pState.craneLvl || 1) / 2));
-    [-12, 4, 20].slice(0, craneCount).forEach((cx) => {
-      const leg1 = box(0.75, 11.5, 0.75, "#f59e0b", { metal: 0.5 });
-      leg1.position.set(cx - 2.4, 6.6, 7.5);
-      const leg2 = box(0.75, 11.5, 0.75, "#f59e0b", { metal: 0.5 });
-      leg2.position.set(cx + 2.4, 6.6, 7.5);
-      const boom = box(1.4, 0.95, 19.5, "#dc2626", { metal: 0.45 });
-      boom.position.set(cx, 12.2, 13.5);
-      group.add(leg1, leg2, boom);
+    [-12, 5, 22].slice(0, craneCount).forEach((cx) => {
+      // 4 Çelik Portal Ayak (Rayların Üzerinde)
+      [
+        [cx - 2.6, 9.6], [cx + 2.6, 9.6],
+        [cx - 2.6, -2.5], [cx + 2.6, -2.5]
+      ].forEach(([lx, lz]) => {
+        const leg = box(0.68, 12.6, 0.68, "#dc2626", { metal: 0.48, rough: 0.36 });
+        leg.position.set(lx, 7.4, lz);
+        const bogie = box(1.3, 0.6, 1.1, "#1e293b", { metal: 0.6, shadow: false });
+        bogie.position.set(lx, 1.48, lz);
+        group.add(leg, bogie);
+      });
+      // Portal Yatay Kirişleri + Üst Makine Odası
+      const portalFront = box(5.8, 0.72, 0.72, "#f8fafc", { metal: 0.4, shadow: false });
+      portalFront.position.set(cx, 13.4, 9.6);
+      const portalBack = box(5.8, 0.72, 0.72, "#f8fafc", { metal: 0.4, shadow: false });
+      portalBack.position.set(cx, 13.4, -2.5);
+      const machineHouse = box(4.6, 2.2, 5.2, "#f8fafc", { rough: 0.3 });
+      machineHouse.position.set(cx, 14.8, 3.6);
+      const apex = box(4.8, 0.75, 0.8, "#dc2626", { metal: 0.45, shadow: false });
+      apex.position.set(cx, 18.8, 6.2);
+      // A-Çerçeve Kule Dikmeleri
+      [-2.1, 2.1].forEach((ax) => {
+        const mast = box(0.45, 5.6, 0.45, "#dc2626", { metal: 0.45, shadow: false });
+        mast.position.set(cx + ax, 16.0, 6.2);
+        group.add(mast);
+      });
+      // Deniz Üzerine Uzanan Uzun Kırmızı-Beyaz Bom + Askılı Operatör Kabini & Sarı Spreader
+      const boom = box(1.55, 0.92, 26.0, "#dc2626", { metal: 0.46, rough: 0.34 });
+      boom.position.set(cx, 13.45, 11.5);
+      const boomStripe = box(1.62, 0.34, 25.8, "#f8fafc", { shadow: false });
+      boomStripe.position.set(cx, 13.45, 11.5);
+      // Çapraz Gergi Halatları
+      const stayF = box(0.14, 0.14, 15.8, "#cbd5e1", { metal: 0.8, shadow: false });
+      stayF.position.set(cx, 16.2, 13.6);
+      stayF.rotation.x = 0.36;
+      const stayB = box(0.14, 0.14, 10.6, "#cbd5e1", { metal: 0.8, shadow: false });
+      stayB.position.set(cx, 16.2, 1.4);
+      stayB.rotation.x = -0.54;
+      const trolleyCab = box(1.4, 1.15, 1.8, "#0b192c", { metal: 0.8, rough: 0.1, shadow: false });
+      trolleyCab.position.set(cx, 12.2, 17.5);
+      const cable1 = cyl(0.05, 0.05, 4.2, 4, "#94a3b8", { shadow: false });
+      cable1.position.set(cx - 0.5, 9.8, 17.5);
+      const cable2 = cyl(0.05, 0.05, 4.2, 4, "#94a3b8", { shadow: false });
+      cable2.position.set(cx + 0.5, 9.8, 17.5);
+      const spreader = box(2.6, 0.42, 4.2, "#eab308", { metal: 0.4, shadow: false });
+      spreader.position.set(cx, 7.6, 17.5);
+      group.add(portalFront, portalBack, machineHouse, apex, boom, boomStripe, stayF, stayB, trolleyCab, cable1, cable2, spreader);
     });
   }
 
@@ -6341,19 +6832,25 @@ window.Engine3D = (function () {
 
     if (s38 && s38.pilotState && s38.pilotState.mode === "boat") {
       if (!pilotBoatMesh) {
+        // v41.0 — Lüks Sivri Pruvalı Sürat & Balıkçı Teknesi (-Z Pruva, +Z Kıç)
         pilotBoatMesh = new THREE.Group();
-        const hull = new THREE.Mesh(getBoxGeo(3.6, 1.35, 8.8), getMat("#f8fafc", { rough: 0.25 }));
-        hull.position.set(0, 0.55, 0);
-        pilotBoatMesh.add(hull);
-        const stripe = new THREE.Mesh(getBoxGeo(3.72, 0.35, 8.9), getMat("#0284c7", { emissive: "#38bdf8", emInt: 0.35 }));
-        stripe.position.set(0, 0.85, 0);
-        pilotBoatMesh.add(stripe);
-        const cabin = new THREE.Mesh(getBoxGeo(2.6, 1.6, 3.8), getMat("#0f172a", { rough: 0.2 }));
+        const bLower = new THREE.Mesh(getShipHullGeo(3.4, 0.55, 9.2, 0.35, -1), getMat("#0f172a", { rough: 0.28, metal: 0.25 }));
+        const bUpper = new THREE.Mesh(getShipHullGeo(3.6, 0.85, 9.6, 0.35, -1), getMat("#f8fafc", { rough: 0.16, metal: 0.28 }));
+        bUpper.position.y = 0.52;
+        bUpper.castShadow = true;
+        const stripe = new THREE.Mesh(getShipHullGeo(3.68, 0.24, 9.7, 0.35, -1), getMat("#0284c7", { rough: 0.24, shadow: false }));
+        stripe.position.y = 0.72;
+        const teak = box(2.5, 0.14, 3.6, "#92400e", { rough: 0.72, shadow: false });
+        teak.position.set(0, 1.38, 2.2);
+        const cabin = box(2.5, 1.15, 3.5, "#f8fafc", { rough: 0.18, metal: 0.22 });
         cabin.position.set(0, 1.85, -0.4);
-        pilotBoatMesh.add(cabin);
-        const wake = new THREE.Mesh(getBoxGeo(3.2, 0.1, 4.6), getMat("#e0f2fe", { emissive: "#bae6fd", emInt: 0.65, op: 0.7 }));
-        wake.position.set(0, 0.08, 6.2);
-        pilotBoatMesh.add(wake);
+        const windshield = box(2.62, 0.58, 2.4, "#0b192c", { metal: 0.92, rough: 0.05, shadow: false });
+        windshield.position.set(0, 2.02, -0.8);
+        const arch = box(2.65, 0.18, 0.45, "#e2e8f0", { metal: 0.65, shadow: false });
+        arch.position.set(0, 2.75, 0.9);
+        const wake = createShipWakeMesh(3.4, 7.6, -1);
+        wake.position.set(0, 0.05, 8.2);
+        pilotBoatMesh.add(bLower, bUpper, stripe, teak, cabin, windshield, arch, wake);
         scene.add(pilotBoatMesh);
       }
       pilotBoatMesh.visible = true;
@@ -7644,14 +8141,6 @@ window.Engine3D = (function () {
       if (r39.floats) {
         for (let fi = 0; fi < r39.floats.length; fi++) floats.push(r39.floats[fi]);
       }
-      if (window.RealismV39.updateProximitySpeech) {
-        window.RealismV39.updateProximitySpeech(
-          dt,
-          { camZoom, streetModeOn, lookX: curLookAt.x, lookZ: curLookAt.z },
-          charList,
-          data
-        );
-      }
     }
 
     // v27.0 + v34.0 + v35.1 SIFIR TAHSİSLİ ŞEKİL BAZLI ARAÇ HAVUZU (Kavşak Göbeklerinden Kavisli Dönüş Dahil!)
@@ -7944,61 +8433,6 @@ window.Engine3D = (function () {
           overlayCtx.beginPath();
           overlayCtx.arc(hSc.x, hSc.y, 18 + prog * 56, 0, Math.PI * 2);
           overlayCtx.stroke();
-        }
-      }
-
-      // v39.0 — YAKLAŞINCA TÜRKÇE KONUŞAN KARAKTER BALONU (💬)
-      if (window.RealismV39 && window.RealismV39.getActiveSpeechBubble) {
-        const sb = window.RealismV39.getActiveSpeechBubble();
-        if (sb && sb.text) {
-          const sSc = worldPosToScreen(sb.wx, 3.8, sb.wz, cw, ch);
-          if (sSc.visible && sSc.x > -20 && sSc.x < cw + 20 && sSc.y > 26 && sSc.y < ch - 20) {
-            const fullTxt = `${sb.speaker ? `${sb.speaker}: ` : ""}"${sb.text}"`;
-            overlayCtx.font = "800 10.8px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
-            const maxW = Math.min(cw - 24, 240);
-            const words = fullTxt.split(" ");
-            const lines = [];
-            let curLine = "";
-            for (let wi = 0; wi < words.length; wi++) {
-              const test = curLine ? `${curLine} ${words[wi]}` : words[wi];
-              if (overlayCtx.measureText(test).width > maxW - 18 && curLine) {
-                lines.push(curLine);
-                curLine = words[wi];
-              } else {
-                curLine = test;
-              }
-            }
-            if (curLine) lines.push(curLine);
-            const lineH = 14;
-            let bw = 80;
-            for (let li = 0; li < lines.length; li++) {
-              bw = Math.max(bw, overlayCtx.measureText(lines[li]).width + 18);
-            }
-            bw = Math.min(maxW, bw);
-            const bh = lines.length * lineH + 10;
-            const bx = Math.max(bw / 2 + 8, Math.min(cw - bw / 2 - 8, sSc.x));
-            const by = Math.max(bh + 14, sSc.y - 12);
-            overlayCtx.globalAlpha = Math.min(1, sb.life * 1.6);
-            overlayCtx.fillStyle = "rgba(255, 251, 235, 0.96)";
-            overlayCtx.strokeStyle = "#f59e0b";
-            overlayCtx.lineWidth = 2;
-            overlayCtx.beginPath();
-            overlayCtx.roundRect(bx - bw / 2, by - bh, bw, bh, 11);
-            overlayCtx.fill();
-            overlayCtx.stroke();
-            overlayCtx.beginPath();
-            overlayCtx.moveTo(bx - 5, by);
-            overlayCtx.lineTo(bx + 5, by);
-            overlayCtx.lineTo(bx, by + 7);
-            overlayCtx.closePath();
-            overlayCtx.fill();
-            overlayCtx.fillStyle = "#0f172a";
-            overlayCtx.textAlign = "center";
-            for (let li = 0; li < lines.length; li++) {
-              overlayCtx.fillText(lines[li], bx, by - bh + 15 + li * lineH);
-            }
-            overlayCtx.globalAlpha = 1;
-          }
         }
       }
 

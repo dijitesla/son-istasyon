@@ -1,15 +1,10 @@
-// Şehir Patronu v39.0 — Gerçekçilik, Canlı Rekabet, Bakım, Kariyer & Türkçe Sesli Konuşma Motoru:
+// Şehir Patronu v39.0/v41.0 — Gerçekçilik, Canlı Rekabet, Bakım, Kariyer & Patron Teklifleri Motoru:
 // 1) ⚔️ Canlı 3D Rakip Benzinlik (Kaya Petrol — 6. Arazi, araçlar girer/çıkar, fiyat savaşı!)
-// 2) 🗣️ Yaklaşınca Türkçe Konuşan Karakterler (tr-TR yerleşik ses + 3D konuşma balonu — 0 MB)
-// 3) 🛠️ Gerçekçi Ekipman & Pompa Kondisyonu (%100 -> %40 aşınma & 1 dokunuşla Teknik Bakım)
-// 4) 🎯 6 Adımlı Kariyer Hedef Zinciri & 🎁 7 Günlük Giriş Ödülü Serisi
-// 5) 📞 Gerçekçi Patron Telefon Teklifleri (Ucuz Mazot, İkram Kampanyası, Maliye Ödülü)
+// 2) 🛠️ Gerçekçi Ekipman & Pompa Kondisyonu (%100 -> %40 aşınma & 1 dokunuşla Teknik Bakım)
+// 3) 🎯 6 Adımlı Kariyer Hedef Zinciri & 🎁 7 Günlük Giriş Ödülü Serisi
+// 4) 📞 Gerçekçi Patron Telefon Teklifleri (Ucuz Mazot, İkram Kampanyası, Maliye Ödülü)
 
 window.RealismV39 = (function () {
-  const VOICE_STORAGE_KEY = "sehir_patronu_voice_on";
-  let voiceEnabled =
-    typeof localStorage !== "undefined" ? localStorage.getItem(VOICE_STORAGE_KEY) !== "0" : true;
-
   // 1) KAYA PETROL (6. ARAZİ: ox = -112, oz = +36 — İSTASYONUN TAM KARŞISI)
   const RIVAL_OX = -112;
   const RIVAL_OZ = 36;
@@ -31,10 +26,7 @@ window.RealismV39 = (function () {
   ];
   const rivalFloats = [];
 
-  // 2) YAKINLIK KONUŞMASI & TEKLİFLER
-  let speechCooldown = 2.5;
-  let activeSpeech = null;
-  let trVoiceCache = null;
+  // 2) CANLI PATRON TEKLİFLERİ
   let offerCooldown = 84;
   let activeOffer = null;
 
@@ -208,148 +200,7 @@ window.RealismV39 = (function () {
     return !(st6 && st6.owned);
   }
 
-  // =========================================================================
-  // YERLEŞİK TÜRKÇE SESLİ KONUŞMA MOTORU (0 MB, SIFIR KASMA!)
-  // =========================================================================
-  function pickTurkishVoice() {
-    if (typeof window === "undefined" || !window.speechSynthesis) return null;
-    if (trVoiceCache) return trVoiceCache;
-    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-    trVoiceCache =
-      voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("tr")) ||
-      voices.find((v) => v.name && /turk|türk/i.test(v.name)) ||
-      null;
-    return trVoiceCache;
-  }
-
-  function speakTurkish(text, pitch = 1.0) {
-    if (!voiceEnabled) return;
-    if (typeof window === "undefined" || !window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") return;
-    const muteBtn = document.getElementById("muteBtn");
-    if (muteBtn && muteBtn.textContent && muteBtn.textContent.includes("Kapalı")) return;
-    try {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = "tr-TR";
-      const v = pickTurkishVoice();
-      if (v) u.voice = v;
-      u.rate = 1.04;
-      u.pitch = pitch;
-      u.volume = 0.72;
-      window.speechSynthesis.speak(u);
-    } catch (_) {}
-  }
-
-  function setVoiceEnabled(on) {
-    voiceEnabled = !!on;
-    try { localStorage.setItem(VOICE_STORAGE_KEY, voiceEnabled ? "1" : "0"); } catch (_) {}
-    if (!voiceEnabled && typeof window !== "undefined" && window.speechSynthesis) {
-      try { window.speechSynthesis.cancel(); } catch (_) {}
-    }
-    return voiceEnabled;
-  }
-
-  function isVoiceEnabled() {
-    return voiceEnabled;
-  }
-
-  function pickContextualLine(speakerRole, data) {
-    const v39 = ensureV39(data) || { equipHealth: 100 };
-    const M23 = window.MechanicsV23;
-    const fp = M23 && M23.getFuelPricingInfo ? M23.getFuelPricingInfo(data) : null;
-    const isRain = !!(data && data.empire && data.empire.v28 && data.empire.v28.weatherKey === "rain");
-    const mayorElected = !!(data && data.empire && data.empire.v28 && data.empire.v28.mayor && data.empire.v28.mayor.elected);
-
-    if (speakerRole === "rival") {
-      if (fp && fp.diffVsRival >= 1.0) return "Müşteriler karşı istasyona kaçıyor, fiyat kırmam lazım!";
-      if (rivalDiscountTimer > 0) return "Kaya Petrol'de büyük indirim var, herkes buraya geliyor!";
-      return "Bu bulvarın en eski istasyonu biziz, işler tıkırında.";
-    }
-    if (speakerRole === "staff") {
-      if (v39.equipHealth < 60) return "Patron, pompaların bakım vakti geldi, biraz yavaşladı!";
-      const lines = [
-        "Hoş geldin patron, pompalar tıkır tıkır çalışıyor!",
-        "Müşteriler hizmetimizden çok memnun patron.",
-        "Vardiya düzeni tam, her şey kontrol altında!"
-      ];
-      return lines[Math.floor(Math.random() * lines.length)];
-    }
-
-    const pool = [];
-    if (v39.equipHealth < 58) {
-      pool.push("Pompa biraz yavaş basıyor sanki, bakım mı lazım?");
-    }
-    if (fp && fp.diffVsRival >= 0.8) {
-      pool.push("Burada mazot çok uygun, karşıdan buraya geldim!");
-      pool.push("Abi depoyu fulle, bu fiyata kaçmaz!");
-    } else if (fp && fp.diffVsRival <= -1.8) {
-      pool.push("Yakıt burada biraz pahalı olmuş, yarım depo koy yeter.");
-      pool.push("Karşıdaki Kaya Petrol daha ucuzdu ama burası tertemiz.");
-    } else {
-      pool.push("Selam abi, depoyu fulleyelim yol uzun.");
-      pool.push("İstasyon pırıl pırıl olmuş, elinize sağlık!");
-    }
-    if (mayorElected) {
-      pool.push("Başkanım şehir sayenizde bambaşka oldu, teşekkürler!");
-    } else {
-      pool.push("Bu şehre iş bilen yeni bir belediye başkanı şart!");
-    }
-    if (isRain) {
-      pool.push("Karadeniz yağmuru bastırdı, sıcak bir çay iyi gider.");
-    }
-    return pool[Math.floor(Math.random() * pool.length)];
-  }
-
-  function triggerSpeechAt(wx, wz, speakerName, role, data) {
-    const line = pickContextualLine(role, data);
-    activeSpeech = { speaker: speakerName, text: line, wx, wz, life: 4.8 };
-    speechCooldown = 8.5;
-    speakTurkish(line, role === "rival" ? 0.92 : 1.03);
-  }
-
-  function updateProximitySpeech(dt, camState, allChars, data) {
-    if (activeSpeech) {
-      activeSpeech.life -= dt;
-      if (activeSpeech.life <= 0) activeSpeech = null;
-    }
-    if (speechCooldown > 0) {
-      speechCooldown -= dt;
-      return;
-    }
-    if (!camState || (!camState.streetModeOn && camState.camZoom > 0.96)) return;
-    if (document.querySelector(".overlay-modal:not(.hidden)")) return;
-
-    let best = null;
-    let bestD2 = 26 * 26;
-    const lx = camState.lookX;
-    const lz = camState.lookZ;
-
-    for (let i = 0; i < cityWalkers.length; i++) {
-      const w = cityWalkers[i];
-      if (w.role === "rival" && !isRivalStationActive(data)) continue;
-      const dx = w.wx - lx;
-      const dz = w.wz - lz;
-      const d2 = dx * dx + dz * dz;
-      if (d2 < bestD2) {
-        bestD2 = d2;
-        best = { wx: w.wx, wz: w.wz, name: w.name, role: w.role };
-      }
-    }
-    if (allChars && allChars.length > 0) {
-      for (let i = 0; i < allChars.length; i++) {
-        const c = allChars[i];
-        if (c.isDog) continue;
-        const dx = c.wx - lx;
-        const dz = c.wz - lz;
-        const d2 = dx * dx + dz * dz;
-        if (d2 < bestD2) {
-          bestD2 = d2;
-          best = { wx: c.wx, wz: c.wz, name: c.name || "Ekip", role: c.role || "staff" };
-        }
-      }
-    }
-    if (best) triggerSpeechAt(best.wx, best.wz, best.name, best.role, data);
-  }
+  // (Karakter sesli konuşma ve konuşma balonları kullanıcı isteğiyle v41.0'da kaldırıldı.)
 
   // =========================================================================
   // CANLI RAKİP + GERÇEKÇİ EKİPMAN AŞINMASI + TELEFON TEKLİFLERİ
@@ -667,12 +518,7 @@ window.RealismV39 = (function () {
     canClaimDailyReward,
     getClaimableCount,
     updateV39,
-    updateProximitySpeech,
-    triggerSpeechAt,
-    getActiveSpeechBubble: () => activeSpeech,
     get3DEntities,
-    renderCareerModal,
-    setVoiceEnabled,
-    isVoiceEnabled
+    renderCareerModal
   };
 })();

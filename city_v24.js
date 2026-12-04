@@ -98,7 +98,7 @@ window.CityV24 = (function () {
 
   // Canlı 60 FPS Değişkenler
   let currentDistrictTab = "mansion"; // "mansion" | "club" | "taxi" | "port"
-  let radarCollapsed = false;
+  let radarCollapsed = true;
   let radarBound = false;
 
   // 1) Canlı Şehir Taksi & Dolmuş Araçları (3D Bulvarda Gezer!)
@@ -544,11 +544,13 @@ window.CityV24 = (function () {
     const canvas = document.getElementById("miniRadarCanvas");
 
     if (toggleBtn && boxEl) {
+      boxEl.classList.toggle("collapsed", radarCollapsed);
+      toggleBtn.textContent = radarCollapsed ? "🗺️" : "✕";
       toggleBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         radarCollapsed = !radarCollapsed;
         boxEl.classList.toggle("collapsed", radarCollapsed);
-        toggleBtn.textContent = radarCollapsed ? "🗺️ Harita" : "➖";
+        toggleBtn.textContent = radarCollapsed ? "🗺️" : "✕";
       });
     }
 

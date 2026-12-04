@@ -852,12 +852,14 @@
 
     el.personalCashTop.textContent = formatCompactMoney(data.empire.personalCash || 0);
 
-    // 10 Arazi Kaydırmalı Şerit Güncellemesi (Tek Dokunuşlu Geçiş!)
+    // 10 Arazi Kaydırmalı Şerit Güncellemesi (v41.0 — Sahip olunanlar + sıradaki 2 kilitli arsa görünür; tümü 🗺️'de!)
     if (el.landRibbonTrack) {
+      let lockedExtraShown = 0;
       el.landRibbonTrack.querySelectorAll(".land-chip").forEach((chip) => {
         const lid = chip.dataset.land;
         const isActive = activeLand === lid;
         chip.classList.toggle("active", isActive);
+        chip.classList.remove("chip-far-locked");
         if (lid === "mansion") {
           const hasHome = !!(data.empire.properties && (data.empire.properties.villa || data.empire.properties.residence || data.empire.properties.city2p1 || data.empire.properties.studio));
           chip.classList.toggle("owned", hasHome);
@@ -901,6 +903,10 @@
           chip.classList.toggle("owned", !!st.owned);
           chip.classList.toggle("locked", !st.owned);
           chip.textContent = !st.owned ? `${isRival ? "⚔️" : "🔒"} ${num}` : pDef ? `${pDef.emoji} ${num}` : `🏗️ ${num}`;
+          if (!st.owned && !isActive) {
+            lockedExtraShown++;
+            if (lockedExtraShown > 2) chip.classList.add("chip-far-locked");
+          }
         }
       });
 
@@ -3841,12 +3847,10 @@
     const fpNow = M23 && M23.getFuelPricingInfo ? M23.getFuelPricingInfo(data) : null;
     const fuelQuickBar = fpNow
       ? `
-        <button id="upQuickFuelPriceBtn" class="fuel-price-quickbar" type="button">
-          <div class="fpq-left">
-            <strong>⛽ Pompa Fiyatın: ${fpNow.myDiesel.toFixed(2).replace(".", ",")} ₺/L</strong>
-            <small>Maliyet: ${fpNow.wholesaleCost.toFixed(2).replace(".", ",")}₺ • Kaya Petrol: ${fpNow.rivalDiesel.toFixed(2).replace(".", ",")}₺</small>
-          </div>
-          <span class="fpq-cta">Ayarla ➔</span>
+        <button id="upQuickFuelPriceBtn" class="up-quick-chip" type="button">
+          <span class="uqc-lbl">⛽ Pompa Fiyatı</span>
+          <strong>${fpNow.myDiesel.toFixed(2).replace(".", ",")} ₺/L</strong>
+          <small>Ayarla ➔</small>
         </button>
       `
       : "";
@@ -3854,18 +3858,18 @@
     const v39Now = R39 && R39.ensureV39 ? R39.ensureV39(data) : null;
     const eqHealth = v39Now ? Math.round(v39Now.equipHealth) : 100;
     const maintCost = R39 ? R39.getMaintenanceCost(data) : 0;
-    const eqCol = eqHealth >= 70 ? "#4ade80" : eqHealth >= 55 ? "#facc15" : "#f87171";
+    const eqCol = eqHealth >= 70 ? "#6ee7b7" : eqHealth >= 55 ? "#e7cfa0" : "#e06c75";
     const maintQuickBar = v39Now
       ? `
-        <button id="upQuickMaintBtn" class="maint-quickbar" type="button" ${maintCost <= 0 ? "disabled" : ""}>
-          <div class="fpq-left">
-            <strong style="color:${eqCol};">🛠️ Ekipman &amp; Pompa Kondisyonu: %${eqHealth}</strong>
-            <small>${maintCost > 0 ? "Bakım yapınca hız %100'e çıkar ve +2 İtibar kazanırsın" : "Tüm pompalar ve cihazlar kusursuz çalışıyor ✓"}</small>
-          </div>
-          <span class="fpq-cta" style="background:${maintCost > 0 ? "#16a34a" : "#334155"};">${maintCost > 0 ? `Bakım (${maintCost}₺)` : "Tam ✓"}</span>
+        <button id="upQuickMaintBtn" class="up-quick-chip" type="button" ${maintCost <= 0 ? "disabled" : ""}>
+          <span class="uqc-lbl">🛠️ Kondisyon</span>
+          <strong style="color:${eqCol};">%${eqHealth}</strong>
+          <small>${maintCost > 0 ? `Bakım (${maintCost}₺)` : "Sorunsuz ✓"}</small>
         </button>
       `
       : "";
+
+    const quickPairHtml = fuelQuickBar || maintQuickBar ? `<div class="up-quick-pair">${fuelQuickBar}${maintQuickBar}</div>` : "";
 
     const kpiHtml = `
       <div class="shop-kpi-strip">
@@ -3875,15 +3879,14 @@
         </div>
         <div class="shop-kpi-pill">
           <span>✅ AÇIK TESİS</span>
-          <strong style="color:#4ade80;">${unlockedCnt}/${items.length}</strong>
+          <strong style="color:#6ee7b7;">${unlockedCnt}/${items.length}</strong>
         </div>
         <div class="shop-kpi-pill">
           <span>🛒 ALINABİLİR</span>
-          <strong style="color:${readyCnt > 0 ? "#4ade80" : "#94a3b8"};">${readyCnt} Hazır</strong>
+          <strong style="color:${readyCnt > 0 ? "#6ee7b7" : "#94a3b8"};">${readyCnt} Hazır</strong>
         </div>
       </div>
-      ${fuelQuickBar}
-      ${maintQuickBar}
+      ${quickPairHtml}
       <div class="pill-tabs-scroll" id="upCatTabs">
         <button class="pill-tab ${activeUpgradeCat === "recommended" ? "active" : ""}" data-ucat="recommended">⭐ Önerilen${readyCnt > 0 ? ` (${readyCnt})` : ""}</button>
         <button class="pill-tab ${activeUpgradeCat === "fuel" ? "active" : ""}" data-ucat="fuel">⛽ Yakıt</button>
@@ -4465,21 +4468,8 @@
     });
   }
 
-  // v39.0 — 🗣️ Türkçe Konuşma, ⚡ Mobil Akıcılık Modu & 🎯 Kariyer/Günlük Ödüller
-  const voiceToggleBtn = document.getElementById("voiceToggleBtn");
+  // v39.0/v41.0 — ⚡ Mobil Akıcılık Modu & 🎯 Kariyer/Günlük Ödüller
   const perfModeBtn = document.getElementById("perfModeBtn");
-  if (voiceToggleBtn && R39) {
-    const syncVoiceLbl = () => {
-      voiceToggleBtn.textContent = R39.isVoiceEnabled() ? "🗣️ Sesli: Açık" : "🔇 Sesli: Kapalı";
-    };
-    syncVoiceLbl();
-    voiceToggleBtn.addEventListener("click", () => {
-      sfx.tap();
-      const on = R39.setVoiceEnabled(!R39.isVoiceEnabled());
-      syncVoiceLbl();
-      showToast(on ? "🗣️ Karakter Türkçe sesli konuşması açıldı!" : "🔇 Karakter sesli konuşması kapatıldı.");
-    });
-  }
   if (perfModeBtn && E3D && E3D.getPerformanceMode) {
     const syncPerfLbl = () => {
       perfModeBtn.textContent = E3D.getPerformanceMode() === "smooth" ? "⚡ Grafik: Akıcı" : "✨ Grafik: Yüksek";
@@ -4510,6 +4500,24 @@
       careerModal.classList.add("hidden");
     });
   }
+
+  // v41.0 — Kritik olmayan pencerelerde dış alana dokununca (mobil + masaüstü) zahmetsizce kapat
+  const LOCKED_MODAL_IDS = new Set(["storyModal", "storyResultModal", "payChoiceModal", "dayReportModal"]);
+  document.querySelectorAll(".overlay-modal").forEach((modalEl) => {
+    if (LOCKED_MODAL_IDS.has(modalEl.id)) return;
+    modalEl.addEventListener("click", (ev) => {
+      if (ev.target === modalEl) {
+        sfx.tap();
+        modalEl.classList.add("hidden");
+      }
+    });
+  });
+  document.body.addEventListener("click", (ev) => {
+    if (ev.target !== document.body) return;
+    document.querySelectorAll(".overlay-modal:not(.hidden)").forEach((m) => {
+      if (!LOCKED_MODAL_IDS.has(m.id)) m.classList.add("hidden");
+    });
+  });
 
   if (el.openLandsDirBtn) {
     el.openLandsDirBtn.addEventListener("click", () => {

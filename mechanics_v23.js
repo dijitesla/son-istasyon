@@ -357,7 +357,7 @@ window.MechanicsV23 = (function () {
   function applyBrandThemeToDOM(data) {
     const v23 = ensureV23(data);
     const theme = getNeonTheme(data);
-    document.documentElement.style.setProperty("--amber", theme.hex);
+    document.documentElement.style.setProperty("--brand-accent", theme.hex);
     document.documentElement.style.setProperty("--brand-glow", theme.glow);
 
     const splashLogo = document.querySelector(".splash-logo");
