@@ -272,7 +272,7 @@ html, body {
   transform: scale(1.03);
 }
 
-/* HARİTA ÜSTÜ YÜZEN ROZETLER & SAĞ AKSİYON MENÜSÜ (FAB STACK) */
+/* HARİTA ÜSTÜ YÜZEN ROZETLER & SAĞ AKSİYON MENÜSÜ (FAB STACK — v40.0 Cam HUD Okunurluk Cilası) */
 .floating-effect-pill {
   position: absolute;
   top: 8px;
@@ -283,19 +283,20 @@ html, body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  background: rgba(15, 23, 42, 0.88);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1.5px solid rgba(250, 204, 21, 0.65);
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.88), rgba(7, 12, 24, 0.84));
+  backdrop-filter: blur(8px) saturate(1.15);
+  -webkit-backdrop-filter: blur(8px) saturate(1.15);
+  border: 1.5px solid rgba(250, 204, 21, 0.68);
   border-radius: 999px;
   padding: 4px 10px;
   font-size: 10.5px;
   font-weight: 900;
   color: #fef08a;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
   z-index: 18;
   pointer-events: auto;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 0 1px rgba(0, 0, 0, 0.25);
 }
 .floating-effect-pill.danger {
   background: rgba(127, 29, 29, 0.92);
@@ -319,10 +320,10 @@ html, body {
   width: 42px;
   padding: 4px 2px 3px;
   border-radius: 11px;
-  background: rgba(11, 18, 34, 0.84);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1.5px solid rgba(148, 163, 184, 0.35);
+  background: linear-gradient(180deg, rgba(16, 24, 43, 0.88), rgba(7, 12, 24, 0.84));
+  backdrop-filter: blur(8px) saturate(1.15);
+  -webkit-backdrop-filter: blur(8px) saturate(1.15);
+  border: 1.5px solid rgba(148, 163, 184, 0.42);
   color: #f8fafc;
   display: flex;
   flex-direction: column;
@@ -330,12 +331,12 @@ html, body {
   justify-content: center;
   gap: 1.5px;
   cursor: pointer;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.25);
   transition: transform 0.12s ease, border-color 0.15s ease;
 }
 .fab-btn:active { transform: scale(0.92); }
 .fab-btn .fab-ico { font-size: 16px; line-height: 1; }
-.fab-btn .fab-lbl { font-size: 8px; font-weight: 900; letter-spacing: 0.1px; color: #e2e8f0; }
+.fab-btn .fab-lbl { font-size: 8px; font-weight: 900; letter-spacing: 0.1px; color: #f1f5f9; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65); }
 
 .fab-btn.fab-purple { border-color: rgba(192, 132, 252, 0.88); }
 .fab-btn.fab-blue { border-color: rgba(14, 165, 233, 0.85); }
@@ -822,10 +823,10 @@ html, body {
   width: 31px;
   height: 31px;
   border-radius: 10px;
-  background: rgba(11, 18, 34, 0.82);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1.5px solid rgba(148, 163, 184, 0.4);
+  background: linear-gradient(180deg, rgba(16, 24, 43, 0.88), rgba(7, 12, 24, 0.84));
+  backdrop-filter: blur(8px) saturate(1.15);
+  -webkit-backdrop-filter: blur(8px) saturate(1.15);
+  border: 1.5px solid rgba(148, 163, 184, 0.44);
   color: #f8fafc;
   font-size: 12.5px;
   font-weight: 900;
@@ -833,7 +834,7 @@ html, body {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 0 1px rgba(0, 0, 0, 0.24);
 }
 .cam-ctrl-btn:active { transform: scale(0.92); }
 
@@ -2034,17 +2035,23 @@ html, body {
   position: absolute;
   top: 7px;
   left: 7px;
-  background: rgba(9, 14, 28, 0.88);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  background: linear-gradient(180deg, rgba(12, 20, 38, 0.9), rgba(7, 11, 22, 0.88));
+  backdrop-filter: blur(8px) saturate(1.15);
+  -webkit-backdrop-filter: blur(8px) saturate(1.15);
+  border: 1.5px solid rgba(56, 189, 248, 0.6);
   border-radius: 11px;
   padding: 4px;
   z-index: 17;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 0 0 1px rgba(0, 0, 0, 0.26);
   display: flex;
   flex-direction: column;
   gap: 3px;
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .fab-btn, .cam-ctrl-btn, .mini-radar-box, .floating-effect-pill, .floating-hint-pill {
+    background: rgba(9, 14, 28, 0.94);
+  }
 }
 
 .mini-radar-head {

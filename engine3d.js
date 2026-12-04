@@ -219,9 +219,9 @@ window.Engine3D = (function () {
     const list = grp.userData.spControllers;
     for (let i = 0; i < list.length; i++) {
       const m = list[i];
-      if (m && m.userData && typeof m.userData.update === "function") {
-        m.userData.update(dt, nowSec, isNight);
-      }
+      if (!m || !m.userData || typeof m.userData.update !== "function") continue;
+      if (!m.userData.hasAnims && m.userData.isNight === isNight) continue;
+      m.userData.update(dt, nowSec, isNight);
     }
   }
 
@@ -240,24 +240,98 @@ window.Engine3D = (function () {
     (isTouchMobile ? "smooth" : "high");
   let shadowFrameTick = 0;
 
-  // Sıfır tahsisli hesaplama nesneleri + 3B Atmosfer Kubbesi / Güneş / Ay (init() içinde oluşturulur!)
+  // Sıfır tahsisli hesaplama nesneleri + 3B Atmosfer Kubbesi / IBL Çevre Haritası / Güneş & Ay
   let _tmpSkyCol = null;
   let _tmpUpVec = null;
   let _tmpP1 = null;
   let _tmpP2 = null;
+  let _projVec = null;
   let skyDomeMesh = null;
   let skyDomeCanvas = null;
   let skyDomeTex = null;
   let lastSkyGradBucket = -1;
+  let envDayTex = null;
+  let envSunsetTex = null;
+  let envNightTex = null;
+  let activeEnvKey = "";
   let sunDiscMesh = null;
   let moonDiscMesh = null;
   let totemCanvasRef = null;
   let totemTexRef = null;
   let lastTotemSig = "";
+  let sigTickCounter = 0;
+  const textWidthCache = new Map();
+
+  function buildProceduralEnvMap(pmrem, stops, sunSpot) {
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 128;
+    const g = c.getContext("2d");
+    const grad = g.createLinearGradient(0, 0, 0, 128);
+    for (let i = 0; i < stops.length; i++) grad.addColorStop(stops[i][0], stops[i][1]);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 256, 128);
+    if (sunSpot) {
+      const sg = g.createRadialGradient(sunSpot.x, sunSpot.y, 2, sunSpot.x, sunSpot.y, sunSpot.r);
+      sg.addColorStop(0, sunSpot.col0);
+      sg.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = sg;
+      g.fillRect(0, 0, 256, 128);
+    }
+    const eqTex = new THREE.CanvasTexture(c);
+    eqTex.mapping = THREE.EquirectangularReflectionMapping;
+    if (THREE.sRGBEncoding) eqTex.encoding = THREE.sRGBEncoding;
+    const envRT = pmrem.fromEquirectangular(eqTex);
+    eqTex.dispose();
+    return markCached(envRT.texture);
+  }
+
+  function createLinearBumpTexture(kind, repeatX, repeatY, key) {
+    if (texCache[key]) return texCache[key];
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 256;
+    const g = c.getContext("2d");
+    g.fillStyle = "#808080";
+    g.fillRect(0, 0, 256, 256);
+    if (kind === "water") {
+      for (let i = 0; i < 420; i++) {
+        const x = (i * 73) % 256;
+        const y = (i * 41) % 256;
+        const rx = 10 + (i % 14);
+        const ry = 3 + (i % 5);
+        g.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.16)" : "rgba(0,0,0,0.15)";
+        g.beginPath();
+        g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+    } else {
+      // Asfalt granülü & hafif şerit aşınma deseni
+      for (let i = 0; i < 2400; i++) {
+        const v = i % 2 === 0 ? 155 : 100;
+        g.fillStyle = `rgb(${v},${v},${v})`;
+        g.fillRect((i * 53) % 256, (i * 97) % 256, i % 5 === 0 ? 3 : 2, 2);
+      }
+      g.fillStyle = "rgba(65,65,65,0.16)";
+      g.fillRect(0, 56, 256, 38);
+      g.fillRect(0, 162, 256, 38);
+    }
+    const tex = applyAniso(new THREE.CanvasTexture(c));
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    texCache[key] = markCached(tex);
+    return tex;
+  }
 
   function getActiveDpr() {
     const raw = window.devicePixelRatio || 1;
     return perfMode === "smooth" ? Math.min(raw, 1.15) : Math.min(raw, 1.55);
+  }
+
+  function getOverlayDpr() {
+    const raw = window.devicePixelRatio || 1;
+    return perfMode === "smooth" ? Math.min(raw, 1.0) : Math.min(raw, 1.35);
   }
 
   function markCached(obj) {
@@ -512,7 +586,7 @@ window.Engine3D = (function () {
         }
       }
     }
-    const tex = new THREE.CanvasTexture(c);
+    const tex = markCached(new THREE.CanvasTexture(c));
     if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
     texCache[key] = tex;
     return tex;
@@ -560,7 +634,8 @@ window.Engine3D = (function () {
   function box(w, h, d, color, opts = {}) {
     const mesh = new THREE.Mesh(getBoxGeo(w, h, d), getMat(color, opts));
     if (opts.shadow !== false) {
-      mesh.castShadow = true;
+      // Küçük dekoratif trim/direk/çitler gölge geçişini şişirmesin — yalnızca ana kütleler gölge düşürür!
+      mesh.castShadow = opts.shadow === true || (h >= 0.5 && Math.max(w, d) >= 1.35);
       mesh.receiveShadow = true;
     }
     return mesh;
@@ -569,7 +644,7 @@ window.Engine3D = (function () {
   function cyl(rt, rb, h, seg, color, opts = {}) {
     const mesh = new THREE.Mesh(getCylGeo(rt, rb, h, seg), getMat(color, opts));
     if (opts.shadow !== false) {
-      mesh.castShadow = true;
+      mesh.castShadow = opts.shadow === true || (Math.max(rt, rb) >= 0.45 && h >= 1.6);
       mesh.receiveShadow = true;
     }
     return mesh;
@@ -649,6 +724,7 @@ window.Engine3D = (function () {
     _tmpUpVec = new THREE.Vector3(0, 1, 0);
     _tmpP1 = new THREE.Vector3();
     _tmpP2 = new THREE.Vector3();
+    _projVec = new THREE.Vector3();
     canvasEl = threeCanvas;
     overlayCanvas = hudCanvas;
     overlayCtx = hudCanvas ? hudCanvas.getContext("2d") : null;
@@ -667,19 +743,44 @@ window.Engine3D = (function () {
 
     renderer.setPixelRatio(getActiveDpr());
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // Akıcı modda 2-3x hızlı PCFShadowMap, yüksek modda yumuşak PCFSoftShadowMap!
+    renderer.shadowMap.type = perfMode === "smooth" ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = perfMode !== "smooth";
     renderer.shadowMap.needsUpdate = true;
     if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
     if (THREE.ACESFilmicToneMapping) {
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.14;
+      renderer.toneMappingExposure = 0.94;
     }
 
     scene = new THREE.Scene();
-    scene.background = new THREE.Color("#6b9ac4");
-    fog = new THREE.FogExp2("#8cb7d9", 0.00052);
+    scene.background = new THREE.Color("#7ba8cf");
+    fog = new THREE.FogExp2("#a9cde8", 0.00048);
     scene.fog = fog;
+
+    // v40.0 — PMREMGenerator İLE GERÇEKÇİ GÖKYÜZÜ/GÜNEŞ/GECE ÇEVRE YANSIMASI (IBL — 0 EK DRAW CALL!)
+    if (THREE.PMREMGenerator) {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      if (pmrem.compileEquirectangularShader) pmrem.compileEquirectangularShader();
+      envDayTex = buildProceduralEnvMap(
+        pmrem,
+        [[0, "#1d5ca8"], [0.36, "#5a9bd4"], [0.54, "#cbe3f5"], [0.68, "#6f776a"], [1, "#3b3a34"]],
+        { x: 168, y: 36, r: 34, col0: "rgba(255,250,224,0.95)" }
+      );
+      envSunsetTex = buildProceduralEnvMap(
+        pmrem,
+        [[0, "#192d57"], [0.32, "#614975"], [0.52, "#eb8347"], [0.64, "#f7b96b"], [1, "#352e2b"]],
+        { x: 190, y: 56, r: 42, col0: "rgba(255,200,120,0.95)" }
+      );
+      envNightTex = buildProceduralEnvMap(
+        pmrem,
+        [[0, "#050914"], [0.42, "#0d1b36"], [0.56, "#273552"], [0.72, "#141926"], [1, "#090c14"]],
+        { x: 128, y: 66, r: 65, col0: "rgba(251,191,36,0.22)" }
+      );
+      pmrem.dispose();
+      scene.environment = envDayTex;
+      activeEnvKey = "day";
+    }
 
     // DAR FOV (28°) + GENİŞ İL HARİTASI GÖRÜŞ MESAFESİ (3200) = 11 İLÇE + KUZEY YAYLALAR + GÜNEY DENİZ NET!
     camera = new THREE.PerspectiveCamera(28, 1, 1.5, 3200);
@@ -711,12 +812,12 @@ window.Engine3D = (function () {
     moonDiscMesh.visible = false;
     scene.add(moonDiscMesh);
 
-    // 3 Noktalı Gerçekçi Güneş, Sıcak Toprak Yansıması & Atmosfer Işıklandırması!
-    hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x595349, 1.08);
+    // v40.0 — Gerçekçi Yüksek Kontrastlı Güneş + Sıcak Toprak Yansıması (IBL ile dengeli pozlama — beyaz çatılar patlamaz!)
+    hemiLight = new THREE.HemisphereLight(0xb8d8ff, 0x4a4339, 0.44);
     scene.add(hemiLight);
 
     const smSz = perfMode === "smooth" ? 1024 : 1536;
-    sunLight = new THREE.DirectionalLight(0xfff5e4, 1.56);
+    sunLight = new THREE.DirectionalLight(0xfff3dc, 1.74);
     sunLight.position.set(LAND_LAYOUT.station.ox + 42, 68, LAND_LAYOUT.station.oz + 34);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.width = smSz;
@@ -732,15 +833,8 @@ window.Engine3D = (function () {
     sunLight.shadow.normalBias = 0.04;
     scene.add(sunLight);
     scene.add(sunLight.target);
-
-    fillLight = new THREE.DirectionalLight(0x93c5fd, 0.54);
-    fillLight.position.set(-32, 34, -26);
-    scene.add(fillLight);
-
-    // v26.0 Sıcak Altın Rim (Kenar Parlama) Işığı — Araç tavanları, camlar & binalar daha gerçekçi parlar!
-    rimLight = new THREE.DirectionalLight(0xfde68a, 0.38);
-    rimLight.position.set(-48, 22, 46);
-    scene.add(rimLight);
+    fillLight = null;
+    rimLight = null;
 
     // v27.0 Gece Gökyüzü Yıldız Kubbesi (Tek Draw-Call — Yalnızca Akşam/Gece Belirir!)
     const starGeo = new THREE.BufferGeometry();
@@ -902,7 +996,7 @@ window.Engine3D = (function () {
     camera.updateProjectionMatrix();
 
     if (overlayCanvas) {
-      const dpr = getActiveDpr();
+      const dpr = getOverlayDpr();
       if (overlayCanvas.width !== Math.round(w * dpr) || overlayCanvas.height !== Math.round(h * dpr)) {
         overlayCanvas.width = Math.round(w * dpr);
         overlayCanvas.height = Math.round(h * dpr);
@@ -1047,16 +1141,15 @@ window.Engine3D = (function () {
     return { x: h.x, y: h.y };
   }
 
-  function worldPosToScreen(wx, heightY, wz) {
-    if (!ready || !canvasEl) return { x: -100, y: -100, visible: false };
-    const v = new THREE.Vector3(wx, heightY, wz);
-    v.project(camera);
-    const w = canvasEl.clientWidth || 440;
-    const h = canvasEl.clientHeight || 580;
+  function worldPosToScreen(wx, heightY, wz, optW, optH) {
+    if (!ready || !canvasEl || !_projVec) return { x: -100, y: -100, visible: false };
+    _projVec.set(wx, heightY, wz).project(camera);
+    const w = optW || canvasEl.clientWidth || 440;
+    const h = optH || canvasEl.clientHeight || 580;
     return {
-      x: (v.x * 0.5 + 0.5) * w,
-      y: (-v.y * 0.5 + 0.5) * h,
-      visible: v.z < 1
+      x: (_projVec.x * 0.5 + 0.5) * w,
+      y: (-_projVec.y * 0.5 + 0.5) * h,
+      visible: _projVec.z < 1
     };
   }
 
@@ -1280,7 +1373,7 @@ window.Engine3D = (function () {
     for (let i = 0; i < 16; i++) {
       g.fillRect(28 + (i * 31) % 450, 158 + (i * 13) % 80, 26, 2);
     }
-    const tex = new THREE.CanvasTexture(c);
+    const tex = markCached(new THREE.CanvasTexture(c));
     if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
     texCache.v37_coastal_win = tex;
     return tex;
@@ -1757,7 +1850,7 @@ window.Engine3D = (function () {
     g.fillText(leftText, 128, 66, 232);
     g.fillStyle = "#fde047";
     g.fillText(rightText, 384, 66, 232);
-    const tex = new THREE.CanvasTexture(c);
+    const tex = markCached(new THREE.CanvasTexture(c));
     if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
     texCache[key] = tex;
     return tex;
@@ -2754,12 +2847,23 @@ window.Engine3D = (function () {
     terrain.receiveShadow = true;
     group.add(terrain);
 
-    // İki Kesintisiz Ana Bulvar (Gerçekçi Mat Kömür Asfalt & Beton Kaldırım Bordürleri!)
+    // İki Kesintisiz Ana Bulvar (Gerçekçi Granüllü Mat Kömür Asfalt & Tek InstancedMesh Şerit Çizgisi!)
     const roadTex = createNoiseTexture("#2b2f36", "rgba(255,255,255,0.06)", "rgba(0,0,0,0.24)", 56, 2, "world_blvd_asphalt");
-    const mainRoadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.91, metalness: 0.05 });
+    const roadBump = createLinearBumpTexture("asphalt", 56, 2, "blvd_asphalt_bump_v40");
+    const mainRoadMat = new THREE.MeshStandardMaterial({
+      map: roadTex,
+      bumpMap: roadBump,
+      bumpScale: 0.06,
+      roughness: 0.88,
+      metalness: 0.06
+    });
     roadMaterials.push(mainRoadMat);
-    const dashMat = getMat("#e5e7eb", { rough: 0.55, shadow: false });
+    const dashMat = getMat("#e5e7eb", { rough: 0.52, shadow: false });
     const curbMat = getMat("#9ca3af", { rough: 0.85, shadow: false });
+    const roadDashSpecs = [];
+    const pushDash = (px, py, pz, sx, sz) => {
+      roadDashSpecs.push(px, py, pz, sx, sz);
+    };
     [-63, 9].forEach((rz) => {
       const rSpan = rz === 9 ? 538 : 528; // Her iki ırmak köprüsünü (±244) kesintisiz geçer!
       const road = new THREE.Mesh(getBoxGeo(rSpan, 0.18, 7.8), mainRoadMat);
@@ -2775,9 +2879,7 @@ window.Engine3D = (function () {
 
       for (let dx = -228; dx <= 228; dx += 6.0) {
         if ([-196, -140, -84, -28, 28, 84, 140, 196].some((ax) => Math.abs(dx - ax) < 8.8)) continue;
-        const dash = new THREE.Mesh(getBoxGeo(2.8, 0.04, 0.24), dashMat);
-        dash.position.set(dx, 0.08, rz);
-        group.add(dash);
+        pushDash(dx, 0.08, rz, 2.8, 0.24);
       }
       const e1 = box(rSpan, 0.04, 0.16, "#facc15", { shadow: false });
       e1.position.set(0, 0.08, rz - 3.5);
@@ -2797,17 +2899,23 @@ window.Engine3D = (function () {
     // Güney Sahil Kordon Yolu (Batı Liman İlçesi -332'den Doğu Plaj İlçesi +332'ye kadar her iki ırmak köprüsünü geçerek kesintisiz uzanır!)
     const southRoad = new THREE.Mesh(getBoxGeo(670, 0.16, 5.4), mainRoadMat);
     southRoad.position.set(0, -0.03, 73.5);
+    southRoad.receiveShadow = true;
     group.add(southRoad);
     for (let sx = -324; sx <= 324; sx += 9.0) {
       if (Math.abs(Math.abs(sx) - 244) < 13 || Math.abs(Math.abs(sx) - 84) < 7) continue;
-      const sd = new THREE.Mesh(getBoxGeo(3.2, 0.04, 0.22), dashMat);
-      sd.position.set(sx, 0.06, 73.5);
-      group.add(sd);
+      pushDash(sx, 0.06, 73.5, 3.2, 0.22);
     }
 
-    // 8 Dikey Bağlantı Caddesi (Doğal Mat Asfalt)
+    // 8 Dikey Bağlantı Caddesi (Doğal Mat Granüllü Asfalt)
     const aveTex = createNoiseTexture("#30343c", "rgba(255,255,255,0.05)", "rgba(0,0,0,0.22)", 2, 22, "world_ave_asphalt");
-    const aveRoadMat = new THREE.MeshStandardMaterial({ map: aveTex, roughness: 0.9, metalness: 0.06 });
+    const aveBump = createLinearBumpTexture("asphalt", 2, 22, "ave_asphalt_bump_v40");
+    const aveRoadMat = new THREE.MeshStandardMaterial({
+      map: aveTex,
+      bumpMap: aveBump,
+      bumpScale: 0.06,
+      roughness: 0.88,
+      metalness: 0.06
+    });
     roadMaterials.push(aveRoadMat);
     [-196, -140, -84, -28, 28, 84, 140, 196].forEach((ax) => {
       const ave = new THREE.Mesh(getBoxGeo(5.4, 0.15, 139), aveRoadMat);
@@ -2817,9 +2925,7 @@ window.Engine3D = (function () {
 
       for (let dz = -52; dz <= 64; dz += 7.5) {
         if (Math.abs(dz - 9) < 8.5) continue;
-        const d = new THREE.Mesh(getBoxGeo(0.22, 0.04, 2.6), dashMat);
-        d.position.set(ax, 0.06, dz);
-        group.add(d);
+        pushDash(ax, 0.06, dz, 0.22, 2.6);
       }
     });
 
@@ -2831,7 +2937,7 @@ window.Engine3D = (function () {
       group.add(hillRoad);
     });
 
-    // Güney Altın Kumsal + Sahil Kordonu + Masmavi Karadeniz (Irmak ağızları ±244'te doğal açık — sıfır z-fighting!)
+    // Güney Altın Kumsal + Sahil Kordonu + Foto-Gerçekçi Dalgalanan Yansımalı Karadeniz!
     [
       [-430, -255], [-233, -7.5], [7.5, 233], [255, 430]
     ].forEach(([x1, x2]) => {
@@ -2847,21 +2953,25 @@ window.Engine3D = (function () {
       group.add(bSeg);
     });
 
-    const seaTex = createNoiseTexture("#0284c7", "rgba(186,230,253,0.22)", "rgba(3,105,161,0.32)", 52, 28, "world_sea_v24");
+    const seaTex = createNoiseTexture("#0369a1", "rgba(186,230,253,0.18)", "rgba(2,56,94,0.34)", 52, 28, "world_sea_v40");
+    const seaBump = createLinearBumpTexture("water", 42, 22, "sea_water_bump_v40");
     seaWaterMat = new THREE.MeshStandardMaterial({
       map: seaTex,
-      color: new THREE.Color("#0ea5e9"),
-      emissive: new THREE.Color("#0369a1"),
-      emissiveIntensity: 0.28,
-      roughness: 0.16,
-      metalness: 0.45
+      bumpMap: seaBump,
+      bumpScale: 0.28,
+      color: new THREE.Color("#0474b0"),
+      emissive: new THREE.Color("#022c4a"),
+      emissiveIntensity: 0.08,
+      roughness: 0.07,
+      metalness: 0.34,
+      envMapIntensity: 1.45
     });
     const seaMesh = new THREE.Mesh(new THREE.PlaneGeometry(1600, 560), seaWaterMat);
     seaMesh.rotation.x = -Math.PI / 2;
     seaMesh.position.set(0, -0.06, 362);
     group.add(seaMesh);
 
-    // 🛣️ İLÇELER ARASI KESİNTİSİZ BÖLGESEL DUBLE OTOYOLLAR (Hiçbir İlçe Tabanının Altına Girmez, Tüm Köprülerle Birebir Birleşir!)
+    // 🛣️ İLÇELER ARASI KESİNTİSİZ BÖLGESEL DUBLE OTOYOLLAR (Tüm Şeritler Tek Draw Call!)
     const buildInterDistrictRoad = (cx, cz, w, d, isX) => {
       const r = new THREE.Mesh(getBoxGeo(w, 0.14, d), mainRoadMat);
       r.position.set(cx, -0.035, cz);
@@ -2872,9 +2982,7 @@ window.Engine3D = (function () {
         const px = isX ? cx + t : cx;
         const pz = isX ? cz : cz + t;
         if (Math.abs(Math.abs(px) - 244) < 12) continue;
-        const dm = new THREE.Mesh(getBoxGeo(isX ? 3.8 : 0.24, 0.04, isX ? 0.24 : 3.8), dashMat);
-        dm.position.set(px, 0.045, pz);
-        group.add(dm);
+        pushDash(px, 0.045, pz, isX ? 3.8 : 0.24, isX ? 0.24 : 3.8);
       }
     };
     // 1) Ana Kuzey-Güney Vadi Ekspres Otoyolları (x = ±196, z = -376 .. -63; hiç engele çarpmadan 6 tünelden geçer!)
@@ -2899,6 +3007,24 @@ window.Engine3D = (function () {
     // 7) Kampüs (city6) — Termal (city5) — Yayla (city1) Kuzey Zirve Otoyolu (z = -376)
     buildInterDistrictRoad(-159, -376, 192, 6.4, true);
     buildInterDistrictRoad(159, -376, 192, 6.4, true);
+
+    // v40.0 — Tüm ~560 yol şerit çizgisini TEK InstancedMesh'te birleştir (~560 draw call -> 1!)
+    const dashCount = roadDashSpecs.length / 5;
+    if (dashCount > 0 && THREE.InstancedMesh) {
+      const dashInst = new THREE.InstancedMesh(getBoxGeo(1, 0.04, 1), dashMat, dashCount);
+      dashInst.castShadow = false;
+      dashInst.receiveShadow = false;
+      const dObj = new THREE.Object3D();
+      for (let di = 0; di < dashCount; di++) {
+        const o = di * 5;
+        dObj.position.set(roadDashSpecs[o], roadDashSpecs[o + 1], roadDashSpecs[o + 2]);
+        dObj.scale.set(roadDashSpecs[o + 3], 1, roadDashSpecs[o + 4]);
+        dObj.updateMatrix();
+        dashInst.setMatrixAt(di, dObj.matrix);
+      }
+      dashInst.instanceMatrix.needsUpdate = true;
+      group.add(dashInst);
+    }
 
     // 🌊🛣️🚇 v35.1 GERÇEKÇİ KARADENİZ ŞEHİR COĞRAFYASI
     buildRealisticKaradenizGeography(group);
@@ -3728,9 +3854,9 @@ window.Engine3D = (function () {
         ? createNoiseTexture("#57657a", "rgba(255,255,255,0.12)", "rgba(15,23,42,0.16)", 10, 12, padTexKey)
         : theme === "resort"
         ? createNoiseTexture("#28804a", "rgba(134,239,172,0.18)", "rgba(6,78,59,0.16)", 10, 12, padTexKey)
-        : createNoiseTexture("#374357", "rgba(255,255,255,0.08)", "rgba(15,23,42,0.18)", 12, 14, padTexKey);
+        : createNoiseTexture("#2b313a", "rgba(255,255,255,0.06)", "rgba(0,0,0,0.22)", 12, 14, padTexKey);
 
-    const pad = box(44.4, 0.16, 52.8, "#ffffff", { map: padTex, texKey: padTexKey, rough: 0.86, shadow: false });
+    const pad = box(44.4, 0.16, 52.8, "#ffffff", { map: padTex, texKey: padTexKey, rough: 0.9, shadow: false });
     pad.position.set(0, -0.02, 3.9);
     pad.receiveShadow = true;
     group.add(pad);
@@ -5887,24 +6013,33 @@ window.Engine3D = (function () {
       return;
     }
 
-    // 10 Arazinin Tamamını Kontrol Et — Sadece Değişen Arazi Yeniden Kurulur!
-    for (let i = 0; i < LAND_IDS.length; i++) {
-      const lid = LAND_IDS[i];
-      const sig = computeSceneSig(lid, data);
-      if (sig !== landSigs[lid]) {
-        landSigs[lid] = sig;
-        rebuildLandGroup(lid, data, stMeta);
+    // 20 Arazinin Tamamını Her 8 Karede Bir Kontrol Et (Sıfır GC Çöpü — Sadece Değişen Arazi Yenilenir!)
+    const runSigCheck = sigTickCounter % 8 === 0 || !landSigs.station;
+    sigTickCounter++;
+    if (runSigCheck) {
+      for (let i = 0; i < LAND_IDS.length; i++) {
+        const lid = LAND_IDS[i];
+        const sig = computeSceneSig(lid, data);
+        if (sig !== landSigs[lid]) {
+          landSigs[lid] = sig;
+          rebuildLandGroup(lid, data, stMeta);
+        }
       }
     }
 
-    // v39.0 — Foto-Gerçekçi Atmosfer Kubbesi, Canlı Güneş/Ay, Dalgalanan Deniz & Sıfır Tahsis!
+    // v40.0 — Foto-Gerçekçi Dinamik IBL Yansıması, Atmosfer Kubbesi, Dalgalanan Karadeniz & Ufuk Uyumlu Sis!
     createTotemTexture(data);
     const n = phase.night;
     const sunset = Math.max(0, 1 - Math.abs(n - 0.45) * 2.9);
+    const targetEnvKey = n > 0.62 ? "night" : sunset > 0.24 ? "sunset" : "day";
+    if (targetEnvKey !== activeEnvKey && envDayTex) {
+      activeEnvKey = targetEnvKey;
+      scene.environment = targetEnvKey === "night" ? envNightTex : targetEnvKey === "sunset" ? envSunsetTex : envDayTex;
+    }
     _tmpSkyCol.setRGB(
-      0.06 + (1 - n) * 0.44 + sunset * 0.36,
-      0.09 + (1 - n) * 0.56 + sunset * 0.14,
-      0.18 + (1 - n) * 0.68 - sunset * 0.08
+      0.06 + (1 - n) * 0.56 + sunset * 0.34,
+      0.09 + (1 - n) * 0.67 + sunset * 0.14,
+      0.18 + (1 - n) * 0.74 - sunset * 0.12
     );
     scene.background.copy(_tmpSkyCol);
     fog.color.copy(_tmpSkyCol);
@@ -5927,18 +6062,20 @@ window.Engine3D = (function () {
       moonDiscMesh.visible = n > 0.42;
       moonDiscMesh.position.set(curLookAt.x - 280, 260, curLookAt.z - 480);
     }
-    if (seaWaterMat && seaWaterMat.map) {
-      seaWaterMat.map.offset.x = (seaWaterMat.map.offset.x + dt * 0.022) % 1;
-      seaWaterMat.map.offset.y = (seaWaterMat.map.offset.y + dt * 0.011) % 1;
-      seaWaterMat.emissiveIntensity = 0.22 + sunset * 0.22 + (1 - n) * 0.08;
+    if (seaWaterMat) {
+      if (seaWaterMat.map) {
+        seaWaterMat.map.offset.x = (seaWaterMat.map.offset.x + dt * 0.018) % 1;
+        seaWaterMat.map.offset.y = (seaWaterMat.map.offset.y + dt * 0.008) % 1;
+      }
+      if (seaWaterMat.bumpMap) {
+        seaWaterMat.bumpMap.offset.x = (seaWaterMat.bumpMap.offset.x - dt * 0.026) % 1;
+        seaWaterMat.bumpMap.offset.y = (seaWaterMat.bumpMap.offset.y + dt * 0.014) % 1;
+      }
+      seaWaterMat.emissiveIntensity = 0.06 + sunset * 0.09 + Math.sin(nowMs * 0.002) * 0.02;
     }
-    sunLight.intensity = 0.52 + (1 - n) * 1.15;
-    hemiLight.intensity = 0.48 + (1 - n) * 0.68;
-    sunLight.color.setHex(n > 0.68 ? 0x94b8e8 : sunset > 0.22 ? 0xfdba74 : 0xfff7ea);
-    if (rimLight) {
-      rimLight.intensity = 0.22 + sunset * 0.48 + (1 - n) * 0.16;
-      rimLight.color.setHex(n > 0.65 ? 0x60a5fa : sunset > 0.22 ? 0xfb923c : 0xfef3c7);
-    }
+    sunLight.intensity = 0.42 + (1 - n) * 1.32;
+    hemiLight.intensity = 0.24 + (1 - n) * 0.20;
+    sunLight.color.setHex(n > 0.68 ? 0x8fb5e8 : sunset > 0.22 ? 0xffa95e : 0xfff3dc);
     if (starFieldMesh && starFieldMat) {
       starFieldMesh.visible = n > 0.32;
       if (starFieldMesh.visible) {
@@ -5997,17 +6134,22 @@ window.Engine3D = (function () {
     }
     camera.updateMatrixWorld();
 
-    // Güneş Gölgesi Kamerayı Takip Eder
+    const isSkyOverview = elevIdx === 2 || elevIdx === 3 || camZoom > 1.75;
+
+    // v40.0 — Kuşbakışı Modda Gölge Geçişini Kapat + Texel-Snap İle Kaydırmada Sıfır Gölge Titremesi!
+    sunLight.castShadow = !isSkyOverview;
     const sunArc = typeof phase.sunArc === "number" ? phase.sunArc : 0.35;
     const sunAngle = (sunArc - 0.5) * Math.PI * 0.82;
-    const sunX = curLookAt.x + Math.sin(sunAngle) * 58;
+    const smSize = sunLight.shadow.mapSize.width || 1024;
+    const texel = 112 / smSize;
+    const snapX = Math.round(curLookAt.x / texel) * texel;
+    const snapZ = Math.round(curLookAt.z / texel) * texel;
+    const sunX = snapX + Math.sin(sunAngle) * 58;
     const sunY = Math.max(26, 36 + Math.cos(sunAngle) * 42);
-    const sunZ = curLookAt.z + 28 + Math.cos(sunAngle) * 14;
-    sunLight.target.position.set(curLookAt.x, 0, curLookAt.z);
+    const sunZ = snapZ + 28 + Math.cos(sunAngle) * 14;
+    sunLight.target.position.set(snapX, 0, snapZ);
     sunLight.position.set(sunX, sunY, sunZ);
     sunLight.target.updateMatrixWorld();
-
-    const isSkyOverview = elevIdx === 2 || elevIdx === 3 || camZoom > 1.75;
 
     // v27.0 Akıllı Ekran Dışı Mesafe Gizleme (Belediye Başkanlık Binaları 1. İlçede Her Açıdan Görünür!)
     const isLandNear = (lid) => {
@@ -6759,17 +6901,10 @@ window.Engine3D = (function () {
       }
     }
 
-    // v24.0 + v35.0 — 🌊 CANLI DENİZ, AKAN IRMAK, TRAFİK LAMBALARI, FENERLER & YAMAÇ EVLERİ GECE IŞIKLARI!
-    if (seaWaterMat && isLandNear("port")) {
-      seaWaterMat.emissiveIntensity = 0.24 + Math.sin(nowMs * 0.0022) * 0.08;
-      if (seaWaterMat.map) {
-        seaWaterMat.map.offset.x = (nowMs * 0.000045) % 1;
-        seaWaterMat.map.offset.y = Math.sin(nowMs * 0.0004) * 0.04;
-      }
-    }
+    // v24.0 + v35.0 — 🌊 AKAN IRMAK, TRAFİK LAMBALARI, FENERLER & YAMAÇ EVLERİ GECE IŞIKLARI!
     if (riverWaterMat && riverWaterMat.map) {
       riverWaterMat.map.offset.y = -((nowMs * 0.00042) % 1);
-      riverWaterMat.emissiveIntensity = n > 0.4 ? 0.44 : 0.28;
+      riverWaterMat.emissiveIntensity = n > 0.4 ? 0.38 : 0.16;
     }
     if (trafficRedMat && trafficAmberMat && trafficGreenMat) {
       // 9 Saniyelik Gerçekçi Trafik Lambası Döngüsü (Yeşil ➔ Sarı ➔ Kırmızı)
@@ -7099,11 +7234,13 @@ window.Engine3D = (function () {
         const cDef = cities33[ci];
         const st = s28.v28.surroundingCities && s28.v28.surroundingCities[cDef.id];
         if (!st) continue;
-        const plotSig = (st.plots || []).map((p) => `${p.owned ? 1 : 0}:${p.builtKey || "-"}:${p.lvl || 1}`).join("|");
-        const sig = `${st.unlocked ? 1 : 0}_${canUnlockAny && !st.unlocked ? 1 : 0}_${st.managerHired ? 1 : 0}_${st.hallProtocol ? 1 : 0}_${plotSig}`;
-        if (districtSigs[cDef.id] !== sig) {
-          districtSigs[cDef.id] = sig;
-          rebuildSingleDistrict3D(cDef, st, canUnlockAny && !st.unlocked);
+        if (runSigCheck || !districtSigs[cDef.id]) {
+          const plotSig = (st.plots || []).map((p) => `${p.owned ? 1 : 0}:${p.builtKey || "-"}:${p.lvl || 1}`).join("|");
+          const sig = `${st.unlocked ? 1 : 0}_${canUnlockAny && !st.unlocked ? 1 : 0}_${st.managerHired ? 1 : 0}_${st.hallProtocol ? 1 : 0}_${plotSig}`;
+          if (districtSigs[cDef.id] !== sig) {
+            districtSigs[cDef.id] = sig;
+            rebuildSingleDistrict3D(cDef, st, canUnlockAny && !st.unlocked);
+          }
         }
 
         const dGrp = districtGroups[cDef.id];
@@ -7461,9 +7598,10 @@ window.Engine3D = (function () {
     if (!isBirdseye) {
       for (let wi = 0; wi < worldSPControllers.length; wi++) {
         const wm = worldSPControllers[wi];
-        if (wm && wm.userData && typeof wm.userData.update === "function") {
-          wm.userData.update(dt, nowSec, isNightScene);
-        }
+        if (!wm || !wm.userData || typeof wm.userData.update !== "function") continue;
+        if (!wm.userData.hasAnims && wm.userData.isNight === isNightScene) continue;
+        if (!isSkyOverview && Math.hypot(wm.position.x - curLookAt.x, wm.position.z - curLookAt.z) > 165) continue;
+        wm.userData.update(dt, nowSec, isNightScene);
       }
       for (let li = 0; li < LAND_IDS.length; li++) {
         stepGroupSPControllers(landGroups[LAND_IDS[li]], dt, nowSec, isNightScene);
@@ -7697,24 +7835,36 @@ window.Engine3D = (function () {
 
     if (perfMode === "smooth") {
       shadowFrameTick++;
-      if (shadowFrameTick % 2 === 0) renderer.shadowMap.needsUpdate = true;
+      if (sunLight.castShadow && shadowFrameTick % 3 === 0) renderer.shadowMap.needsUpdate = true;
     }
     renderer.render(scene, camera);
 
-    // Ekran Üstü Net 2D Etiketler, Konuşma Balonları & Kazanç Yazıları
+    // Ekran Üstü Net 2D Etiketler, Konuşma Balonları & Kazanç Yazıları (v40.0 — Sıfır Tahsis & Ölçüm Önbelleği!)
     if (overlayCtx && overlayCanvas) {
-      const dpr = getActiveDpr();
+      const dpr = getOverlayDpr();
       const cw = overlayCanvas.width / dpr;
       const ch = overlayCanvas.height / dpr;
       overlayCtx.save();
       overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       overlayCtx.clearRect(0, 0, cw, ch);
 
+      const lblFont = isBirdseye ? "900 9.5px sans-serif" : isSkyOverview ? "900 9px sans-serif" : "900 9.8px sans-serif";
+      const measureCached = (fontStr, txt) => {
+        const k = fontStr + "|" + txt;
+        let w = textWidthCache.get(k);
+        if (w === undefined) {
+          if (textWidthCache.size > 500) textWidthCache.clear();
+          w = overlayCtx.measureText(txt).width;
+          textWidthCache.set(k, w);
+        }
+        return w;
+      };
+
       const placedPills = [];
       overlayLabels.forEach((lbl) => {
         if (isBirdseye && !lbl.provinceMajor) return;
         if (!isBirdseye && isSkyOverview && !lbl.major) return;
-        const sc = worldPosToScreen(lbl.wx, lbl.h || 3, lbl.wz);
+        const sc = worldPosToScreen(lbl.wx, lbl.h || 3, lbl.wz, cw, ch);
         if (!sc.visible || sc.x < 4 || sc.x > cw - 4 || sc.y < 42 || sc.y > ch - 22) return;
 
         if (lbl.pct !== undefined) {
@@ -7729,8 +7879,8 @@ window.Engine3D = (function () {
           overlayCtx.fillStyle = lbl.barCol || "#4ade80";
           overlayCtx.fillRect(bx - 21, sc.y - 2.8, 42 * Math.max(0.03, lbl.pct), 5);
         } else {
-          overlayCtx.font = isBirdseye ? "900 9.5px sans-serif" : isSkyOverview ? "900 9px sans-serif" : "900 9.8px sans-serif";
-          const tw = overlayCtx.measureText(lbl.text).width + 12;
+          overlayCtx.font = lblFont;
+          const tw = measureCached(lblFont, lbl.text) + 12;
           let dy = Math.max(46, Math.min(ch - 24, sc.y));
           const minL = dy > ch - 145 ? 48 : 6;
           const maxR = dy > 110 && dy < 438 ? cw - 68 : cw - 6;
@@ -7772,7 +7922,7 @@ window.Engine3D = (function () {
       });
 
       floats.forEach((ft) => {
-        const sc = worldPosToScreen(ft.wx, 4.5 + (1.6 - Math.min(1.6, ft.life)) * 2.8, ft.wz);
+        const sc = worldPosToScreen(ft.wx, 4.5 + (1.6 - Math.min(1.6, ft.life)) * 2.8, ft.wz, cw, ch);
         if (!sc.visible || sc.x < -40 || sc.x > cw + 40 || sc.y < -20 || sc.y > ch + 20) return;
         overlayCtx.globalAlpha = Math.max(0, Math.min(1, ft.life));
         overlayCtx.font = "900 12.5px sans-serif";
@@ -7786,7 +7936,7 @@ window.Engine3D = (function () {
       });
 
       if (v23Render && v23Render.bossDrive && v23Render.bossDrive.hornFlash > 0) {
-        const hSc = worldPosToScreen(v23Render.bossDrive.wx, 1.0, v23Render.bossDrive.wz);
+        const hSc = worldPosToScreen(v23Render.bossDrive.wx, 1.0, v23Render.bossDrive.wz, cw, ch);
         if (hSc.visible) {
           const prog = 1 - v23Render.bossDrive.hornFlash / 0.85;
           overlayCtx.strokeStyle = `rgba(253, 224, 71, ${Math.max(0, 1 - prog)})`;
@@ -7801,7 +7951,7 @@ window.Engine3D = (function () {
       if (window.RealismV39 && window.RealismV39.getActiveSpeechBubble) {
         const sb = window.RealismV39.getActiveSpeechBubble();
         if (sb && sb.text) {
-          const sSc = worldPosToScreen(sb.wx, 3.8, sb.wz);
+          const sSc = worldPosToScreen(sb.wx, 3.8, sb.wz, cw, ch);
           if (sSc.visible && sSc.x > -20 && sSc.x < cw + 20 && sSc.y > 26 && sSc.y < ch - 20) {
             const fullTxt = `${sb.speaker ? `${sb.speaker}: ` : ""}"${sb.text}"`;
             overlayCtx.font = "800 10.8px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
@@ -7856,12 +8006,26 @@ window.Engine3D = (function () {
     }
   }
 
+  function getPerfStats() {
+    if (!renderer || !renderer.info) return null;
+    return {
+      calls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      geometries: renderer.info.memory.geometries,
+      textures: renderer.info.memory.textures,
+      perfMode,
+      dpr: getActiveDpr(),
+      overlayDpr: getOverlayDpr()
+    };
+  }
+
   return {
     init,
     isReady() { return ready; },
     handleResize,
     setPerformanceMode,
     getPerformanceMode,
+    getPerfStats,
     getCameraState,
     screenToLogical,
     screenToWorldHit,

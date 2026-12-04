@@ -8,6 +8,7 @@
 - Silme, üzerine yazma, kurulum ve dışarıya gönderim (`git push` dahil büyük değişiklikler) öncesi onay al; kullanıcının istediği oyun güncellemelerini bu GitHub deposunda güncel tut.
 - Yerel görsel/video yapay zekâ modeli önerme veya kurma.
 - Uydurma veri, fiyat veya sonuç yazma.
+- **APK Derleme Kuralı:** Kullanıcı açıkça istemeden Android APK derleme ve GitHub Release yayınlama işlemini yapma; normal güncellemelerde yalnızca web/kod güncellemesini yap.
 
 ## Proje Özeti: Son İstasyon (v29.0 — Yaşayan Gerçek Şehir, Adım Adım Başkanlık Seçimi, Ferah Menüler & 34 Yeni Şehir Sistemi)
 - **Canlı Oyun Linki (GitHub Pages):** https://dijitesla.github.io/son-istasyon/
@@ -163,6 +164,11 @@
     - **Foto-Gerçekçi 3B Görsel İyileştirme:** 1 draw-call gradyanlı **3B Atmosferik Gökyüzü Kubbesi**, gökyüzünde hareket eden **parlayan 3B Güneş & Ay**, canlı dalgalanan **Karadeniz deniz suyu parlaması**, sıcak toprak yansıması ve yağmurda parlayan ıslak asfalt eklendi.
     - **Maliyet Alt Sınırlı Serbest Yakıt Fiyatı & Canlı 3B Rakip (`Kaya Petrol`):** Oyuncu maliyetin (`+0,50 ₺/L` alt sınır) altına inmeden sürgü/butonlarla kendi pompa fiyatını belirler; karşı caddedeki 6. arazide ilk günden canlı araçların girip çıktığı **Kaya Petrol** ile fiyat savaşı yapar.
     - **Gerçekçi Bakım, Türkçe Sesli Konuşma & Kariyer/7 Günlük Ödül:** Pompa/ekipman kondisyonu (`%100 -> %40` aşınma & 1 dokunuşla Teknik Bakım), yakınlaşınca/sokak modunda yerleşik `tr-TR` sesle konuşan karakterler + 3B konuşma balonu (`⚙️` ayarlardan aç/kapat), gerçekçi patron telefon teklifleri, 6 adımlı **Kariyer Zinciri** ve **7 Günlük Giriş Ödülü** eklendi.
+
+  - **v40.0 — Foto-Gerçekçi 3B Yansıma (IBL), Granüllü Asfalt/Dalgalı Karadeniz & Ultra Akıcı Mobil Draw-Call Optimizasyonu (`engine3d.js`, `models/ortak_parcalar.js`, `style.css`, `index.html`):**
+    - **Gerçekçi 3B Görsellik (`PMREMGenerator` IBL & PBR Malzemeler):** Gündüz, gün batımı ve gece için gökyüzünden üretilen **çevre yansıma haritası (`scene.environment`)** eklendi; araç boyaları gerçek metalik parıltıya, binalar/araç camları sütlü saydamlık yerine derin yansımalı otomotiv/mimari cama geçti. Asfalta ve Karadeniz denizine kabartma haritası (`bumpMap`) + tüm bina/araçların altına yumuşak zemin temas gölgesi (AO) eklendi.
+    - **Kasma/Donma Giderme (Mobil FPS & Çizim Çağrısı Düşüşü):** ~560 yol şerit çizgisi tek `InstancedMesh` (1 çizim çağrısı) içine birleştirildi; 82 özel modelde geometri/malzeme/pencere cephe önbelleği + akıllı gölge filtresi kuruldu; otobüs içi görünmeyen koltuklar ve gereksiz sahne taramaları kapatıldı; kuşbakışı modda gölge geçişi durdurulup texel-snap ile kaydırma titremesi kaldırıldı; 2B üst etiketlerde metin genişliği önbelleği ve `getPerfStats()` tanılama ölçümü eklendi.
+    - **Cam HUD Okunurluk Cilası:** Yüzen butonlar, mini radar ve uyarı rozetlerine parlak gün ışığı ve gece asfaltı üstünde net okunurluk sağlayan ince üst kenar parlaması ve koyu kontrast kenarlık eklendi.
 
 ## 📌 Diğer Bilgisayardaki Asistana Devir Notu (28 Kasım — v29.0 Son Durum)
 - **Mevcut Sürüm:** **v29.0** — 16 Arazi, 1+10 Kilitli Çevre Şehir, Mevcut Başkan Ekrem Çetin -> Adım Adım Seçim sistemi, ferah 4'lü menü tasarımı ve 34 yeni gerçek şehir sistemi tamamlandı; 5 senaryolu tam simülasyon testinden (`TEST 1..5`) **0 hata** ile geçti.

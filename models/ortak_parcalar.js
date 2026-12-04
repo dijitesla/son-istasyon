@@ -7,11 +7,125 @@
   const signTexCache = {};
   const flagTexCache = {};
   const wheelGeoCache = {};
+  const boxGeoCache = {};
+  const cylGeoCache = {};
+  const planeGeoCache = {};
+  const dodecGeoCache = {};
+  const spMatCache = {};
+  const facadeTexCache = {};
+  let contactShadowMat = null;
+
+  function tagCached(obj) {
+    if (obj) obj.__cached = true;
+    return obj;
+  }
 
   function getWheelGeo(THREE, r, w, seg) {
     const k = r.toFixed(3) + "_" + w.toFixed(3) + "_" + seg;
-    if (!wheelGeoCache[k]) wheelGeoCache[k] = new THREE.CylinderGeometry(r, r, w, seg);
+    if (!wheelGeoCache[k]) wheelGeoCache[k] = tagCached(new THREE.CylinderGeometry(r, r, w, seg));
     return wheelGeoCache[k];
+  }
+
+  function getBoxGeo(THREE, w, h, d) {
+    const k = w.toFixed(2) + "_" + h.toFixed(2) + "_" + d.toFixed(2);
+    if (!boxGeoCache[k]) boxGeoCache[k] = tagCached(new THREE.BoxGeometry(w, h, d));
+    return boxGeoCache[k];
+  }
+
+  function getCylGeo(THREE, rt, rb, h, seg) {
+    const k = rt.toFixed(2) + "_" + rb.toFixed(2) + "_" + h.toFixed(2) + "_" + (seg || 10);
+    if (!cylGeoCache[k]) cylGeoCache[k] = tagCached(new THREE.CylinderGeometry(rt, rb, h, seg || 10));
+    return cylGeoCache[k];
+  }
+
+  function getPlaneGeo(THREE, w, h) {
+    const k = w.toFixed(2) + "_" + h.toFixed(2);
+    if (!planeGeoCache[k]) planeGeoCache[k] = tagCached(new THREE.PlaneGeometry(w, h));
+    return planeGeoCache[k];
+  }
+
+  function getDodecGeo(THREE, r) {
+    const k = r.toFixed(2);
+    if (!dodecGeoCache[k]) dodecGeoCache[k] = tagCached(new THREE.DodecahedronGeometry(r, 1));
+    return dodecGeoCache[k];
+  }
+
+  function getContactShadowMat(THREE) {
+    if (contactShadowMat) return contactShadowMat;
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 128;
+    const g = c.getContext("2d");
+    const grad = g.createRadialGradient(64, 64, 10, 64, 64, 62);
+    grad.addColorStop(0, "rgba(4, 8, 18, 0.56)");
+    grad.addColorStop(0.65, "rgba(4, 8, 18, 0.24)");
+    grad.addColorStop(1, "rgba(4, 8, 18, 0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    const tex = tagCached(new THREE.CanvasTexture(c));
+    contactShadowMat = tagCached(
+      new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1
+      })
+    );
+    return contactShadowMat;
+  }
+
+  SP.addContactShadow = function (THREE, parent, w, d, x, z) {
+    const m = new THREE.Mesh(getPlaneGeo(THREE, w, d), getContactShadowMat(THREE));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x || 0, 0.03, z || 0);
+    m.castShadow = false;
+    m.receiveShadow = false;
+    parent.add(m);
+    return m;
+  };
+
+  function getBuildingWindowFacadeMat(THREE, cols, rows, isNightLit) {
+    const key = cols + "_" + rows + "_" + (isNightLit ? 1 : 0);
+    if (facadeTexCache[key]) return facadeTexCache[key];
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext("2d");
+    ctx.clearRect(0, 0, 256, 256);
+    const cw = 256 / Math.max(1, cols);
+    const ch = 256 / Math.max(1, rows);
+    for (let r = 0; r < rows; r++) {
+      for (let col = 0; col < cols; col++) {
+        const px = col * cw + cw * 0.16;
+        const py = r * ch + ch * 0.18;
+        const ww = cw * 0.68;
+        const wh = ch * 0.62;
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(px - 2, py - 2, ww + 4, wh + 4);
+        const lit = (r + col) % 2 === 0;
+        ctx.fillStyle = lit ? "#93c5fd" : "#1e3a5f";
+        ctx.fillRect(px, py, ww, wh);
+        ctx.fillStyle = "rgba(255,255,255,0.28)";
+        ctx.fillRect(px + 2, py + 2, ww - 4, Math.max(3, wh * 0.18));
+      }
+    }
+    const tex = tagCached(new THREE.CanvasTexture(c));
+    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+    const mat = tagCached(
+      new THREE.MeshStandardMaterial({
+        map: tex,
+        transparent: true,
+        roughness: 0.08,
+        metalness: 0.82,
+        emissive: new THREE.Color(0xfef08a),
+        emissiveMap: tex,
+        emissiveIntensity: 0.08,
+        depthWrite: false
+      })
+    );
+    facadeTexCache[key] = mat;
+    return mat;
   }
 
   SP.register = function (id, meta, factory) {
@@ -28,28 +142,57 @@
 
   SP.mat = function (THREE, color, opts) {
     opts = opts || {};
+    const rough = opts.roughness !== undefined ? opts.roughness : 0.45;
+    const metal = opts.metalness !== undefined ? opts.metalness : 0.2;
+    const em = opts.emissive !== undefined ? opts.emissive : 0x000000;
+    const emInt = opts.emissiveIntensity !== undefined ? opts.emissiveIntensity : 0;
+    const tr = !!opts.transparent;
+    const op = opts.opacity !== undefined ? opts.opacity : 1.0;
+    const side = opts.side || THREE.FrontSide;
+    if (!opts.unique) {
+      const k = color + "_" + rough.toFixed(2) + "_" + metal.toFixed(2) + "_" + em + "_" + emInt.toFixed(2) + "_" + (tr ? 1 : 0) + "_" + op.toFixed(2) + "_" + side;
+      if (spMatCache[k]) return spMatCache[k];
+      const m = tagCached(new THREE.MeshStandardMaterial({
+        color: color,
+        roughness: rough,
+        metalness: metal,
+        emissive: em,
+        emissiveIntensity: emInt,
+        transparent: tr,
+        opacity: op,
+        side: side
+      }));
+      spMatCache[k] = m;
+      return m;
+    }
     return new THREE.MeshStandardMaterial({
       color: color,
-      roughness: opts.roughness !== undefined ? opts.roughness : 0.45,
-      metalness: opts.metalness !== undefined ? opts.metalness : 0.2,
-      emissive: opts.emissive !== undefined ? opts.emissive : 0x000000,
-      emissiveIntensity: opts.emissiveIntensity !== undefined ? opts.emissiveIntensity : 0,
-      transparent: !!opts.transparent,
-      opacity: opts.opacity !== undefined ? opts.opacity : 1.0,
-      side: opts.side || THREE.FrontSide
+      roughness: rough,
+      metalness: metal,
+      emissive: em,
+      emissiveIntensity: emInt,
+      transparent: tr,
+      opacity: op,
+      side: side
     });
   };
 
-  SP.glassMat = function (THREE, tint, opacity) {
-    return new THREE.MeshStandardMaterial({
-      color: tint !== undefined ? tint : 0x8ecae6,
-      transparent: true,
-      opacity: opacity !== undefined ? opacity : 0.38,
-      roughness: 0.08,
-      metalness: 0.25,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    });
+  // v40.0 — Yansımalı Gerçekçi Otomotiv / Mimari Cam (Sıfır Şeffaflık Overdraw + Gökyüzü Yansıması!)
+  SP.glassMat = function (THREE, tint) {
+    const col = tint !== undefined ? tint : 0x0d1f38;
+    const k = "glass_v40_" + col;
+    if (spMatCache[k]) return spMatCache[k];
+    const m = tagCached(
+      new THREE.MeshStandardMaterial({
+        color: 0x0b192c,
+        roughness: 0.05,
+        metalness: 0.9,
+        envMapIntensity: 1.45,
+        side: THREE.FrontSide
+      })
+    );
+    spMatCache[k] = m;
+    return m;
   };
 
   SP.makeSignTexture = function (THREE, text, bgColor, textColor, opts) {
@@ -95,7 +238,8 @@
       ctx.fillText(line, centerX, y, w * (opts.trStrip ? 0.80 : 0.92));
     });
 
-    const tex = new THREE.CanvasTexture(canvas);
+    const tex = tagCached(new THREE.CanvasTexture(canvas));
+    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
     tex.needsUpdate = true;
     signTexCache[cacheKey] = tex;
     return tex;
@@ -110,28 +254,30 @@
       metalness: 0.1,
       emissive: opts.nightGlow ? new THREE.Color(opts.glowColor || "#ffffff") : new THREE.Color(0x000000),
       emissiveMap: opts.nightGlow ? tex : null,
-      emissiveIntensity: opts.dayGlow !== undefined ? opts.dayGlow : 0.22
+      emissiveIntensity: opts.dayGlow !== undefined ? opts.dayGlow : 0.18
     });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    const mesh = new THREE.Mesh(getPlaneGeo(THREE, w, h), mat);
     if (opts.nightGlow) {
       mesh.userData.nightGlow = opts.glowIntensity || 1.35;
-      mesh.userData.dayGlow = opts.dayGlow !== undefined ? opts.dayGlow : 0.22;
+      mesh.userData.dayGlow = opts.dayGlow !== undefined ? opts.dayGlow : 0.18;
     }
     return mesh;
   };
 
   SP.makeBox = function (THREE, w, h, d, mat, x, y, z) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    const m = new THREE.Mesh(getBoxGeo(THREE, w, h, d), mat);
     m.position.set(x || 0, y || 0, z || 0);
-    m.castShadow = true;
+    // Akıllı gölge kuralı: yalnızca ana gövde & bina kütleleri gölge düşürür (%80 daha az gölge üçgeni!)
+    const bigMass = w >= 1.6 && h >= 0.65 && d >= 1.6;
+    m.castShadow = bigMass;
     m.receiveShadow = true;
     return m;
   };
 
   SP.makeCyl = function (THREE, rt, rb, h, seg, mat, x, y, z) {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 14), mat);
+    const m = new THREE.Mesh(getCylGeo(THREE, rt, rb, h, seg || 10), mat);
     m.position.set(x || 0, y || 0, z || 0);
-    m.castShadow = true;
+    m.castShadow = Math.max(rt, rb) >= 0.45 && h >= 1.5;
     m.receiveShadow = true;
     return m;
   };
@@ -139,22 +285,15 @@
   SP.addWheel = function (THREE, parent, x, y, z, radius, width, rimColor, whitewall) {
     const g = new THREE.Group();
     const tireMat = SP.mat(THREE, 0x181c22, { roughness: 0.88, metalness: 0.05 });
-    const rimMat = SP.mat(THREE, rimColor || 0xdbe2ea, { roughness: 0.22, metalness: 0.85 });
-    const tire = new THREE.Mesh(getWheelGeo(THREE, radius, width, 16), tireMat);
+    const rimMat = SP.mat(THREE, rimColor || 0xdbe2ea, { roughness: 0.18, metalness: 0.9 });
+    const tire = new THREE.Mesh(getWheelGeo(THREE, radius, width, 12), tireMat);
     tire.rotation.z = Math.PI / 2;
-    tire.castShadow = true;
+    tire.castShadow = false;
     g.add(tire);
-    if (whitewall) {
-      const ww = new THREE.Mesh(getWheelGeo(THREE, radius * 0.80, width + 0.008, 14), SP.mat(THREE, 0xf8fafc, { roughness: 0.5 }));
-      ww.rotation.z = Math.PI / 2;
-      g.add(ww);
-    }
-    const rim = new THREE.Mesh(getWheelGeo(THREE, radius * 0.62, width + 0.016, 12), rimMat);
+    const rim = new THREE.Mesh(getWheelGeo(THREE, radius * 0.62, width + 0.018, 10), rimMat);
     rim.rotation.z = Math.PI / 2;
+    rim.castShadow = false;
     g.add(rim);
-    const hub = new THREE.Mesh(getWheelGeo(THREE, radius * 0.22, width + 0.032, 10), SP.mat(THREE, 0x334155, { metalness: 0.7 }));
-    hub.rotation.z = Math.PI / 2;
-    g.add(hub);
     g.position.set(x, y, z);
     parent.add(g);
     return g;
@@ -162,6 +301,8 @@
 
   SP.addInterior = function (THREE, parent, cfg) {
     cfg = cfg || {};
+    // Trafikteki uzak araçlarda görünmeyen 15–81 koltuk mesh'ini atla (yalnızca Showroom / detaylı modda kur!)
+    if (!cfg.detailedInterior) return;
     const seatMat = SP.mat(THREE, cfg.seatColor || 0x334155, { roughness: 0.78 });
     const dashMat = SP.mat(THREE, 0x181c24, { roughness: 0.65 });
     const y0 = cfg.floorY || 0.50;
@@ -172,21 +313,12 @@
     const xSpan = cfg.xSpan || 0.42;
 
     parent.add(SP.makeBox(THREE, xSpan * 2 + 0.52, 0.32, 0.34, dashMat, 0, y0 + 0.30, zFront - 0.52));
-    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.022, 8, 14), SP.mat(THREE, 0x111827, { roughness: 0.45 }));
-    wheel.position.set(-xSpan, y0 + 0.42, zFront - 0.32);
-    wheel.rotation.x = Math.PI * 0.22;
-    parent.add(wheel);
-
-    const screen = SP.makeBox(THREE, 0.24, 0.13, 0.02, SP.mat(THREE, 0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 0.5 }), 0, y0 + 0.39, zFront - 0.35);
-    parent.add(screen);
-
     for (let r = 0; r < rows; r++) {
       const z = zFront + r * rowSpacing;
       for (let c = 0; c < cols; c++) {
         const x = cols === 1 ? 0 : (-xSpan + (c / (cols - 1)) * xSpan * 2);
         parent.add(SP.makeBox(THREE, 0.42, 0.13, 0.44, seatMat, x, y0 + 0.12, z));
         parent.add(SP.makeBox(THREE, 0.40, 0.45, 0.11, seatMat, x, y0 + 0.37, z + 0.18));
-        parent.add(SP.makeBox(THREE, 0.21, 0.14, 0.09, seatMat, x, y0 + 0.65, z + 0.18));
       }
     }
   };
@@ -263,7 +395,8 @@
         ctx.textBaseline = "middle";
         ctx.fillText("ŞP", 128, 84);
       }
-      tex = new THREE.CanvasTexture(canvas);
+      tex = tagCached(new THREE.CanvasTexture(canvas));
+      if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
       flagTexCache[fKey] = tex;
     }
     const flagW = Math.min(1.65, height * 0.28);
@@ -271,7 +404,7 @@
     const pivot = new THREE.Group();
     pivot.position.set(x, y + height - flagH / 2 - 0.06, z);
     const flag = new THREE.Mesh(
-      new THREE.PlaneGeometry(flagW, flagH),
+      getPlaneGeo(THREE, flagW, flagH),
       new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.5 })
     );
     flag.position.x = flagW / 2;
@@ -287,13 +420,13 @@
   SP.addTree = function (THREE, parent, x, z, scale) {
     scale = scale || 1;
     const g = new THREE.Group();
-    g.add(SP.makeCyl(THREE, 0.14 * scale, 0.2 * scale, 1.45 * scale, 7, SP.mat(THREE, 0x6b4226, { roughness: 0.9 }), 0, 0.72 * scale, 0));
-    const s1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.92 * scale, 1), SP.mat(THREE, 0x2e7d32, { roughness: 0.82 }));
+    g.add(SP.makeCyl(THREE, 0.14 * scale, 0.2 * scale, 1.45 * scale, 6, SP.mat(THREE, 0x6b4226, { roughness: 0.9 }), 0, 0.72 * scale, 0));
+    const s1 = new THREE.Mesh(getDodecGeo(THREE, 0.92 * scale), SP.mat(THREE, 0x2e7d32, { roughness: 0.84 }));
     s1.position.set(0, 1.9 * scale, 0);
-    s1.castShadow = true;
-    const s2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65 * scale, 1), SP.mat(THREE, 0x388e3c, { roughness: 0.82 }));
+    s1.castShadow = false;
+    const s2 = new THREE.Mesh(getDodecGeo(THREE, 0.65 * scale), SP.mat(THREE, 0x388e3c, { roughness: 0.84 }));
     s2.position.set(0.42 * scale, 2.3 * scale, 0.18 * scale);
-    s2.castShadow = true;
+    s2.castShadow = false;
     g.add(s1, s2);
     g.position.set(x, 0, z);
     parent.add(g);
@@ -302,7 +435,7 @@
   SP.addStreetLamp = function (THREE, parent, x, z, h, nightLights) {
     h = h || 4.8;
     const poleMat = SP.mat(THREE, 0x334155, { metalness: 0.7, roughness: 0.35 });
-    parent.add(SP.makeCyl(THREE, 0.06, 0.1, h, 8, poleMat, x, h / 2, z));
+    parent.add(SP.makeCyl(THREE, 0.06, 0.1, h, 7, poleMat, x, h / 2, z));
     parent.add(SP.makeBox(THREE, 0.65, 0.08, 0.12, poleMat, x - 0.28, h, z));
     const bulbMat = SP.mat(THREE, 0xfef3c7, { emissive: 0xfde68a, emissiveIntensity: 0.15 });
     parent.add(SP.makeBox(THREE, 0.42, 0.1, 0.18, bulbMat, x - 0.45, h - 0.07, z));
@@ -311,9 +444,17 @@
 
   SP.attachController = function (group, nightLights, animList, glowMeshes) {
     glowMeshes = glowMeshes || [];
+    // Akşam/sabah geçişinde traverse() takılmasını sıfırlamak için nightGlow nesnelerini 1 kez topla!
+    const nightGlowObjs = [];
+    group.traverse(function (obj) {
+      if (obj.userData && obj.userData.nightGlow && obj.material) {
+        nightGlowObjs.push(obj);
+      }
+    });
     group.userData = group.userData || {};
     group.userData.isSP3D = true;
     group.userData.isNight = false;
+    group.userData.hasAnims = animList.length > 0;
     group.userData.setNight = function (isNight) {
       group.userData.isNight = !!isNight;
       for (let i = 0; i < nightLights.length; i++) {
@@ -322,11 +463,10 @@
       for (let i = 0; i < glowMeshes.length; i++) {
         glowMeshes[i].visible = !!isNight;
       }
-      group.traverse(function (obj) {
-        if (obj.userData && obj.userData.nightGlow && obj.material) {
-          obj.material.emissiveIntensity = isNight ? obj.userData.nightGlow : (obj.userData.dayGlow || 0.2);
-        }
-      });
+      for (let i = 0; i < nightGlowObjs.length; i++) {
+        const obj = nightGlowObjs[i];
+        obj.material.emissiveIntensity = isNight ? obj.userData.nightGlow : (obj.userData.dayGlow || 0.18);
+      }
     };
     group.userData.update = function (dt, t, isNight) {
       if (isNight !== undefined && isNight !== group.userData.isNight) {
@@ -348,12 +488,13 @@
 
     const mainCol = overrideColor !== undefined && overrideColor !== null ? overrideColor : spec.color;
     const bodyMat = SP.mat(THREE, mainCol, {
-      roughness: spec.roughness !== undefined ? spec.roughness : 0.26,
-      metalness: spec.metalness !== undefined ? spec.metalness : 0.46
+      unique: !!spec.allowRecolor,
+      roughness: spec.roughness !== undefined ? Math.min(0.24, spec.roughness) : 0.19,
+      metalness: spec.metalness !== undefined ? Math.max(0.5, spec.metalness) : 0.56
     });
     const secMat = SP.mat(THREE, spec.secondaryColor || 0x1e293b, { roughness: 0.45, metalness: 0.35 });
-    const chromeMat = SP.mat(THREE, 0xe5e7eb, { roughness: 0.15, metalness: 0.92 });
-    const glass = SP.glassMat(THREE, spec.glassTint || 0x99ccff, spec.glassOpacity || 0.36);
+    const chromeMat = SP.mat(THREE, 0xe5e7eb, { roughness: 0.12, metalness: 0.94 });
+    const glass = SP.glassMat(THREE, spec.glassTint || 0x0b192c);
 
     const W = spec.width || 1.95;
     const L = spec.length || 4.55;
@@ -361,6 +502,7 @@
     const wr = spec.wheelR || 0.36;
     const ww = spec.wheelW || 0.26;
     const baseY = wr + (spec.groundClearance || 0.06);
+    SP.addContactShadow(THREE, g, W * 1.35, L * 1.15, 0, 0);
 
     if (spec.kind === "motorcycle") {
       g.add(SP.makeBox(THREE, 0.48, 0.42, 1.35, bodyMat, 0, 0.62, 0));
@@ -930,21 +1072,17 @@
 
       const floors = Math.max(1, Math.floor((bh - 2.6) / 2.2));
       const winCols = Math.max(2, Math.floor(bw / 2.2));
-      const winMatOn = SP.mat(THREE, 0xbae6fd, { emissive: 0xfef08a, emissiveIntensity: 0.14, roughness: 0.15 });
-      const winMatOff = SP.mat(THREE, 0x60a5fa, { emissive: 0x38bdf8, emissiveIntensity: 0.05, roughness: 0.15 });
-      nightLights.push({ mat: winMatOn, day: 0.14, night: 1.7 });
-      nightLights.push({ mat: winMatOff, day: 0.05, night: 0.45 });
-
-      for (let fl = 0; fl < floors; fl++) {
-        const wy = 3.4 + fl * 2.1;
-        if (wy + 0.7 > bh) break;
-        for (let c = 0; c < winCols; c++) {
-          const wx = -bw / 2 + 1.1 + (c / Math.max(1, winCols - 1)) * (bw - 2.2);
-          const wm = (fl + c) % 2 === 0 ? winMatOn : winMatOff;
-          g.add(SP.makeBox(THREE, 1.25, 1.15, 0.08, wm, wx, wy, bz - bd / 2 - 0.03));
-          g.add(SP.makeBox(THREE, 1.25, 1.15, 0.08, wm, wx, wy, bz + bd / 2 + 0.03));
-        }
-      }
+      const winH = Math.max(1.6, bh - 3.0);
+      const winY = 2.8 + winH / 2;
+      const facadeMat = getBuildingWindowFacadeMat(THREE, winCols, floors, true);
+      nightLights.push({ mat: facadeMat, day: 0.08, night: 1.45 });
+      const frontWin = new THREE.Mesh(getPlaneGeo(THREE, bw - 0.6, winH), facadeMat);
+      frontWin.position.set(0, winY, bz - bd / 2 - 0.05);
+      frontWin.rotation.y = Math.PI;
+      const backWin = new THREE.Mesh(getPlaneGeo(THREE, bw - 0.6, winH), facadeMat);
+      backWin.position.set(0, winY, bz + bd / 2 + 0.05);
+      g.add(frontWin, backWin);
+      SP.addContactShadow(THREE, g, bw * 1.24, bd * 1.24, 0, bz);
 
       if (spec.columns) {
         const colN = 4;
