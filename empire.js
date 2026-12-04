@@ -1604,6 +1604,7 @@ window.EmpireSystem = (function () {
           ${emp.land2Staff.land2Manager ? "OTOPİLOT ✓" : "18500 ₺"}
         </button>
       </div>
+      <div class="v32-sec-hdr">🛍️ GRAND AVM DÜKKANLARI (8 MAĞAZA)</div>
     `;
 
     MALL_SHOPS.forEach((shop) => {

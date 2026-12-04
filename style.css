@@ -3516,27 +3516,41 @@ html, body {
 }
 
 /* =========================================================================
-   v42.3 — AKILLI 2 SÜTUNLU KARE KART IZGARASI (AZ KAYDIRMA, NET OKUNURLUK!)
+   v42.4 — TÜM MENÜLERDE AKILLI 2 SÜTUNLU KARE KART IZGARASI (AZ KAYDIRMA, NET OKUNURLUK!)
    ========================================================================= */
 
-/* 1. Üst Sekme Çubuğu: "Görev & Kupa" gibi 4'lü sekmeler kenarda asla kesilmez! */
-.modal-box > .subtab-row {
+/* 1. Tüm Modal Sekme Çubukları: 4'lü sekmeler kenarda asla kesilmez! */
+.modal-box > .subtab-row,
+.subtab-row {
   gap: 5px;
+}
+.modal-box > .subtab-row {
   padding: 7px 10px;
 }
-.city-tab-btn, .phone-nav-btn, .hub-tab-btn, .metro28-tab-btn {
+.city-tab-btn, .phone-nav-btn, .hub-tab-btn, .metro28-tab-btn,
+.bank36-tab-btn, .rc29-tab-btn, .arena38-tab-btn, .cmd23-tab-btn, .dist24-tab-btn, .dir-main-tab {
   flex: 1 1 0;
   min-width: 0;
   padding: 6px 4px;
   font-size: 11px;
   letter-spacing: -0.01em;
 }
-.subtab-row:has(> :nth-child(5)) > button {
-  flex: 1 1 calc(33.33% - 6px);
-  min-width: 72px;
+.modal-box > .subtab-row:has(> :nth-child(5)),
+.modal-box > .pill-tabs-scroll {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 5px !important;
+  overflow: visible !important;
+}
+.modal-box > .subtab-row:has(> :nth-child(5)) > button,
+.modal-box > .pill-tabs-scroll > button {
+  flex: 1 1 calc(33.33% - 6px) !important;
+  min-width: 96px !important;
+  padding: 6px 6px !important;
+  font-size: 11px !important;
 }
 
-/* 2. Yükseltme, Atama, Yönetim, Ticaret & Belediye Pencereleri -> 2 Sütunlu Izgara */
+/* 2. Oyun İçi TÜM Yükseltme, Atama, Yönetim, Ticaret, Belediye, Banka, Arazi, Galeri & Telefon Menüler -> 2 Sütunlu Izgara */
 #upgradesList,
 #staffList,
 #holdingHubBody,
@@ -3547,7 +3561,12 @@ html, body {
 #land2ModalBody,
 #land3ModalBody,
 #commandV23Body,
-#careerModalBody {
+#careerModalBody,
+#bankCenterBody,
+#landsDirectoryList,
+#worldCitiesSubBox,
+#phoneAppScreen,
+#interactiveArenaBody {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-auto-rows: max-content;
@@ -3557,24 +3576,27 @@ html, body {
   padding: 10px 11px;
 }
 
-/* Varsayılan olarak tüm başlık, özet, tablo ve özel kutular tam genişlik kalır */
-#upgradesList > *,
-#staffList > *,
-#holdingHubBody > *,
-#realCityBody > *,
-#metropolisBody > *,
-#cityModalBody > *,
-#cityDistrictBody > *,
-#land2ModalBody > *,
-#land3ModalBody > *,
-#commandV23Body > *,
-#careerModalBody > * {
+/* Arazi Rehberi içindeki bölge kutuları da kendi içindeki arazi kartlarını 2 sütunlu dizer */
+.rep-section:has(> .mall-shop-card) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  gap: 7px;
+  align-items: stretch;
+}
+.rep-section:has(> .mall-shop-card) > * {
+  grid-column: 1 / -1;
+  margin-bottom: 0 !important;
+}
+
+/* Varsayılan olarak tüm başlık, özet, tablo, form ve özel kutular tam genişlik kalır */
+:is(#upgradesList, #staffList, #holdingHubBody, #realCityBody, #metropolisBody, #cityModalBody, #cityDistrictBody, #land2ModalBody, #land3ModalBody, #commandV23Body, #careerModalBody, #bankCenterBody, #landsDirectoryList, #worldCitiesSubBox, #phoneAppScreen, #interactiveArenaBody) > * {
   grid-column: 1 / -1;
   margin-bottom: 0 !important;
 }
 
 /* Tek butonlu yükseltme/atama/satın alma kartları otomatik 2'li kare kart olur! */
-:is(#upgradesList, #staffList, #holdingHubBody, #realCityBody, #metropolisBody, #cityModalBody, #cityDistrictBody, #land2ModalBody, #land3ModalBody, #commandV23Body, #careerModalBody)
+:is(#upgradesList, #staffList, #holdingHubBody, #realCityBody, #metropolisBody, #cityModalBody, #cityDistrictBody, #land2ModalBody, #land3ModalBody, #commandV23Body, #careerModalBody, #bankCenterBody, #landsDirectoryList, #worldCitiesSubBox, #phoneAppScreen, #interactiveArenaBody)
   > :is(.v32-card, .upgrade-card):not(:has(.rival-toggle-btn, .shift-pill, .shop-btn-row, .stock-actions, .sal-btn, input, textarea, select, .rep-row, button ~ button)) {
   grid-column: span 1;
   display: grid;
@@ -3587,15 +3609,105 @@ html, body {
   border-radius: 13px;
 }
 
-/* Kendi bölümünde tek başına kalan kart (örn. Ülke Çapı Bayilik) yarım boşluk bırakmaz, tam genişlik uzanır! */
-:is(#upgradesList, #staffList, #holdingHubBody, #realCityBody, #metropolisBody, #cityModalBody, #cityDistrictBody, #land2ModalBody, #land3ModalBody, #commandV23Body, #careerModalBody)
-  > :not(.v32-card):not(.upgrade-card) + .v32-card:last-child,
-:is(#upgradesList, #staffList, #holdingHubBody, #realCityBody, #metropolisBody, #cityModalBody, #cityDistrictBody, #land2ModalBody, #land3ModalBody, #commandV23Body, #careerModalBody)
-  > :not(.v32-card):not(.upgrade-card) + .v32-card:has(+ :not(.v32-card):not(.upgrade-card)),
-:is(#upgradesList, #staffList, #holdingHubBody, #realCityBody, #metropolisBody, #cityModalBody, #cityDistrictBody, #land2ModalBody, #land3ModalBody, #commandV23Body, #careerModalBody)
-  > :not(.v32-card):not(.upgrade-card) + .upgrade-card:last-child,
-:is(#upgradesList, #staffList, #holdingHubBody, #realCityBody, #metropolisBody, #cityModalBody, #cityDistrictBody, #land2ModalBody, #land3ModalBody, #commandV23Body, #careerModalBody)
-  > :not(.v32-card):not(.upgrade-card) + .upgrade-card:has(+ :not(.v32-card):not(.upgrade-card)) {
+/* AVM Dükkanları, Bungalovlar, 15 Proje Seçimi, 16 Arazi Rehberi & Konut Projeleri (.mall-shop-card) -> 2 Sütunlu Kare Kart! */
+:is(#land2ModalBody, #land3ModalBody, #realCityBody, #landsDirectoryList, #worldCitiesSubBox, .rep-section) > .mall-shop-card {
+  grid-column: span 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px 9px 8px;
+  margin-bottom: 0 !important;
+  min-height: 0;
+  height: auto;
+  box-sizing: border-box;
+  border-radius: 13px;
+}
+.mall-shop-card .shop-top-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-bottom: 0;
+}
+.mall-shop-card .shop-title {
+  font-size: 12.2px;
+  font-weight: 700;
+  line-height: 1.26;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mall-shop-card .shop-status-tag {
+  font-size: 9.5px;
+  padding: 2px 6px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mall-shop-card > div:not(.shop-top-row):not(.shop-btn-row) {
+  font-size: 10.8px !important;
+  line-height: 1.32 !important;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mall-shop-card .shop-btn-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 2px;
+}
+.mall-shop-card .shop-action-btn {
+  flex: none !important;
+  width: 100%;
+  height: auto !important;
+  min-height: 32px;
+  padding: 6px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  border-radius: 8px;
+}
+
+/* Patron Telefonu Borsa Hisseleri (.stock-card) -> 2 Sütunlu Kare Kart + 2x2 Al/Sat Mini Butonlar! */
+#phoneAppScreen > .stock-card:has(.stock-actions) {
+  grid-column: span 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 9px 8px 8px;
+  margin-bottom: 0 !important;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+}
+#phoneAppScreen > .stock-card:has(.stock-actions) .stock-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: auto;
+}
+#phoneAppScreen > .stock-card:has(.stock-actions) .stk-btn {
+  padding: 5px 3px;
+  font-size: 10.5px;
+  border-radius: 7px;
+}
+
+/* Kendi bölümünde tek başına kalan kart (örn. Ülke Çapı Bayilik, Termal SPA) yarım boşluk bırakmaz, tam genişlik uzanır! */
+:is(#upgradesList, #staffList, #holdingHubBody, #realCityBody, #metropolisBody, #cityModalBody, #cityDistrictBody, #land2ModalBody, #land3ModalBody, #commandV23Body, #careerModalBody, #bankCenterBody, #landsDirectoryList, #worldCitiesSubBox, #phoneAppScreen, #interactiveArenaBody)
+  > :not(.v32-card):not(.upgrade-card):not(.mall-shop-card) + .v32-card:last-child,
+:is(#upgradesList, #staffList, #holdingHubBody, #realCityBody, #metropolisBody, #cityModalBody, #cityDistrictBody, #land2ModalBody, #land3ModalBody, #commandV23Body, #careerModalBody, #bankCenterBody, #landsDirectoryList, #worldCitiesSubBox, #phoneAppScreen, #interactiveArenaBody)
+  > :not(.v32-card):not(.upgrade-card):not(.mall-shop-card) + .v32-card:has(+ :not(.v32-card):not(.upgrade-card):not(.mall-shop-card)),
+:is(#upgradesList, #staffList, #holdingHubBody, #realCityBody, #metropolisBody, #cityModalBody, #cityDistrictBody, #land2ModalBody, #land3ModalBody, #commandV23Body, #careerModalBody, #bankCenterBody, #landsDirectoryList, #worldCitiesSubBox, #phoneAppScreen, #interactiveArenaBody)
+  > :not(.v32-card):not(.upgrade-card):not(.mall-shop-card) + .upgrade-card:last-child,
+:is(#upgradesList, #staffList, #holdingHubBody, #realCityBody, #metropolisBody, #cityModalBody, #cityDistrictBody, #land2ModalBody, #land3ModalBody, #commandV23Body, #careerModalBody, #bankCenterBody, #landsDirectoryList, #worldCitiesSubBox, #phoneAppScreen, #interactiveArenaBody)
+  > :not(.v32-card):not(.upgrade-card):not(.mall-shop-card) + .upgrade-card:has(+ :not(.v32-card):not(.upgrade-card):not(.mall-shop-card)) {
   grid-column: 1 / -1;
 }
 
