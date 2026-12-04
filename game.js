@@ -995,12 +995,31 @@
     const dx = wp.x - vehicle.x;
     const dy = wp.y - vehicle.y;
     const dist = Math.hypot(dx, dy);
-    const spd = wp.speed || 120;
+    let spd = wp.speed || 120;
 
     if (dist > 1) {
       const moveAngle = Math.atan2(dy, dx) + Math.PI / 2;
       const desiredAngle = wp.reverse ? moveAngle + Math.PI : moveAngle;
       vehicle.angle = rotateTowards(vehicle.angle, desiredAngle, turnRate, dt);
+
+      // v42.1 — İstasyon içi araçların giriş/çıkış şeridinde birbirinin içinden geçmesini önle!
+      if (!wp.reverse && Array.isArray(cars) && cars.length > 1) {
+        const ux = dx / dist;
+        const uy = dy / dist;
+        for (let i = 0; i < cars.length; i++) {
+          const other = cars[i];
+          if (other === vehicle) continue;
+          const ox = other.x - vehicle.x;
+          const oy = other.y - vehicle.y;
+          const fwd = ox * ux + oy * uy;
+          if (fwd <= 4 || fwd > 58) continue;
+          const lat = Math.abs(-ox * uy + oy * ux);
+          if (lat < 24) {
+            if (fwd < 44) return false; // Öndeki araç çekilene kadar bekle
+            spd *= (fwd - 44) / 14;
+          }
+        }
+      }
     }
 
     if (dist <= spd * dt) {

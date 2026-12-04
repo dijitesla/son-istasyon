@@ -1,6 +1,96 @@
-// Son İstasyon v22.0 — TEK DEV AÇIK DÜNYA 2×5 ŞEHİR BULVARI 3D MOTORU (Three.js)
-// 10 arazinin tamamı tek bir kesintisiz 3D şehir bulvarında (Üst Sıra 1–5, Alt Sıra 6–10) yan yana & arka arkaya!
-// Parmağınla sürükleyip gez, uzaklaştırıp tüm imparatorluğu gör, istediğin araziye doğrudan dokun!
+// Son İstasyon v22.0 / Şehir Patronu v42.1 — TEK DEV AÇIK DÜNYA 3D MOTORU + BİRLEŞİK ÇARPIŞMASIZ TRAFİK YÖNETİCİSİ
+
+// v42.1 — Tüm modüllerin (bulvar, otobüs, taksi, tır, kamyon, kurye, ambulans) ortak kullandığı gerçek takip mesafesi motoru!
+window.TrafficDirector = (function () {
+  const slots = new Map();
+  let lastPruneMs = 0;
+
+  function prune(nowMs) {
+    if (nowMs - lastPruneMs < 400) return;
+    lastPruneMs = nowMs;
+    slots.forEach((v, k) => {
+      if (nowMs - v.ts > 650) slots.delete(k);
+    });
+  }
+
+  function safeSpeed(id, wx, wz, dirX, dirZ, len, desiredSpeed) {
+    const nowMs = performance.now();
+    prune(nowMs);
+    const vLen = len || 5.2;
+    let spd = desiredSpeed;
+
+    slots.forEach((o, ok) => {
+      if (ok === id || nowMs - o.ts > 450) return;
+      const dx = o.wx - wx;
+      const dz = o.wz - wz;
+      if (dx * dx + dz * dz > 440) return; // > 21m uzak araçları hızla atla
+
+      const dot = dirX * o.dirX + dirZ * o.dirZ;
+      const fwd = dx * dirX + dz * dirZ;
+      const lat = Math.abs(-dx * dirZ + dz * dirX);
+
+      if (dot > 0.68 && lat < 2.15) {
+        // Aynı şeritteki öndeki araca güvenli tampon mesafesi (eşit konumda kilitlenmeyi önleyen ID sırası!)
+        const isAhead = fwd > 0.05 || (Math.abs(fwd) <= 0.05 && ok < id);
+        if (isAhead) {
+          const minGap = (vLen + o.len) * 0.5 + 2.8;
+          if (fwd < minGap) {
+            spd = 0;
+          } else if (fwd < minGap + 8.5) {
+            const ratio = (fwd - minGap) / 8.5;
+            const cap = Math.max(0, o.speed * 0.94 + desiredSpeed * ratio * 0.65);
+            if (cap < spd) spd = cap;
+          }
+        }
+      } else if (Math.abs(dot) < 0.35 && o.speed > 1.8 && fwd > 1.2) {
+        // 4 kollu kavşakta dikeyden geçen hareketli araca yol ver (deadlock yapmaz!)
+        const crossClear = (vLen + o.len) * 0.5 + 3.6;
+        if (fwd < crossClear && lat < o.len * 0.58 + 2.2) {
+          spd = 0;
+        }
+      }
+    });
+
+    let rec = slots.get(id);
+    if (!rec) {
+      rec = { wx, wz, dirX, dirZ, len: vLen, speed: spd, ts: nowMs };
+      slots.set(id, rec);
+    } else {
+      rec.wx = wx;
+      rec.wz = wz;
+      rec.dirX = dirX;
+      rec.dirZ = dirZ;
+      rec.len = vLen;
+      rec.speed = spd;
+      rec.ts = nowMs;
+    }
+    return spd;
+  }
+
+  function safeWrapCoord(id, targetCoord, fixedCoord, axis, dir, len) {
+    const nowMs = performance.now();
+    let cand = targetCoord;
+    const minSep = (len || 6.0) + 7.5;
+    for (let tries = 0; tries < 5; tries++) {
+      let blocked = false;
+      slots.forEach((o, ok) => {
+        if (ok === id || nowMs - o.ts > 500) return;
+        const wx = axis === "x" ? cand : fixedCoord;
+        const wz = axis === "x" ? fixedCoord : cand;
+        if (Math.abs(o.wx - wx) < minSep && Math.abs(o.wz - wz) < 2.2) {
+          blocked = true;
+        }
+      });
+      if (!blocked) break;
+      cand -= dir * minSep;
+    }
+    return cand;
+  }
+
+  function clearAll() { slots.clear(); }
+
+  return { safeSpeed, safeWrapCoord, clearAll };
+})();
 
 window.Engine3D = (function () {
   const WORLD_W = 480;
@@ -923,47 +1013,47 @@ window.Engine3D = (function () {
     // Tek 2×5 Şehir Bulvarı Zemin & Otoyol Ağı (1 Kez Kurulur!)
     buildUnifiedWorldBase();
 
-    // İki Ana Bulvarda Kesintisiz Akan 22 Zengin Şehir Trafik & Belediye Hizmet Aracı (v34.0 — 52 Plaka!)
+    // İki Ana Bulvarda Ferah ve Eşit Aralıklı 12 Şehir Trafik Aracı (Otobüs/Taksi/Tır Filolarıyla Çakışmaz!)
     const bCols = ["#ef4444", "#38bdf8", "#f8fafc", "#facc15", "#22c55e", "#f97316", "#a855f7", "#cbd5e1"];
     const blvdShapes = [
-      "sedan", "hatch", "suv", "sport", "cabrio", "ev", "retro", "pickup_4x4",
-      "lux_suv", "classic_cabrio", "ev_suv", "supercar", "zabita", "sweeper",
-      "fen_isleri", "boom_truck", "water_tanker", "school_bus", "tour_bus", "foodtruck", "tv_van", "dolmus"
+      "sedan", "hatch", "suv", "sport", "cabrio", "ev",
+      "retro", "pickup_4x4", "lux_suv", "classic_cabrio", "ev_suv", "supercar"
     ];
-    for (let i = 0; i < 22; i++) {
-      const row = i % 2;
-      const dir = i % 4 < 2 ? 1 : -1;
+    boulevardCars.length = 0;
+    for (let i = 0; i < 12; i++) {
+      const laneIdx = i % 4; // 0: z=-63 +X, 1: z=-63 -X, 2: z=9 +X, 3: z=9 -X
+      const row = laneIdx < 2 ? 0 : 1;
+      const dir = laneIdx % 2 === 0 ? 1 : -1;
+      const slotInLane = Math.floor(i / 4); // 0, 1, 2 -> şerit başına 3 araç, ~150m arayla!
       boulevardCars.push({
-        wx: -198 + i * 18.5,
+        wx: -195 + slotInLane * 145 + laneIdx * 28,
         wz: (row === 0 ? -63 : 9) + (dir > 0 ? 1.85 : -1.85),
         dir,
-        speed: 13.5 + (i % 5) * 3.2,
+        speed: 17.5 + (i % 3) * 2.2,
         color: bCols[i % bCols.length],
         shape: blvdShapes[i % blvdShapes.length]
       });
     }
 
-    // İlçeler Arası Otoyollarda Akan 26 Bölgesel Otobüs, Lojistik Tırı & Ticari Araç (Sadece Gerçek Otoyol Koridorlarında!)
+    // Yalnızca Dış Çevre & İlçeler Arası Otoyollarda Akan 14 Bölgesel Araç (Ana 2 Bulvarı Asla Tıkamaz!)
     provinceCars.length = 0;
     const pCorridors = [
-      { axis: "x", fixed: 9,    min: -266, max: 266 },
       { axis: "x", fixed: 73.5, min: -315, max: 315 },
-      { axis: "x", fixed: -63,  min: -252, max: 252 },
       { axis: "x", fixed: -172, min: -252, max: 252 },
       { axis: "x", fixed: -312, min: -252, max: 252 },
-      { axis: "z", fixed: -196, min: -372, max: 70 },
-      { axis: "z", fixed: 196,  min: -372, max: 70 }
+      { axis: "z", fixed: -196, min: -372, max: 66 },
+      { axis: "z", fixed: 196,  min: -372, max: 66 }
     ];
     const provShapes = [
       "coach", "truck", "container_truck", "fridge_truck", "flatbed", "mixer",
-      "dump_truck", "airport_bus", "staff_bus", "vip_van", "snowplow", "camper",
-      "pickup_4x4", "suv", "limo", "lux_suv", "dolmus", "van"
+      "dump_truck", "airport_bus", "staff_bus", "vip_van", "camper", "pickup_4x4", "suv", "lux_suv"
     ];
-    for (let pi = 0; pi < 26; pi++) {
+    for (let pi = 0; pi < 14; pi++) {
       const cor = pCorridors[pi % pCorridors.length];
       const dir = pi % 2 === 0 ? 1 : -1;
       const laneOff = cor.fixed === 73.5 ? 1.45 : 1.75;
-      const pos = cor.min + ((pi * 43) % Math.max(40, cor.max - cor.min));
+      const span = Math.max(80, cor.max - cor.min);
+      const pos = cor.min + ((pi * 87) % span);
       // Türkiye sağ şerit kuralı: Doğu(+X)->+Z, Batı(-X)->-Z, Güney(+Z)->-X, Kuzey(-Z)->+X
       const rightOffset = cor.axis === "x" ? (dir > 0 ? laneOff : -laneOff) : (dir > 0 ? -laneOff : laneOff);
       provinceCars.push({
@@ -973,7 +1063,7 @@ window.Engine3D = (function () {
         max: cor.max,
         pos,
         dir,
-        speed: 17 + (pi % 4) * 3.6,
+        speed: 18.5 + (pi % 3) * 2.5,
         color: bCols[(pi + 2) % bCols.length],
         shape: provShapes[pi % provShapes.length]
       });
@@ -2054,28 +2144,29 @@ window.Engine3D = (function () {
     }
   }
 
-  // v41.1 — Matematiksel Tam Teğetli Dönel Kavşak Sürüş Fiziği!
-  // Sıfır eksen atlaması, sıfır ters direksiyon, sıfır kaldırıma taşma: araç her yönde sağ şeritten pürüzsüz kavisle döner!
+  // v42.1 — Sürekli & Sıçramasız Dönel Kavşak Sürüş Fiziği (Yanal Yumuşak Geçişli — Sıfır Işınlanma!)
   function deflectVehicleAroundRoundabouts(v) {
     const fx = Math.sin(v.angle);
     const fz = -Math.cos(v.angle);
-    // Türkiye sağdan akan trafikte her yön için sağ el dik vektörü: R = (-fz, +fx)
     const rx = -fz;
     const rz = fx;
     for (let ri = 0; ri < WORLD_ROUNDABOUTS.length; ri++) {
       const rb = WORLD_ROUNDABOUTS[ri];
       const laneR = rb.laneR || (rb.r + 1.9);
-      const infLen = laneR + 5.4;
+      const infLen = laneR + 5.6;
       const dx = v.wx - rb.cx;
       const dz = v.wz - rb.cz;
       if (Math.abs(dx) > infLen + 2 || Math.abs(dz) > infLen + 2) continue;
 
-      const s = dx * fx + dz * fz; // Yörünge boyunca mesafe (- yaklaşım, 0 hiza, + çıkış)
-      const t = dx * rx + dz * rz; // Merkezden sağa olan yanal uzaklık
+      const s = dx * fx + dz * fz;
+      const t = dx * rx + dz * rz;
       if (Math.abs(s) >= infLen) continue;
-      if (t < -laneR * 0.85 || t >= laneR) continue;
+      // Yalnızca sağ yaklaşım şeridindeki araçlara yumuşak yanal geçişle uygula (dönen araçlarda sıfır zıplama!)
+      if (t <= 0.35 || t >= laneR) continue;
 
-      const need = laneR - t;
+      const latRaw = Math.min(1, (t - 0.35) / 0.9);
+      const latFade = latRaw * latRaw * (3 - 2 * latRaw);
+      const need = (laneR - t) * latFade;
       const q = (Math.PI * s) / infLen;
       const u = 0.5 * (1 + Math.cos(q));
       const duDs = -0.5 * (Math.PI / infLen) * Math.sin(q);
@@ -2083,7 +2174,6 @@ window.Engine3D = (function () {
       v.wx += rx * need * u;
       v.wz += rz * need * u;
 
-      // Gerçek yol teğeti: dP/ds = F + (need * duDs) * R -> tam doğru burun yönü!
       const tx = fx + rx * (need * duDs);
       const tz = fz + rz * (need * duDs);
       v.angle = Math.atan2(tx, -tz);
@@ -6775,31 +6865,21 @@ window.Engine3D = (function () {
       floats.push({ wx: L.ox + to3DX(ft.x), wz: L.oz + to3DZ(ft.y), text: ft.text, color: ft.color, life: ft.life });
     };
 
-    // 0. İki Ana Şehir Bulvarında Güvenli Takip Mesafeli Trafik (Sıfır Araç İç İçe Geçmesi!)
+    // 0. İki Ana Şehir Bulvarında Birleşik Takip Mesafeli Trafik (TrafficDirector — Sıfır İç İçe Geçme, Sıfır Işınlanma!)
+    const TD = window.TrafficDirector;
     for (let i = 0; i < boulevardCars.length; i++) {
       const bc = boulevardCars[i];
-      let effSpd = bc.speed;
-      for (let j = 0; j < boulevardCars.length; j++) {
-        if (i === j) continue;
-        const ob = boulevardCars[j];
-        if (ob.dir !== bc.dir || Math.abs(ob.wz - bc.wz) > 1.2) continue;
-        let ahead = (ob.wx - bc.wx) * bc.dir;
-        if (ahead < -176) ahead += 352;
-        if (ahead > 0 && ahead < 10.5) {
-          effSpd = Math.min(effSpd, ahead < 6.2 ? ob.speed * 0.45 : ob.speed * 0.85);
-        }
-      }
+      const effSpd = TD ? TD.safeSpeed("blvd_" + i, bc.wx, bc.wz, bc.dir, 0, 5.2, bc.speed) : bc.speed;
       bc.wx += bc.dir * effSpd * dt;
-      if (bc.wx > 176) bc.wx = -176;
-      if (bc.wx < -176) bc.wx = 176;
-      if (isSkyOverview || Math.hypot(bc.wx - curLookAt.x, bc.wz - curLookAt.z) < 115) {
+      if (bc.wx > 246) bc.wx = TD ? TD.safeWrapCoord("blvd_" + i, -246, bc.wz, "x", 1, 5.2) : -246;
+      if (bc.wx < -246) bc.wx = TD ? TD.safeWrapCoord("blvd_" + i, 246, bc.wz, "x", -1, 5.2) : 246;
+      if (isSkyOverview || Math.hypot(bc.wx - curLookAt.x, bc.wz - curLookAt.z) < 148) {
         vehList.push({
           wx: bc.wx,
           wz: bc.wz,
           angle: bc.dir > 0 ? Math.PI / 2 : -Math.PI / 2,
           color: bc.color,
-          shape: bc.shape,
-          isAmbient: true
+          shape: bc.shape
         });
       }
     }
@@ -7765,22 +7845,27 @@ window.Engine3D = (function () {
         s28.floats.forEach((ft) => floats.push(ft));
       }
 
-      // 6) 🗺️ 10 KOMŞU İLÇE + BÖLGESEL TRAFİK + KİLİT ROZETLERİ & KUŞBAKIŞI ETİKETLER!
+      // 6) 🗺️ 10 KOMŞU İLÇE + BÖLGESEL TRAFİK (Dış Otoyollarda Güvenli Takip Mesafesi!)
       for (let pi = 0; pi < provinceCars.length; pi++) {
         const pc = provinceCars[pi];
-        pc.pos += pc.dir * pc.speed * dt;
-        if (pc.pos > pc.max) pc.pos = pc.min;
-        if (pc.pos < pc.min) pc.pos = pc.max;
+        const pwx = pc.axis === "x" ? pc.pos : pc.fixed;
+        const pwz = pc.axis === "x" ? pc.fixed : pc.pos;
+        const dxDir = pc.axis === "x" ? pc.dir : 0;
+        const dzDir = pc.axis === "z" ? pc.dir : 0;
+        const pLen = pc.shape === "coach" || pc.shape === "truck" || pc.shape === "container_truck" ? 9.2 : 6.2;
+        const effP = TD ? TD.safeSpeed("prov_" + pi, pwx, pwz, dxDir, dzDir, pLen, pc.speed) : pc.speed;
+        pc.pos += pc.dir * effP * dt;
+        if (pc.pos > pc.max) pc.pos = TD ? TD.safeWrapCoord("prov_" + pi, pc.min, pc.fixed, pc.axis, 1, pLen) : pc.min;
+        if (pc.pos < pc.min) pc.pos = TD ? TD.safeWrapCoord("prov_" + pi, pc.max, pc.fixed, pc.axis, -1, pLen) : pc.max;
         const cwx = pc.axis === "x" ? pc.pos : pc.fixed;
         const cwz = pc.axis === "x" ? pc.fixed : pc.pos;
-        if (!isBirdseye && (isSkyOverview || Math.hypot(cwx - curLookAt.x, cwz - curLookAt.z) < 135)) {
+        if (!isBirdseye && (isSkyOverview || Math.hypot(cwx - curLookAt.x, cwz - curLookAt.z) < 155)) {
           vehList.push({
             wx: cwx,
             wz: cwz,
             angle: pc.axis === "x" ? (pc.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (pc.dir > 0 ? Math.PI : 0),
             color: pc.color,
-            shape: pc.shape,
-            isAmbient: true
+            shape: pc.shape
           });
         }
       }
@@ -8244,30 +8329,12 @@ window.Engine3D = (function () {
       }
     }
 
-    // v27.0 + v41.2 SIFIR TAHSİSLİ ARAÇ HAVUZU (Kavşak Göbeklerinden Tam Teğet Dönüş + Aynı Şeritte Çakışma Engeli!)
+    // v42.1 — SIFIR YANIP SÖNME & SIFIR KARIŞMA: Hiçbir araç gizlenip atlanmaz, tüm çakışmalar TrafficDirector'da önlenir!
     const shapeUsed = {};
     const isNightVeh = n > 0.34 && !isSkyOverview;
     for (let i = 0; i < vehList.length; i++) {
-      deflectVehicleAroundRoundabouts(vehList[i]);
-    }
-    for (let i = 0; i < vehList.length; i++) {
       const v = vehList[i];
-      if (v.isAmbient) {
-        // Arka plan aracını yüksek öncelikli oyun aracıyla (otobüs/kamyon/taksi/patron) üst üste biniyorsa gizle
-        let overlaps = false;
-        for (let j = 0; j < vehList.length; j++) {
-          if (i === j) continue;
-          const o = vehList[j];
-          if (o.isAmbient && j > i) continue;
-          const dx = v.wx - o.wx;
-          const dz = v.wz - o.wz;
-          if (dx * dx + dz * dz < 23.0) {
-            overlaps = true;
-            break;
-          }
-        }
-        if (overlaps) continue;
-      }
+      deflectVehicleAroundRoundabouts(v);
       const sh = v.shape || "sedan";
       if (!vehiclePools[sh]) vehiclePools[sh] = [];
       const pool = vehiclePools[sh];

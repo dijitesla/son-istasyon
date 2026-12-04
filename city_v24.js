@@ -353,7 +353,8 @@ window.CityV24 = (function () {
     const desiredTaxis = v24.taxi.unlocked ? v24.taxi.fleetCount : 0;
     syncTaxiEntities(desiredTaxis);
     if (desiredTaxis > 0) {
-      liveTaxis.forEach((tx) => {
+      const TD = window.TrafficDirector;
+      liveTaxis.forEach((tx, tIdx) => {
         const wp = tx.waypoints[0];
         if (!wp) {
           tx.waypoints = pickRandomTaxiWaypoint(tx.wx, tx.wz);
@@ -362,7 +363,10 @@ window.CityV24 = (function () {
         const dx = wp.wx - tx.wx;
         const dz = wp.wz - tx.wz;
         const dist = Math.hypot(dx, dz);
-        const spd = (tx.isDolmus ? 22 : 27) * moraleMult;
+        const baseSpd = (tx.isDolmus ? 20 : 23) * moraleMult;
+        const dirX = dist > 0.1 ? dx / dist : 1;
+        const dirZ = dist > 0.1 ? dz / dist : 0;
+        const spd = TD ? TD.safeSpeed("taxi_" + tIdx, tx.wx, tx.wz, dirX, dirZ, tx.isDolmus ? 6.2 : 5.2, baseSpd) : baseSpd;
         if (dist > 0.2) {
           const targetAng = Math.atan2(dx, dz);
           if (typeof tx.angle !== "number") {
@@ -381,9 +385,9 @@ window.CityV24 = (function () {
           if (tx.waypoints.length === 0) {
             tx.waypoints = pickRandomTaxiWaypoint(tx.wx, tx.wz);
           }
-        } else {
-          tx.wx += (dx / dist) * spd * dt;
-          tx.wz += (dz / dist) * spd * dt;
+        } else if (spd > 0.05) {
+          tx.wx += dirX * spd * dt;
+          tx.wz += dirZ * spd * dt;
         }
       });
 

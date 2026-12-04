@@ -874,41 +874,45 @@ window.RealCityV29 = (function () {
       v29.jewelry.fxPrice = Number(Math.max(28, Math.min(62, (v29.jewelry.fxPrice || 36) + fDelta)).toFixed(2));
     }
 
-    // 4) 🚌 Belediye Otobüsleri, 🗑️ Çöp Kamyonları, 🚚 Su/Tüp/Kargo Kamyonetleri, 🛥️ Gezi Tekneleri (Türkiye Sağ Şerit Kuralı!)
+    // 4) 🚌 Belediye Otobüsleri, 🗑️ Çöp Kamyonları, 🚚 Su/Tüp/Kargo Kamyonetleri, 🛥️ Gezi Tekneleri (TrafficDirector Takip Mesafeli!)
+    const TD = window.TrafficDirector;
     syncPool(liveCityBuses, v29.municipal.busCount || 0, (i) => ({
-      wx: -185 + i * 44,
+      wx: -210 + i * 74,
       wz: i % 2 === 0 ? -61.15 : 7.15,
       dir: i % 2 === 0 ? 1 : -1,
-      speed: 22
+      speed: 20
     }));
-    liveCityBuses.forEach((b) => {
-      b.wx += b.dir * b.speed * roadMult * dt;
-      if (b.wx > 198) b.wx = -198;
-      if (b.wx < -198) b.wx = 198;
+    liveCityBuses.forEach((b, i) => {
+      const spd = TD ? TD.safeSpeed("rc_bus_" + i, b.wx, b.wz, b.dir, 0, 9.2, b.speed * roadMult) : b.speed * roadMult;
+      b.wx += b.dir * spd * dt;
+      if (b.wx > 246) b.wx = TD ? TD.safeWrapCoord("rc_bus_" + i, -246, b.wz, "x", 1, 9.2) : -246;
+      if (b.wx < -246) b.wx = TD ? TD.safeWrapCoord("rc_bus_" + i, 246, b.wz, "x", -1, 9.2) : 246;
     });
 
     syncPool(liveGarbageTrucks, v29.municipal.garbageTrucks || 0, (i) => ({
-      wx: 180 - i * 52,
+      wx: 190 - i * 86,
       wz: i % 2 === 0 ? -64.85 : 10.85,
       dir: i % 2 === 0 ? -1 : 1,
-      speed: 16
+      speed: 17
     }));
-    liveGarbageTrucks.forEach((gt) => {
-      gt.wx += gt.dir * gt.speed * roadMult * dt;
-      if (gt.wx > 196) gt.wx = -196;
-      if (gt.wx < -196) gt.wx = 196;
+    liveGarbageTrucks.forEach((gt, i) => {
+      const spd = TD ? TD.safeSpeed("rc_garb_" + i, gt.wx, gt.wz, gt.dir, 0, 7.6, gt.speed * roadMult) : gt.speed * roadMult;
+      gt.wx += gt.dir * spd * dt;
+      if (gt.wx > 246) gt.wx = TD ? TD.safeWrapCoord("rc_garb_" + i, -246, gt.wz, "x", 1, 7.6) : -246;
+      if (gt.wx < -246) gt.wx = TD ? TD.safeWrapCoord("rc_garb_" + i, 246, gt.wz, "x", -1, 7.6) : 246;
     });
 
     syncPool(liveDeliveryVans, v29.deliveryAgency.vans || 0, (i) => ({
-      wx: -150 + i * 48,
+      wx: -175 + i * 78,
       wz: i % 2 === 0 ? 10.85 : 72.15,
       dir: i % 2 === 0 ? 1 : -1,
-      speed: 24
+      speed: 22
     }));
-    liveDeliveryVans.forEach((dv) => {
-      dv.wx += dv.dir * dv.speed * roadMult * dt;
-      if (dv.wx > 195) dv.wx = -195;
-      if (dv.wx < -195) dv.wx = 195;
+    liveDeliveryVans.forEach((dv, i) => {
+      const spd = TD ? TD.safeSpeed("rc_van_" + i, dv.wx, dv.wz, dv.dir, 0, 6.2, dv.speed * roadMult) : dv.speed * roadMult;
+      dv.wx += dv.dir * spd * dt;
+      if (dv.wx > 246) dv.wx = TD ? TD.safeWrapCoord("rc_van_" + i, -246, dv.wz, "x", 1, 6.2) : -246;
+      if (dv.wx < -246) dv.wx = TD ? TD.safeWrapCoord("rc_van_" + i, 246, dv.wz, "x", -1, 6.2) : 246;
     });
 
     syncPool(liveTourBoats, v29.seaTour.boats || 0, (i) => ({
@@ -926,41 +930,44 @@ window.RealCityV29 = (function () {
     // v32.0: 🚌 Şehirlerarası Otogar Otobüsleri, 🏭 OSB Tırları, 🏥 112 Ambulansları, 🚓 Radar & 🎪 Dev Ekran
     const coachCount = v29.otogar && v29.otogar.unlocked ? Math.max(1, v29.otogar.coaches || 0) : 0;
     syncPool(liveIntercityCoaches, coachCount, (i) => ({
-      wx: -196 + i * 48,
+      wx: -220 + i * 82,
       wz: i % 2 === 0 ? -61.15 : 7.15,
       dir: i % 2 === 0 ? 1 : -1,
-      speed: 25
+      speed: 22
     }));
-    liveIntercityCoaches.forEach((ic) => {
-      ic.wx += ic.dir * ic.speed * roadMult * dt;
-      if (ic.wx > 202) ic.wx = -202;
-      if (ic.wx < -202) ic.wx = 202;
+    liveIntercityCoaches.forEach((ic, i) => {
+      const spd = TD ? TD.safeSpeed("rc_coach_" + i, ic.wx, ic.wz, ic.dir, 0, 9.6, ic.speed * roadMult) : ic.speed * roadMult;
+      ic.wx += ic.dir * spd * dt;
+      if (ic.wx > 248) ic.wx = TD ? TD.safeWrapCoord("rc_coach_" + i, -248, ic.wz, "x", 1, 9.6) : -248;
+      if (ic.wx < -248) ic.wx = TD ? TD.safeWrapCoord("rc_coach_" + i, 248, ic.wz, "x", -1, 9.6) : 248;
     });
 
     const osbBuiltCount = v29.osbChain ? Object.values(v29.osbChain).filter(Boolean).length : 0;
     syncPool(liveOsbTrucks, osbBuiltCount, (i) => ({
-      wx: -140 + i * 68,
+      wx: -165 + i * 96,
       wz: i % 2 === 0 ? 10.85 : -64.85,
       dir: i % 2 === 0 ? 1 : -1,
-      speed: 20
+      speed: 19
     }));
-    liveOsbTrucks.forEach((ot) => {
-      ot.wx += ot.dir * ot.speed * roadMult * dt;
-      if (ot.wx > 198) ot.wx = -198;
-      if (ot.wx < -198) ot.wx = 198;
+    liveOsbTrucks.forEach((ot, i) => {
+      const spd = TD ? TD.safeSpeed("rc_osb_" + i, ot.wx, ot.wz, ot.dir, 0, 9.4, ot.speed * roadMult) : ot.speed * roadMult;
+      ot.wx += ot.dir * spd * dt;
+      if (ot.wx > 246) ot.wx = TD ? TD.safeWrapCoord("rc_osb_" + i, -246, ot.wz, "x", 1, 9.4) : -246;
+      if (ot.wx < -246) ot.wx = TD ? TD.safeWrapCoord("rc_osb_" + i, 246, ot.wz, "x", -1, 9.4) : 246;
     });
 
     const ambCount = Math.min(3, v29.municipal.healthNetLvl || 0);
     syncPool(liveHealthAmbulances, ambCount, (i) => ({
-      wx: -135 + i * 74,
+      wx: -160 + i * 110,
       wz: i % 2 === 0 ? -61.15 : 7.15,
       dir: i % 2 === 0 ? 1 : -1,
-      speed: 27
+      speed: 23
     }));
-    liveHealthAmbulances.forEach((am) => {
-      am.wx += am.dir * am.speed * roadMult * dt;
-      if (am.wx > 196) am.wx = -196;
-      if (am.wx < -196) am.wx = 196;
+    liveHealthAmbulances.forEach((am, i) => {
+      const spd = TD ? TD.safeSpeed("rc_amb_" + i, am.wx, am.wz, am.dir, 0, 6.4, am.speed * roadMult) : am.speed * roadMult;
+      am.wx += am.dir * spd * dt;
+      if (am.wx > 246) am.wx = TD ? TD.safeWrapCoord("rc_amb_" + i, -246, am.wz, "x", 1, 6.4) : -246;
+      if (am.wx < -246) am.wx = TD ? TD.safeWrapCoord("rc_amb_" + i, 246, am.wz, "x", -1, 6.4) : 246;
     });
 
     if (plazaEventTimer > 0) plazaEventTimer = Math.max(0, plazaEventTimer - dt);

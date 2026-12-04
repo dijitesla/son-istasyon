@@ -744,14 +744,16 @@ window.MetropolisV28 = (function () {
       }
     }
 
-    // 2) 🛵 3D Motokurye Filosu Hareketi & Paket Servis Geliri
+    // 2) 🛵 3D Motokurye Filosu Hareketi (TrafficDirector Takip Mesafeli!)
+    const TD = window.TrafficDirector;
     const cCount = v28.couriers.count || 0;
     syncCourierPool(cCount);
     for (let i = 0; i < liveCouriers.length; i++) {
       const mc = liveCouriers[i];
-      mc.wx += mc.dir * mc.speed * dt;
-      if (mc.wx > 195) mc.wx = -195;
-      if (mc.wx < -195) mc.wx = 195;
+      const mSpd = TD ? TD.safeSpeed("moto_" + i, mc.wx, mc.wz, mc.dir, 0, 3.0, mc.speed) : mc.speed;
+      mc.wx += mc.dir * mSpd * dt;
+      if (mc.wx > 244) mc.wx = TD ? TD.safeWrapCoord("moto_" + i, -244, mc.wz, "x", 1, 3.0) : -244;
+      if (mc.wx < -244) mc.wx = TD ? TD.safeWrapCoord("moto_" + i, 244, mc.wz, "x", -1, 3.0) : 244;
     }
     if (cCount > 0) {
       courierIncomeTimer += dt;
