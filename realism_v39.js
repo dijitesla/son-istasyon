@@ -244,38 +244,84 @@ window.RealismV39 = (function () {
 
       const pumpXs = [RIVAL_OX - 4.2, RIVAL_OX + 4.2];
       const pumpZ = RIVAL_OZ - 2.6;
+      const TD = window.TrafficDirector;
       for (let i = 0; i < rivalCars.length; i++) {
         const rc = rivalCars[i];
         const px = pumpXs[rc.slot % 2];
-        if (rc.phase === "drive_in") {
-          rc.t += dt * 0.24 * rivalSpeedMult;
-          const k = Math.min(1, rc.t);
-          rc.wx = RIVAL_OX - 18 + (px - (RIVAL_OX - 18)) * k;
-          rc.wz = 11 + (pumpZ - 11) * k;
-          rc.angle = Math.atan2(pumpZ - 11, px - (RIVAL_OX - 18));
-          if (rc.t >= 1) {
-            rc.phase = "fueling";
-            rc.waitTime = 3.2 + Math.random() * 2.4;
-            rc.angle = Math.PI;
+        if (rc.wps === undefined) {
+          rc.phase = "drive_in";
+          const prefX = RIVAL_OX - 66 - i * 18;
+          rc.wx = TD ? TD.claimFreePos("rival_" + i, prefX, 10.85, "x", 1, 5.4, -240, RIVAL_OX - 32) : prefX;
+          rc.wz = 10.85;
+          rc.angle = Math.PI / 2;
+          rc.wps = [
+            { wx: RIVAL_OX - 16, wz: 10.85, spd: 16 },
+            { wx: px, wz: pumpZ, spd: 10, finalAngle: Math.PI }
+          ];
+        }
+        if (rc.phase === "hidden") {
+          rc.waitTime -= dt * rivalSpeedMult;
+          if (rc.waitTime <= 0) {
+            const startX = RIVAL_OX - 66;
+            const clear = !TD || TD.isZoneClear(startX, 10.85, 13, "rival_" + i);
+            if (clear) {
+              rc.phase = "drive_in";
+              rc.wx = startX;
+              rc.wz = 10.85;
+              rc.angle = Math.PI / 2;
+              const palette = ["#ef4444", "#38bdf8", "#f8fafc", "#facc15", "#a855f7", "#22c55e"];
+              rc.color = palette[Math.floor(Math.random() * palette.length)];
+              rc.wps = [
+                { wx: RIVAL_OX - 16, wz: 10.85, spd: 16 },
+                { wx: px, wz: pumpZ, spd: 10, finalAngle: Math.PI }
+              ];
+            }
           }
         } else if (rc.phase === "fueling") {
           rc.waitTime -= dt * rivalSpeedMult;
           if (rc.waitTime <= 0) {
             rc.phase = "drive_out";
-            rc.t = 0;
+            rc.wps = [
+              { wx: RIVAL_OX + 16, wz: 10.85, spd: 11 },
+              { wx: RIVAL_OX + 68, wz: 10.85, spd: 17 }
+            ];
             rivalFloats.push({ wx: px, wz: pumpZ, text: "⚔️ Kaya +₺", color: "#fca5a5", life: 1.4 });
           }
         } else {
-          rc.t += dt * 0.28 * rivalSpeedMult;
-          const k = Math.min(1, rc.t);
-          rc.wx = px + (RIVAL_OX + 20 - px) * k;
-          rc.wz = pumpZ + (11 - pumpZ) * k;
-          rc.angle = Math.atan2(11 - pumpZ, RIVAL_OX + 20 - px);
-          if (rc.t >= 1) {
-            rc.phase = "drive_in";
-            rc.t = 0;
-            const palette = ["#ef4444", "#38bdf8", "#f8fafc", "#facc15", "#a855f7", "#22c55e"];
-            rc.color = palette[Math.floor(Math.random() * palette.length)];
+          const wp = rc.wps[0];
+          const dx = wp.wx - rc.wx;
+          const dz = wp.wz - rc.wz;
+          const dist = Math.hypot(dx, dz);
+          let spd = (wp.spd || 14) * rivalSpeedMult;
+          if (dist > 0.1) {
+            const ux = dx / dist;
+            const uz = dz / dist;
+            // Doğru 3B yön açısı (atan2(dx, -dz) — artık yan yan kaymaz!)
+            rc.angle = Math.atan2(ux, -uz);
+            if (Math.abs(rc.wz - 10.85) < 12.0 && TD) {
+              spd = TD.safeSpeed("rival_" + i, rc.wx, rc.wz, ux, uz, 5.4, spd);
+              if (spd > 0 && rc.phase === "drive_out" && rc.wz > 13.5 && rc.wz < 20.5) {
+                if (!TD.isZoneClear(RIVAL_OX + 16, 10.85, 11.5, "rival_" + i)) spd = 0;
+              }
+            }
+          }
+          if (dist <= spd * dt + 0.15) {
+            rc.wx = wp.wx;
+            rc.wz = wp.wz;
+            if (wp.finalAngle !== undefined) rc.angle = wp.finalAngle;
+            rc.wps.shift();
+            if (rc.wps.length === 0) {
+              if (rc.phase === "drive_in") {
+                rc.phase = "fueling";
+                rc.waitTime = 3.2 + Math.random() * 2.4;
+              } else {
+                rc.phase = "hidden";
+                rc.waitTime = 1.6 + Math.random() * 1.4;
+              }
+            }
+          } else if (spd > 0.05) {
+            rc.wx += (dx / dist) * spd * dt;
+            rc.wz += (dz / dist) * spd * dt;
           }
         }
       }
@@ -387,7 +433,8 @@ window.RealismV39 = (function () {
     if (rivalOpen) {
       for (let i = 0; i < rivalCars.length; i++) {
         const rc = rivalCars[i];
-        vehicles.push({ wx: rc.wx, wz: rc.wz, angle: rc.angle, color: rc.color, shape: rc.shape });
+        if (rc.phase === "hidden") continue;
+        vehicles.push({ uid: "rival_" + i, wx: rc.wx, wz: rc.wz, angle: rc.angle, color: rc.color, shape: rc.shape });
       }
       const rPrice = getRivalDieselPrice(data).toFixed(2).replace(".", ",");
       labels.push({

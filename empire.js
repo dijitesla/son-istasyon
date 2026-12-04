@@ -511,20 +511,46 @@ window.EmpireSystem = (function () {
     return parkingCars.filter((c) => c.state === "entering" || c.state === "parked").length;
   }
 
+  let nextParkCarUid = 1;
   function stepWaypoints(car, dt) {
     if (!car.waypoints || car.waypoints.length === 0) return true;
     const wp = car.waypoints[0];
     const dx = wp.x - car.x;
     const dy = wp.y - car.y;
     const dist = Math.hypot(dx, dy);
+    let spd = wp.speed || 105;
     if (dist > 1) {
       const targetAngle = Math.atan2(dx, -dy);
       let diff = targetAngle - car.angle;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       car.angle += diff * Math.min(1, 11 * dt);
+
+      const ux = dx / dist;
+      const uy = dy / dist;
+      // v42.2 — Otopark içi araçlar arası güvenli tampon mesafesi (Sıfır İç İçe Geçme!)
+      for (let i = 0; i < parkingCars.length; i++) {
+        const other = parkingCars[i];
+        if (other === car || (other.isDeck && other.state === "parked")) continue;
+        const ox = other.x - car.x;
+        const oy = other.y - car.y;
+        const fwd = ox * ux + oy * uy;
+        if (fwd <= 3 || fwd > 86) continue;
+        const lat = Math.abs(-ox * uy + oy * ux);
+        if (lat < 26) {
+          if (fwd < 66) return false;
+          spd *= (fwd - 66) / 20;
+        }
+      }
+      // Bulvar yaklaşımı ve şeridindeyken (y < 115) TrafficDirector ile şehir trafiğine tam uyum!
+      if (car.y < 115 && window.TrafficDirector) {
+        const wx = -56 + (car.x - 240) * 0.1;
+        const wz = -36 + (car.y - 310) * 0.1;
+        const tdSpd = window.TrafficDirector.safeSpeed("l2_p_" + (car.uid || 0), wx, wz, ux, uy, 5.4, spd * 0.1) * 10;
+        if (tdSpd < spd) spd = tdSpd;
+        if (spd < 1) return false;
+      }
     }
-    const spd = wp.speed || 105;
     if (dist <= spd * dt) {
       car.x = wp.x;
       car.y = wp.y;
@@ -540,6 +566,12 @@ window.EmpireSystem = (function () {
   function spawnParkingCar(emp) {
     const maxCap = getMaxParkingCap(emp);
     if (getCurrentParkedCount() >= maxCap) return;
+
+    // Ekran dışı batıdan temiz giriş kontrolü (Dönel kavşağın içinde asla doğmaz!)
+    const spawnX = -340; // wx = -114 (ekran dışı batı, (-84,-63) dönel kavşağının çok batısında!)
+    const spawnY = 58.5; // wz = -61.15 (Kuzey Bulvarı tam doğu şeridi!)
+    if (parkingCars.some((c) => Math.abs(c.x - spawnX) < 75 && Math.abs(c.y - spawnY) < 28)) return;
+    if (window.TrafficDirector && !window.TrafficDirector.isZoneClear(-56 + (spawnX - 240) * 0.1, -61.15, 13)) return;
 
     // Önce görsel 20 slottan boş olanı bul; 20 slot doluysa üst kat/arka kapasiteye al
     const usedBays = new Set(parkingCars.filter((c) => c.bayIdx >= 0 && c.state !== "exiting").map((c) => c.bayIdx));
@@ -567,8 +599,9 @@ window.EmpireSystem = (function () {
       : LOT_SHAPES[Math.floor(Math.random() * LOT_SHAPES.length)];
 
     parkingCars.push({
-      x: -36,
-      y: 58,
+      uid: nextParkCarUid++,
+      x: spawnX,
+      y: spawnY,
       angle: Math.PI / 2,
       color: LOT_COLORS[Math.floor(Math.random() * LOT_COLORS.length)],
       shape,
@@ -577,7 +610,7 @@ window.EmpireSystem = (function () {
       state: "entering",
       timer: 8.5 + Math.random() * 7.5,
       waypoints: [
-        { x: 98, y: 58, speed: 125 },
+        { x: 98, y: spawnY, speed: 155 },
         { x: 98, y: 105, speed: 95 },
         { x: 98, y: 193, speed: 98 },
         { x: targetX, y: 193, speed: 102 },
@@ -689,8 +722,8 @@ window.EmpireSystem = (function () {
               { x: car.x, y: 193, speed: 82 },
               { x: 404, y: 193, speed: 108 },
               { x: 404, y: 98, speed: 98 },
-              { x: 412, y: 58, speed: 112 },
-              { x: 535, y: 58, speed: 138 }
+              { x: 412, y: 58.5, speed: 112 },
+              { x: 860, y: 58.5, speed: 162 }
             ];
           }
         } else if (car.state === "exiting") {

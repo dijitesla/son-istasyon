@@ -501,8 +501,10 @@
   // =========================================================================
   const WORLD_W = 480;
   const WORLD_H = 620;
-  const HIGHWAY_UP_Y = 23;
-  const HIGHWAY_IN_Y = 58;
+  const HIGHWAY_UP_Y = 21.5; // wz = -64.85 (Kuzey Bulvarı tam batı şeridi)
+  const HIGHWAY_IN_Y = 58.5; // wz = -61.15 (Kuzey Bulvarı tam doğu şeridi)
+  const STATION_SPAWN_X = -320; // wx = -168 (ekran dışı batıdan doğal giriş — asla göz önünde ışınlanmaz!)
+  const STATION_EXIT_X = 900;   // wx = -46  (dönel kavşağı geçip ekran dışı doğudan temiz çıkış!)
   const ENTRY_X = 98;
   const EXIT_X = 412;
   const APRON_MID_Y = 215;
@@ -989,6 +991,22 @@
     return false;
   }
 
+  let nextStationVehUid = 1;
+  function isStationEntryClear(spawnX = STATION_SPAWN_X) {
+    const all = cars.slice();
+    if (tanker) all.push(tanker);
+    if (activeBus) all.push(activeBus);
+    if (policeCruiser) all.push(policeCruiser);
+    for (let i = 0; i < all.length; i++) {
+      if (Math.abs(all[i].x - spawnX) < 78 && Math.abs(all[i].y - HIGHWAY_IN_Y) < 30) return false;
+    }
+    if (window.TrafficDirector) {
+      const wx = -112 + (spawnX - 240) * 0.1;
+      if (!window.TrafficDirector.isZoneClear(wx, -61.15, 13)) return false;
+    }
+    return true;
+  }
+
   function followWaypoints(vehicle, dt, turnRate = 10) {
     if (!vehicle.waypoints || vehicle.waypoints.length === 0) return true;
     const wp = vehicle.waypoints[0];
@@ -1002,23 +1020,38 @@
       const desiredAngle = wp.reverse ? moveAngle + Math.PI : moveAngle;
       vehicle.angle = rotateTowards(vehicle.angle, desiredAngle, turnRate, dt);
 
-      // v42.1 — İstasyon içi araçların giriş/çıkış şeridinde birbirinin içinden geçmesini önle!
-      if (!wp.reverse && Array.isArray(cars) && cars.length > 1) {
-        const ux = dx / dist;
-        const uy = dy / dist;
-        for (let i = 0; i < cars.length; i++) {
-          const other = cars[i];
+      // v42.2 — İstasyon içi TÜM araçlar arası (otomobil, tanker, otobüs, çekici, polis) güvenli mesafe!
+      const ux = dx / dist;
+      const uy = dy / dist;
+      if (!wp.reverse) {
+        const others = cars.slice();
+        if (tanker) others.push(tanker);
+        if (activeBus) others.push(activeBus);
+        if (activeTowTruck) others.push(activeTowTruck);
+        if (policeCruiser) others.push(policeCruiser);
+        for (let i = 0; i < others.length; i++) {
+          const other = others[i];
           if (other === vehicle) continue;
           const ox = other.x - vehicle.x;
           const oy = other.y - vehicle.y;
           const fwd = ox * ux + oy * uy;
-          if (fwd <= 4 || fwd > 58) continue;
+          if (fwd <= 3 || fwd > 92) continue;
           const lat = Math.abs(-ox * uy + oy * ux);
-          if (lat < 24) {
-            if (fwd < 44) return false; // Öndeki araç çekilene kadar bekle
-            spd *= (fwd - 44) / 14;
+          if (lat < 26) {
+            if (fwd < 68) return false; // Öndeki araç çekilene kadar bekle
+            spd *= (fwd - 68) / 24;
           }
         }
+      }
+      // Bulvar yaklaşımı ve şeridindeyken (y < 115) TrafficDirector ile şehir trafiğine tam uyum (Sıfır İç İçe Geçme!)
+      if (!wp.reverse && vehicle.y < 115 && window.TrafficDirector) {
+        if (!vehicle._tdUid) vehicle._tdUid = "st_v_" + (nextStationVehUid++);
+        const wx = -112 + (vehicle.x - 240) * 0.1;
+        const wz = -36 + (vehicle.y - 310) * 0.1;
+        const vLen = (vehicle === tanker || vehicle === activeBus || vehicle.isScale) ? 9.2 : 5.4;
+        const tdSpd = window.TrafficDirector.safeSpeed(vehicle._tdUid, wx, wz, ux, uy, vLen, spd * 0.1) * 10;
+        if (tdSpd < spd) spd = tdSpd;
+        if (spd < 1) return false;
       }
     }
 
@@ -1043,7 +1076,7 @@
       { x: car.x, y: laneY, speed: 70, reverse: true },
       { x: EXIT_X, y: laneY, speed: 125 },
       { x: EXIT_X, y: HIGHWAY_IN_Y, speed: 132 },
-      { x: WORLD_W + 75, y: HIGHWAY_IN_Y, speed: 155 }
+      { x: STATION_EXIT_X, y: HIGHWAY_IN_Y, speed: 165 }
     ];
   }
 
@@ -1054,9 +1087,9 @@
   const EV_COLORS = ["#38bdf8", "#e2e8f0", "#06b6d4", "#818cf8", "#34d399"];
 
   function trySpawnEvCar() {
-    if (!data.evUnlocked || evCar) return;
+    if (!data.evUnlocked || evCar || !isStationEntryClear()) return;
     const car = {
-      x: -45,
+      x: STATION_SPAWN_X,
       y: HIGHWAY_IN_Y,
       angle: Math.PI / 2,
       pumpIdx: -1,
@@ -1064,7 +1097,7 @@
       shape: Math.random() < 0.48 ? "ev_suv" : "ev",
       state: "going_ev",
       waypoints: [
-        { x: ENTRY_X, y: HIGHWAY_IN_Y, speed: 140 },
+        { x: ENTRY_X, y: HIGHWAY_IN_Y, speed: 162 },
         { x: ENTRY_X, y: APRON_LOW_Y, speed: 122 },
         { x: EV_POS.carX, y: APRON_LOW_Y, speed: 110 },
         { x: EV_POS.carX, y: EV_POS.carY, speed: 92, finalAngle: Math.PI }
@@ -1079,10 +1112,10 @@
   }
 
   function trySpawnScaleTruck() {
-    if (!data.scaleUnlocked || scaleCar) return;
+    if (!data.scaleUnlocked || scaleCar || !isStationEntryClear()) return;
     const tons = (22 + Math.random() * 20).toFixed(1);
     const truck = {
-      x: -55,
+      x: STATION_SPAWN_X,
       y: HIGHWAY_IN_Y,
       angle: Math.PI / 2,
       pumpIdx: -1,
@@ -1090,7 +1123,7 @@
       shape: ["truck", "container_truck", "dump_truck", "mixer"][Math.floor(Math.random() * 4)],
       state: "going_scale",
       waypoints: [
-        { x: ENTRY_X, y: HIGHWAY_IN_Y, speed: 118 },
+        { x: ENTRY_X, y: HIGHWAY_IN_Y, speed: 148 },
         { x: ENTRY_X, y: APRON_LOW_Y, speed: 105 },
         { x: SCALE_POS.carX, y: APRON_LOW_Y, speed: 105 },
         { x: SCALE_POS.carX, y: SCALE_POS.carY, speed: 85, finalAngle: Math.PI }
@@ -1106,6 +1139,7 @@
   }
 
   function trySpawnStationCar() {
+    if (!isStationEntryClear()) return;
     const openPumps = [];
     for (let i = 0; i < data.pumpsUnlocked; i++) {
       const busy = cars.some((c) => c.pumpIdx === i && c.state !== "leaving");
@@ -1124,7 +1158,7 @@
       nextSpecialTarget = SE.nextSpecialInterval(data);
 
       cars.push({
-        x: -45,
+        x: STATION_SPAWN_X,
         y: HIGHWAY_IN_Y,
         angle: Math.PI / 2,
         pumpIdx: chosenPump,
@@ -1132,7 +1166,7 @@
         shape: ev.carShape || "sedan",
         state: "entering",
         waypoints: [
-          { x: ENTRY_X, y: HIGHWAY_IN_Y, speed: 140 },
+          { x: ENTRY_X, y: HIGHWAY_IN_Y, speed: 162 },
           { x: ENTRY_X, y: p.laneY, speed: 122 },
           { x: p.carX, y: p.laneY, speed: 118 },
           { x: p.carX, y: p.carY, speed: 95, finalAngle: 0 }
@@ -1162,7 +1196,7 @@
 
     const shopBoost = M23 ? M23.getFuelPolicy(data).shopBonus : 0;
     cars.push({
-      x: -45,
+      x: STATION_SPAWN_X,
       y: HIGHWAY_IN_Y,
       angle: Math.PI / 2,
       pumpIdx: chosenPump,
@@ -1170,7 +1204,7 @@
       shape,
       state: "entering",
       waypoints: [
-        { x: ENTRY_X, y: HIGHWAY_IN_Y, speed: 145 },
+        { x: ENTRY_X, y: HIGHWAY_IN_Y, speed: 165 },
         { x: ENTRY_X, y: p.laneY, speed: 126 },
         { x: p.carX, y: p.laneY, speed: 120 },
         { x: p.carX, y: p.carY, speed: 96, finalAngle: 0 }
@@ -1244,13 +1278,13 @@
 
     sfx.doorBell();
     tanker = {
-      x: -75,
+      x: STATION_SPAWN_X,
       y: HIGHWAY_IN_Y,
       angle: Math.PI / 2,
       state: "entering",
       progress: 0,
       waypoints: [
-        { x: ENTRY_X, y: HIGHWAY_IN_Y, speed: 120 },
+        { x: ENTRY_X, y: HIGHWAY_IN_Y, speed: 148 },
         { x: ENTRY_X, y: TANK_POS.y, speed: 98, finalAngle: Math.PI }
       ]
     };
@@ -2127,11 +2161,11 @@
     // 🔵 LPG / Otogaz Araç Doğurma
     if (data.lpgUnlocked && !lpgCar) {
       lpgSpawnCooldown -= dt;
-      if (lpgSpawnCooldown <= 0) {
+      if (lpgSpawnCooldown <= 0 && isStationEntryClear()) {
         lpgSpawnCooldown = 5.0 + Math.random() * 3.5;
         const isTaxi = Math.random() < 0.6;
         lpgCar = {
-          x: -45,
+          x: STATION_SPAWN_X,
           y: HIGHWAY_IN_Y,
           angle: Math.PI / 2,
           pumpIdx: -1,
@@ -2139,7 +2173,7 @@
           shape: isTaxi ? "taxi" : "sedan",
           state: "going_lpg",
           waypoints: [
-            { x: ENTRY_X, y: HIGHWAY_IN_Y, speed: 138 },
+            { x: ENTRY_X, y: HIGHWAY_IN_Y, speed: 160 },
             { x: ENTRY_X, y: APRON_LOW_Y, speed: 120 },
             { x: LPG_POS.carX, y: APRON_LOW_Y, speed: 110 },
             { x: LPG_POS.carX, y: LPG_POS.carY, speed: 92, finalAngle: 0 }
@@ -2237,17 +2271,17 @@
     if (data.busBakeryUnlocked) {
       if (!activeBus) {
         busCooldown -= dt;
-        if (busCooldown <= 0) {
+        if (busCooldown <= 0 && isStationEntryClear()) {
           busCooldown = 16 + Math.random() * 8;
           activeBus = {
-            x: -60,
+            x: STATION_SPAWN_X,
             y: HIGHWAY_IN_Y,
             angle: Math.PI / 2,
             color: ["#0284c7", "#dc2626", "#059669", "#7c3aed"][Math.floor(Math.random() * 4)],
             phase: "entering",
             stayTimer: 4.8,
             waypoints: [
-              { x: ENTRY_X, y: HIGHWAY_IN_Y, speed: 118 },
+              { x: ENTRY_X, y: HIGHWAY_IN_Y, speed: 148 },
               { x: ENTRY_X, y: BUS_BAY_POS.busY, speed: 95 },
               { x: BUS_BAY_POS.busX, y: BUS_BAY_POS.busY, speed: 92, finalAngle: Math.PI / 2 }
             ]
@@ -2279,7 +2313,7 @@
             activeBus.waypoints = [
               { x: EXIT_X, y: BUS_BAY_POS.busY, speed: 96 },
               { x: EXIT_X, y: HIGHWAY_IN_Y, speed: 105 },
-              { x: WORLD_W + 90, y: HIGHWAY_IN_Y, speed: 132 }
+              { x: STATION_EXIT_X, y: HIGHWAY_IN_Y, speed: 155 }
             ];
           }
         } else if (activeBus.phase === "leaving") {
@@ -2323,7 +2357,7 @@
             { x: ENTRY_X, y: APRON_LOW_Y, speed: 95 },
             { x: EXIT_X, y: APRON_LOW_Y, speed: 112 },
             { x: EXIT_X, y: HIGHWAY_IN_Y, speed: 118 },
-            { x: WORLD_W + 90, y: HIGHWAY_IN_Y, speed: 140 }
+            { x: STATION_EXIT_X, y: HIGHWAY_IN_Y, speed: 158 }
           ];
           sfx.perfectHit();
           addFloatingText(64, 160, `🛢️ +${maxFuelCapacity()}L DOLDU!`, "#38bdf8");
@@ -2350,7 +2384,7 @@
           policeCruiser.waypoints = [
             { x: EXIT_X, y: exitLane, speed: 150 },
             { x: EXIT_X, y: HIGHWAY_IN_Y, speed: 160 },
-            { x: WORLD_W + 80, y: HIGHWAY_IN_Y, speed: 180 }
+            { x: STATION_EXIT_X, y: HIGHWAY_IN_Y, speed: 185 }
           ];
         }
       } else if (policeCruiser.state === "leaving") {
@@ -5036,7 +5070,7 @@
     if (choice === "police") {
       sfx.policeSiren();
       policeCruiser = {
-        x: -50,
+        x: STATION_SPAWN_X,
         y: HIGHWAY_IN_Y,
         angle: Math.PI / 2,
         suspectCar: activeStoryCar,
@@ -5044,7 +5078,7 @@
         state: "entering",
         timer: 1.1,
         waypoints: [
-          { x: ENTRY_X, y: HIGHWAY_IN_Y, speed: 175 },
+          { x: ENTRY_X, y: HIGHWAY_IN_Y, speed: 195 },
           { x: ENTRY_X, y: laneY, speed: 165 },
           { x: activeStoryCar.x, y: laneY - 8, speed: 155, finalAngle: 0 }
         ]

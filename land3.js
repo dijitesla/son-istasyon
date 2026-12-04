@@ -216,49 +216,91 @@ window.Land3System = (function () {
       }
     }
 
-    // 3. Kendi Tır Filomuz (Sefer Gönderimi & Dönüş Geliri!)
+    // 3. Kendi Tır Filomuz (Sefer Gönderimi & Dönüş Geliri — Sıfır Işınlanma, Tam Takip Mesafeli!)
     if (l3.fleetCount > 0) {
       fleetDispatchTimer -= dt;
       if (fleetDispatchTimer <= 0 && activeFleetTrucks.length < Math.min(4, l3.fleetCount)) {
-        fleetDispatchTimer = Math.max(1.8, 6.2 - l3.fleetCount * 0.42);
-        const colors = ["#dc2626", "#2563eb", "#f59e0b", "#10b981", "#7c3aed"];
-        activeFleetTrucks.push({
-          x: 345,
-          y: 268,
-          angle: 0,
-          color: colors[activeFleetTrucks.length % colors.length],
-          phase: "departing",
-          waypoints: [
-            { x: 412, y: 268, speed: 88 },
-            { x: 412, y: 58, speed: 102 },
-            { x: 540, y: 58, speed: 132 }
-          ]
-        });
+        const spawnBusy = activeFleetTrucks.some((t) => t.phase !== "on_route" && Math.hypot(t.x - 380, t.y - 245) < 135);
+        if (!spawnBusy) {
+          fleetDispatchTimer = Math.max(2.4, 6.2 - l3.fleetCount * 0.42);
+          const colors = ["#dc2626", "#2563eb", "#f59e0b", "#10b981", "#7c3aed"];
+          activeFleetTrucks.push({
+            uid: Math.floor(Math.random() * 1e6),
+            x: 345,
+            y: 268,
+            angle: 0,
+            color: colors[activeFleetTrucks.length % colors.length],
+            phase: "departing",
+            routeTimer: 0,
+            waypoints: [
+              { x: 412, y: 268, speed: 88 },
+              { x: 412, y: 58.5, speed: 102 },
+              { x: 900, y: 58.5, speed: 165 }
+            ]
+          });
+        }
       }
 
       activeFleetTrucks.forEach((tr) => {
+        if (tr.phase === "on_route") {
+          tr.routeTimer -= dt;
+          if (tr.routeTimer <= 0) {
+            const retX = -460; // wx = -70 (ekran dışı batı!)
+            const retClear = !activeFleetTrucks.some((o) => o !== tr && o.phase !== "on_route" && Math.abs(o.x - retX) < 95 && Math.abs(o.y - 58.5) < 30);
+            const tdClear = !window.TrafficDirector || window.TrafficDirector.isZoneClear((retX - 240) * 0.1, -61.15, 16);
+            if (retClear && tdClear) {
+              tr.phase = "returning";
+              tr.x = retX;
+              tr.y = 58.5;
+              tr.angle = Math.PI / 2;
+              tr.waypoints = [
+                { x: 98, y: 58.5, speed: 155 },
+                { x: 98, y: 342, speed: 100 },
+                { x: 345, y: 342, speed: 95 },
+                { x: 345, y: 282, speed: 80 }
+              ];
+            }
+          }
+          return;
+        }
         const wp = tr.waypoints[0];
         if (!wp) return;
         const dx = wp.x - tr.x;
         const dy = wp.y - tr.y;
         const dist = Math.hypot(dx, dy);
-        if (dist > 1) tr.angle = Math.atan2(dx, -dy);
-        if (dist <= wp.speed * dt) {
+        let spd = wp.speed || 100;
+        if (dist > 1) {
+          tr.angle = Math.atan2(dx, -dy);
+          const ux = dx / dist;
+          const uy = dy / dist;
+          for (let oi = 0; oi < activeFleetTrucks.length; oi++) {
+            const o = activeFleetTrucks[oi];
+            if (o === tr || o.phase === "on_route") continue;
+            const ox = o.x - tr.x;
+            const oy = o.y - tr.y;
+            const fwd = ox * ux + oy * uy;
+            if (fwd > 4 && fwd < 140 && Math.abs(-ox * uy + oy * ux) < 32) {
+              if (fwd < 112) return;
+              spd *= (fwd - 112) / 28;
+            }
+          }
+          if (tr.y < 115 && window.TrafficDirector) {
+            const wx = (tr.x - 240) * 0.1;
+            const wz = -36 + (tr.y - 310) * 0.1;
+            const tdSpd = window.TrafficDirector.safeSpeed("l3_t_" + (tr.uid || 0), wx, wz, ux, uy, 9.2, spd * 0.1) * 10;
+            if (tdSpd < spd) spd = tdSpd;
+            if (spd < 1) return;
+          }
+        }
+        if (dist <= spd * dt) {
           tr.x = wp.x;
           tr.y = wp.y;
           tr.waypoints.shift();
           if (tr.waypoints.length === 0) {
             if (tr.phase === "departing") {
-              // Otoyoldan döner ve sevkiyat parasını kasaya bırakır!
-              tr.phase = "returning";
-              tr.x = -50;
-              tr.y = 58;
-              tr.waypoints = [
-                { x: 98, y: 58, speed: 125 },
-                { x: 98, y: 342, speed: 100 },
-                { x: 345, y: 342, speed: 95 },
-                { x: 345, y: 282, speed: 80 }
-              ];
+              // Ekran dışı otoyolda gerçek sevkiyat süresi bekler, asla göz önünde ışınlanmaz!
+              tr.phase = "on_route";
+              tr.routeTimer = 2.4;
             } else {
               const tripPay = Math.round((getTruckTripIncome(l3) + l3.fleetCount * 18) * v16Mult);
               data.cash += tripPay;
@@ -275,8 +317,8 @@ window.Land3System = (function () {
             }
           }
         } else {
-          tr.x += (dx / dist) * wp.speed * dt;
-          tr.y += (dy / dist) * wp.speed * dt;
+          tr.x += (dx / dist) * spd * dt;
+          tr.y += (dy / dist) * spd * dt;
         }
       });
       activeFleetTrucks = activeFleetTrucks.filter((t) => !t.done);

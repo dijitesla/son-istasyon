@@ -262,7 +262,8 @@
         transparent: true,
         depthWrite: false,
         polygonOffset: true,
-        polygonOffsetFactor: -1
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -3
       })
     );
     return contactShadowMat;
@@ -271,7 +272,8 @@
   SP.addContactShadow = function (THREE, parent, w, d, x, z) {
     const m = new THREE.Mesh(getPlaneGeo(THREE, w, d), getContactShadowMat(THREE));
     m.rotation.x = -Math.PI / 2;
-    m.position.set(x || 0, 0.03, z || 0);
+    m.position.set(x || 0, 0.008, z || 0);
+    m.renderOrder = 1;
     m.castShadow = false;
     m.receiveShadow = false;
     parent.add(m);
@@ -826,16 +828,16 @@
         g.add(pipe);
       });
 
-      // Ön Panjur (Petek Izgara + Krom Çerçeve + Amblem) + LED Farlar + Arka LED Stop Şeridi + 52 Plaka
+      // Ön Panjur (Petek Izgara + Krom Çerçeve + Amblem) + LED Farlar + Arka LED Stop Şeridi + 52 Plaka (Pah Dışında = Sıfır Z-Fighting!)
       const grilleW = kind === "supercar" ? W * 0.56 : W * 0.44;
       const grilleH = kind === "suv" ? 0.30 : (kind === "supercar" ? 0.18 : 0.22);
       const grilleY = baseY + (noseH - baseY) * 0.58;
       const gMesh = new THREE.Mesh(getBoxGeo(THREE, grilleW, grilleH, 0.06), grilleMat);
-      gMesh.position.set(0, grilleY, -halfL - 0.015);
+      gMesh.position.set(0, grilleY, -halfL - 0.082);
       g.add(gMesh);
       const fullTail = kind === "supercar" || kind === "suv" || kind === "limo" || kind === "hatch";
-      SP.addHeadAndTailLights(THREE, g, W / 2, grilleY + 0.04, -halfL - 0.015, rearTopH - 0.14, halfL + 0.015, nightLights, fullTail);
-      SP.addPlate(THREE, g, spec.plate || "52 SP 0001", -halfL - 0.03, halfL + 0.03, baseY + 0.17, baseY + 0.22);
+      SP.addHeadAndTailLights(THREE, g, W / 2, grilleY + 0.04, -halfL - 0.082, rearTopH - 0.14, halfL + 0.082, nightLights, fullTail);
+      SP.addPlate(THREE, g, spec.plate || "52 SP 0001", -halfL - 0.108, halfL + 0.108, baseY + 0.17, baseY + 0.22);
 
       // 2) Yatık Ön Camlı & Aerodinamik Tavanlı Gerçek Kabin (Artık Kutu Dikme Yok!)
       const fBaseZ = cabZ - cabL * 0.52;
@@ -849,25 +851,25 @@
         // Tek Parça Yatık Koyu Yansımalı Cam Sera (Beveled Greenhouse)
         const glassPts = [
           [fBaseZ, cabY - 0.03],
-          [fTopZ, roofY - 0.05],
-          [(fTopZ + bTopZ) * 0.5, roofY + 0.01, bTopZ, roofY - 0.05],
+          [fTopZ, roofY - 0.06],
+          [(fTopZ + bTopZ) * 0.5, roofY - 0.02, bTopZ, roofY - 0.06],
           [bBaseZ, cabY - 0.03]
         ];
-        const gKey = "pcabg_" + kind + "_" + cabW.toFixed(2) + "_" + cabH.toFixed(2) + "_" + cabL.toFixed(2) + "_" + cabZ.toFixed(2);
+        const gKey = "pcabg2_" + kind + "_" + cabW.toFixed(2) + "_" + cabH.toFixed(2) + "_" + cabL.toFixed(2) + "_" + cabZ.toFixed(2);
         const glassDome = new THREE.Mesh(getProfileGeo(THREE, gKey, glassPts, cabW, 0.04), glass);
         glassDome.castShadow = false;
         glassDome.receiveShadow = true;
         g.add(glassDome);
 
-        // Gövde Renginde Kavisli Tavan Kabuğu + İnce B-Sütunu + Krom Kapı Çıtası
+        // Gövde Renginde Kavisli Tavan Kabuğu (Camın net üstünde, sıfır çakışma!)
         const roofPts = [
-          [fTopZ - 0.04, roofY - 0.05],
-          [(fTopZ + bTopZ) * 0.5, roofY + 0.06, bTopZ + 0.04, roofY - 0.05],
-          [bTopZ + 0.02, roofY - 0.09],
-          [fTopZ - 0.02, roofY - 0.09]
+          [fTopZ - 0.03, roofY - 0.03],
+          [(fTopZ + bTopZ) * 0.5, roofY + 0.08, bTopZ + 0.03, roofY - 0.03],
+          [bTopZ + 0.01, roofY - 0.05],
+          [fTopZ - 0.01, roofY - 0.05]
         ];
-        const rKey = "proof_" + kind + "_" + cabW.toFixed(2) + "_" + cabH.toFixed(2) + "_" + cabL.toFixed(2) + "_" + cabZ.toFixed(2);
-        const roofCap = new THREE.Mesh(getProfileGeo(THREE, rKey, roofPts, cabW - 0.05, 0.03), bodyMat);
+        const rKey = "proof2_" + kind + "_" + cabW.toFixed(2) + "_" + cabH.toFixed(2) + "_" + cabL.toFixed(2) + "_" + cabZ.toFixed(2);
+        const roofCap = new THREE.Mesh(getProfileGeo(THREE, rKey, roofPts, cabW - 0.09, 0.03), bodyMat);
         roofCap.castShadow = true;
         g.add(roofCap);
 
@@ -948,26 +950,26 @@
       busBody.receiveShadow = true;
       g.add(busBody);
 
-      // 2) Kesintisiz Panoramik Koyu Cam Şeridi (Yatık Ön Cam + Yan Füme Cam Bandı)
+      // 2) Kesintisiz Panoramik Koyu Cam Şeridi (Gövde pahından net öne taşık = Sıfır Z-Fighting!)
       const bWinPts = [
-        [-halfL + noseSlope * 0.22, baseY + lowerH + 0.02],
-        [-halfL + noseSlope - 0.02, roofY - 0.16],
+        [-halfL + noseSlope * 0.12 - 0.05, baseY + lowerH + 0.02],
+        [-halfL + noseSlope - 0.09, roofY - 0.16],
         [halfL - 0.18, roofY - 0.16],
         [halfL - 0.18, baseY + lowerH + 0.04]
       ];
-      const bwKey = "pbusw_" + kind + "_" + W.toFixed(2) + "_" + totalH.toFixed(2) + "_" + L.toFixed(2);
-      const winWrap = new THREE.Mesh(getProfileGeo(THREE, bwKey, bWinPts, W + 0.03, 0.02), glass);
+      const bwKey = "pbusw2_" + kind + "_" + W.toFixed(2) + "_" + totalH.toFixed(2) + "_" + L.toFixed(2);
+      const winWrap = new THREE.Mesh(getProfileGeo(THREE, bwKey, bWinPts, W + 0.08, 0.02), glass);
       winWrap.castShadow = false;
       g.add(winWrap);
 
-      // Ön Panjur, Tampon, Farlar, Stop & Plaka
+      // Ön Panjur, Tampon, Farlar, Stop & Plaka (Pah Dışında = Sıfır Titreme!)
       const gMesh = new THREE.Mesh(getBoxGeo(THREE, W * 0.52, 0.28, 0.06), grilleMat);
-      gMesh.position.set(0, baseY + lowerH * 0.44, -halfL - 0.015);
+      gMesh.position.set(0, baseY + lowerH * 0.44, -halfL - 0.09);
       g.add(gMesh);
       g.add(SP.makeBox(THREE, W + 0.04, 0.18, 0.20, trimDark, 0, baseY + 0.12, -halfL + 0.06));
       g.add(SP.makeBox(THREE, W + 0.04, 0.18, 0.20, trimDark, 0, baseY + 0.12, halfL - 0.06));
-      SP.addHeadAndTailLights(THREE, g, W / 2, baseY + lowerH * 0.46, -halfL - 0.015, baseY + lowerH * 0.52, halfL + 0.015, nightLights, false);
-      SP.addPlate(THREE, g, spec.plate || "52 BB 0006", -halfL - 0.03, halfL + 0.03, baseY + 0.16, baseY + 0.22);
+      SP.addHeadAndTailLights(THREE, g, W / 2, baseY + lowerH * 0.46, -halfL - 0.09, baseY + lowerH * 0.52, halfL + 0.09, nightLights, false);
+      SP.addPlate(THREE, g, spec.plate || "52 BB 0006", -halfL - 0.115, halfL + 0.115, baseY + 0.16, baseY + 0.22);
 
       // Uzun Otobüs / Minibüs Yan Aynaları + Tavan Klima Ünitesi
       [-1, 1].forEach(function (sx) {
@@ -1038,13 +1040,13 @@
         pkCab.receiveShadow = true;
         g.add(pkCab);
         const pkWinPts = [
-          [pHoodZ - 0.02, baseY + 0.78],
-          [pHoodZ + 0.30, baseY + cabH - 0.10],
+          [pHoodZ - 0.07, baseY + 0.78],
+          [pHoodZ + 0.24, baseY + cabH - 0.10],
           [cabBackZ - 0.08, baseY + cabH - 0.10],
           [cabBackZ - 0.08, baseY + 0.78]
         ];
-        const pkwKey = "ppickw_" + W.toFixed(2) + "_" + cabH.toFixed(2) + "_" + cabL.toFixed(2);
-        g.add(new THREE.Mesh(getProfileGeo(THREE, pkwKey, pkWinPts, W + 0.02, 0.02), glass));
+        const pkwKey = "ppickw2_" + W.toFixed(2) + "_" + cabH.toFixed(2) + "_" + cabL.toFixed(2);
+        g.add(new THREE.Mesh(getProfileGeo(THREE, pkwKey, pkWinPts, W + 0.08, 0.02), glass));
       } else {
         // Modern Euro Kamyon / Tır Kabini (Hafif yatık ön cam + tavan rüzgarlığı + güneşlik!)
         const cPts = [
@@ -1060,15 +1062,15 @@
         cabMesh.receiveShadow = true;
         g.add(cabMesh);
 
-        // Yatık panoramik tır ön & yan camı
+        // Yatık panoramik tır ön & yan camı (Gövde pahından net öne taşık = Sıfır Z-Fighting!)
         const cwPts = [
-          [cabFrontZ + 0.02, baseY + 0.90],
-          [cabFrontZ + 0.22, baseY + cabH - 0.16],
+          [cabFrontZ - 0.055, baseY + 0.90],
+          [cabFrontZ + 0.15, baseY + cabH - 0.16],
           [cabBackZ - 0.22, baseY + cabH - 0.16],
           [cabBackZ - 0.22, baseY + 0.92]
         ];
-        const tcwKey = "ptcabw_" + W.toFixed(2) + "_" + cabH.toFixed(2) + "_" + cabL.toFixed(2);
-        g.add(new THREE.Mesh(getProfileGeo(THREE, tcwKey, cwPts, W + 0.03, 0.02), glass));
+        const tcwKey = "ptcabw2_" + W.toFixed(2) + "_" + cabH.toFixed(2) + "_" + cabL.toFixed(2);
+        g.add(new THREE.Mesh(getProfileGeo(THREE, tcwKey, cwPts, W + 0.08, 0.02), glass));
         // Ön güneşlik (sun visor) + Aerodinamik tavan rüzgarlığı
         g.add(SP.makeBox(THREE, W - 0.06, 0.14, 0.18, trimDark, 0, baseY + cabH - 0.06, cabFrontZ + 0.14));
         if (kind === "truck" || kind === "tanker" || !spec.lightbar) {
@@ -1078,18 +1080,18 @@
         }
       }
 
-      // Kamyon Ön Tampon, Geniş Izgara, Uzun Aynalar, Farlar, Stop & Plaka
+      // Kamyon Ön Tampon, Geniş Izgara, Uzun Aynalar, Farlar, Stop & Plaka (Pah Dışında = Sıfır Titreme!)
       g.add(SP.makeBox(THREE, W + 0.06, 0.26, 0.24, trimDark, 0, baseY + 0.16, cabFrontZ + 0.06));
       g.add(SP.makeBox(THREE, W + 0.04, 0.20, 0.18, trimDark, 0, baseY + 0.14, halfL - 0.06));
       const tGrille = new THREE.Mesh(getBoxGeo(THREE, W * 0.62, 0.44, 0.06), grilleMat);
-      tGrille.position.set(0, baseY + 0.54, cabFrontZ - 0.015);
+      tGrille.position.set(0, baseY + 0.54, cabFrontZ - 0.085);
       g.add(tGrille);
       [-1, 1].forEach(function (sx) {
         g.add(SP.makeBox(THREE, 0.10, 0.38, 0.12, trimDark, sx * (W / 2 + 0.16), baseY + 1.18, cabFrontZ + 0.36));
         g.add(SP.makeBox(THREE, 0.18, 0.04, 0.05, trimDark, sx * (W / 2 + 0.08), baseY + 1.32, cabFrontZ + 0.36));
       });
-      SP.addHeadAndTailLights(THREE, g, W / 2, baseY + 0.44, cabFrontZ - 0.018, baseY + 0.36, halfL + 0.018, nightLights, false);
-      SP.addPlate(THREE, g, spec.plate || "52 TR 0028", cabFrontZ - 0.03, halfL + 0.03, baseY + 0.16, baseY + 0.20);
+      SP.addHeadAndTailLights(THREE, g, W / 2, baseY + 0.44, cabFrontZ - 0.085, baseY + 0.36, halfL + 0.085, nightLights, false);
+      SP.addPlate(THREE, g, spec.plate || "52 TR 0028", cabFrontZ - 0.112, halfL + 0.112, baseY + 0.16, baseY + 0.20);
 
       // Kasa / Tanker / Özel Üst Yapı
       const bedL = L - cabL - 0.18;

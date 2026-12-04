@@ -1003,18 +1003,20 @@ window.LivingCityV37 = (function () {
       if (breakingNews.timer <= 0) dismissBreakingNews();
     }
 
-    // 1) Seçim Otobüsü Hareketi
+    // 1) Seçim Otobüsü Hareketi (TrafficDirector Takip Mesafeli + Şehir Dışında Temiz Dönüş!)
     if (campaignBus) {
       campaignBus.timer -= dt;
-      campaignBus.wx += campaignBus.dir * 26 * dt;
-      if (campaignBus.wx > 195) {
-        campaignBus.wx = 195;
+      const TD = window.TrafficDirector;
+      const cSpd = TD ? TD.safeSpeed("v37_cbus", campaignBus.wx, campaignBus.wz, campaignBus.dir, 0, 9.6, 22) : 22;
+      campaignBus.wx += campaignBus.dir * cSpd * dt;
+      if (campaignBus.dir > 0 && campaignBus.wx > 252) {
         campaignBus.dir = -1;
         campaignBus.wz = 7.15;
-      } else if (campaignBus.wx < -195) {
-        campaignBus.wx = -195;
+        campaignBus.wx = TD ? TD.safeWrapCoord("v37_cbus", 252, 7.15, "x", -1, 9.6) : 252;
+      } else if (campaignBus.dir < 0 && campaignBus.wx < -252) {
         campaignBus.dir = 1;
-        campaignBus.wz = -61.2;
+        campaignBus.wz = -61.15;
+        campaignBus.wx = TD ? TD.safeWrapCoord("v37_cbus", -252, -61.15, "x", 1, 9.6) : -252;
       }
       if (campaignBus.timer <= 0) campaignBus = null;
     }

@@ -1,95 +1,206 @@
-// Son İstasyon v22.0 / Şehir Patronu v42.1 — TEK DEV AÇIK DÜNYA 3D MOTORU + BİRLEŞİK ÇARPIŞMASIZ TRAFİK YÖNETİCİSİ
+// Son İstasyon v22.0 / Şehir Patronu v42.2 — TEK DEV AÇIK DÜNYA 3D MOTORU + SIFIR ÇARPIŞMA / SIFIR IŞINLANMA / SIFIR TİTREME
 
-// v42.1 — Tüm modüllerin (bulvar, otobüs, taksi, tır, kamyon, kurye, ambulans) ortak kullandığı gerçek takip mesafesi motoru!
+// v42.2 — Tüm modüllerin (bulvar, istasyon, 16 arazi, rakip, otobüs, taksi, tır, kamyon, kurye, ambulans) ortak trafik beyni!
 window.TrafficDirector = (function () {
   const slots = new Map();
+  let roundabouts = [];
   let lastPruneMs = 0;
 
+  function setRoundabouts(list) {
+    roundabouts = Array.isArray(list) ? list : [];
+  }
+
   function prune(nowMs) {
-    if (nowMs - lastPruneMs < 400) return;
+    if (nowMs - lastPruneMs < 350) return;
     lastPruneMs = nowMs;
     slots.forEach((v, k) => {
-      if (nowMs - v.ts > 650) slots.delete(k);
+      if (nowMs - v.ts > 600) slots.delete(k);
     });
   }
 
-  function safeSpeed(id, wx, wz, dirX, dirZ, len, desiredSpeed) {
-    const nowMs = performance.now();
-    prune(nowMs);
-    const vLen = len || 5.2;
-    let spd = desiredSpeed;
-
-    slots.forEach((o, ok) => {
-      if (ok === id || nowMs - o.ts > 450) return;
-      const dx = o.wx - wx;
-      const dz = o.wz - wz;
-      if (dx * dx + dz * dz > 440) return; // > 21m uzak araçları hızla atla
-
-      const dot = dirX * o.dirX + dirZ * o.dirZ;
-      const fwd = dx * dirX + dz * dirZ;
-      const lat = Math.abs(-dx * dirZ + dz * dirX);
-
-      if (dot > 0.68 && lat < 2.15) {
-        // Aynı şeritteki öndeki araca güvenli tampon mesafesi (eşit konumda kilitlenmeyi önleyen ID sırası!)
-        const isAhead = fwd > 0.05 || (Math.abs(fwd) <= 0.05 && ok < id);
-        if (isAhead) {
-          const minGap = (vLen + o.len) * 0.5 + 2.8;
-          if (fwd < minGap) {
-            spd = 0;
-          } else if (fwd < minGap + 8.5) {
-            const ratio = (fwd - minGap) / 8.5;
-            const cap = Math.max(0, o.speed * 0.94 + desiredSpeed * ratio * 0.65);
-            if (cap < spd) spd = cap;
-          }
-        }
-      } else if (Math.abs(dot) < 0.35 && o.speed > 1.8 && fwd > 1.2) {
-        // 4 kollu kavşakta dikeyden geçen hareketli araca yol ver (deadlock yapmaz!)
-        const crossClear = (vLen + o.len) * 0.5 + 3.6;
-        if (fwd < crossClear && lat < o.len * 0.58 + 2.2) {
-          spd = 0;
-        }
-      }
-    });
-
+  function updateSlot(id, wx, wz, dirX, dirZ, len, speed, nowMs) {
     let rec = slots.get(id);
     if (!rec) {
-      rec = { wx, wz, dirX, dirZ, len: vLen, speed: spd, ts: nowMs };
+      rec = { wx, wz, dirX, dirZ, len: len || 5.2, speed: speed || 0, ts: nowMs };
       slots.set(id, rec);
     } else {
       rec.wx = wx;
       rec.wz = wz;
       rec.dirX = dirX;
       rec.dirZ = dirZ;
-      rec.len = vLen;
-      rec.speed = spd;
+      rec.len = len || 5.2;
+      rec.speed = speed || 0;
       rec.ts = nowMs;
     }
+  }
+
+  function registerBlocker(id, wx, wz, dirX, dirZ, len, speed) {
+    const nowMs = performance.now();
+    prune(nowMs);
+    updateSlot(id, wx, wz, dirX || 1, dirZ || 0, len || 5.4, speed || 0, nowMs);
+  }
+
+  function removeSlot(id) {
+    slots.delete(id);
+  }
+
+  function isZoneClear(wx, wz, minRadius, excludeId) {
+    const nowMs = performance.now();
+    const r = minRadius || 12;
+    const rSq = r * r;
+    let clear = true;
+    slots.forEach((o, ok) => {
+      if (!clear || ok === excludeId || nowMs - o.ts > 500) return;
+      const dx = o.wx - wx;
+      const dz = o.wz - wz;
+      if (dx * dx + dz * dz < rSq) clear = false;
+    });
+    return clear;
+  }
+
+  function safeSpeed(id, wx, wz, dirX, dirZ, len, desiredSpeed) {
+    const nowMs = performance.now();
+    prune(nowMs);
+    const vLen = len || 5.4;
+    let spd = desiredSpeed;
+
+    slots.forEach((o, ok) => {
+      if (ok === id || nowMs - o.ts > 450) return;
+      const dx = o.wx - wx;
+      const dz = o.wz - wz;
+      const dSq = dx * dx + dz * dz;
+      if (dSq > 576) return; // > 24m uzak araçları hızla atla
+
+      const dot = dirX * o.dirX + dirZ * o.dirZ;
+      const fwd = dx * dirX + dz * dirZ;
+      const lat = Math.abs(-dx * dirZ + dz * dirX);
+
+      if (dot > 0.62 && lat < 2.45) {
+        // Aynı şeritteki öndeki araca güvenli tampon mesafesi (zaten çok yakınsa da arka araç durur, ön araç açılır!)
+        const minGap = (vLen + o.len) * 0.5 + 3.4;
+        const isAhead = fwd > 0.05 || (fwd > -o.len * 0.45 && (Math.abs(fwd) <= 0.05 ? ok < id : false));
+        if (isAhead || (fwd >= -1.2 && fwd <= 0.05 && ok < id)) {
+          if (fwd < minGap) {
+            spd = 0;
+          } else if (fwd < minGap + 11.5) {
+            const ratio = (fwd - minGap) / 11.5;
+            const cap = Math.max(0, o.speed * 0.92 + desiredSpeed * ratio * 0.58);
+            if (cap < spd) spd = cap;
+          }
+        }
+      } else if (Math.abs(dot) <= 0.62) {
+        // 4 kollu kavşak, arazi çıkışı veya çapraz birleşmede çarpışma önleme (deadlock yapmaz!)
+        const crossClear = (vLen + o.len) * 0.5 + 4.4;
+        const latClear = o.len * 0.62 + 2.7;
+        if (fwd > -1.0 && fwd < crossClear && lat < latClear) {
+          // Hareketli çapraz araca veya (ikisi de durmuşsa) ID önceliğine yol ver
+          const otherMoving = o.speed > 0.9;
+          const otherCloser = Math.abs(dx * o.dirX + dz * o.dirZ) < fwd;
+          if (otherMoving || otherCloser || ok < id) {
+            spd = 0;
+          }
+        }
+      }
+    });
+
+    // Dönel kavşak girişinde kavşak içi geçiş önceliği (iki dikey araç adanın içinde çarpışmaz!)
+    if (spd > 0 && roundabouts.length > 0) {
+      for (let ri = 0; ri < roundabouts.length; ri++) {
+        const rb = roundabouts[ri];
+        const rx = rb.cx - wx;
+        const rz = rb.cz - wz;
+        const dCenter = Math.hypot(rx, rz);
+        const outerR = rb.outerR || (rb.r + 3.85);
+        if (dCenter > outerR + 0.3 && dCenter < outerR + 7.5) {
+          const toCenterDot = (rx * dirX + rz * dirZ) / Math.max(0.01, dCenter);
+          if (toCenterDot > 0.48) {
+            let yieldRb = false;
+            slots.forEach((o, ok) => {
+              if (yieldRb || ok === id || nowMs - o.ts > 450) return;
+              const od = Math.hypot(o.wx - rb.cx, o.wz - rb.cz);
+              if (od < outerR + 1.6) {
+                const dot = dirX * o.dirX + dirZ * o.dirZ;
+                // Aynı şeritten zaten önümüzde olan araç yukarıda ele alındı; dikey/dönen araca yol ver!
+                if (dot < 0.72) {
+                  const sep = Math.hypot(o.wx - wx, o.wz - wz);
+                  if (sep < outerR + 6.5 && (o.speed > 0.6 || ok < id)) {
+                    yieldRb = true;
+                  }
+                }
+              }
+            });
+            if (yieldRb) {
+              spd = 0;
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    updateSlot(id, wx, wz, dirX, dirZ, vLen, spd, nowMs);
     return spd;
+  }
+
+  function claimFreePos(id, prefCoord, fixedCoord, axis, dir, len, minBound, maxBound) {
+    const nowMs = performance.now();
+    const minSep = (len || 6.4) + 9.5;
+    const span = Math.max(40, (maxBound || 248) - (minBound || -248));
+    let cand = prefCoord;
+    for (let tries = 0; tries < 24; tries++) {
+      let blocked = false;
+      slots.forEach((o, ok) => {
+        if (blocked || ok === id || nowMs - o.ts > 1200) return;
+        const wx = axis === "x" ? cand : fixedCoord;
+        const wz = axis === "x" ? fixedCoord : cand;
+        const oDist = axis === "x" ? Math.abs(o.wx - wx) : Math.abs(o.wz - wz);
+        const oLat = axis === "x" ? Math.abs(o.wz - wz) : Math.abs(o.wx - wx);
+        if (oDist < Math.max(minSep, (len + o.len) * 0.5 + 7.0) && oLat < 2.6) {
+          blocked = true;
+        }
+      });
+      if (!blocked) break;
+      cand += (dir >= 0 ? -1 : 1) * minSep;
+      if (minBound !== undefined && maxBound !== undefined) {
+        if (cand < minBound) cand = maxBound - ((minBound - cand) % span);
+        if (cand > maxBound) cand = minBound + ((cand - maxBound) % span);
+      }
+    }
+    const wx = axis === "x" ? cand : fixedCoord;
+    const wz = axis === "x" ? fixedCoord : cand;
+    updateSlot(id, wx, wz, axis === "x" ? dir : 0, axis === "z" ? dir : 0, len || 6.0, 18, nowMs);
+    return cand;
   }
 
   function safeWrapCoord(id, targetCoord, fixedCoord, axis, dir, len) {
     const nowMs = performance.now();
     let cand = targetCoord;
-    const minSep = (len || 6.0) + 7.5;
-    for (let tries = 0; tries < 5; tries++) {
+    const minSep = (len || 6.4) + 9.5;
+    for (let tries = 0; tries < 8; tries++) {
       let blocked = false;
       slots.forEach((o, ok) => {
-        if (ok === id || nowMs - o.ts > 500) return;
+        if (blocked || ok === id || nowMs - o.ts > 500) return;
         const wx = axis === "x" ? cand : fixedCoord;
         const wz = axis === "x" ? fixedCoord : cand;
-        if (Math.abs(o.wx - wx) < minSep && Math.abs(o.wz - wz) < 2.2) {
+        const oDist = axis === "x" ? Math.abs(o.wx - wx) : Math.abs(o.wz - wz);
+        const oLat = axis === "x" ? Math.abs(o.wz - wz) : Math.abs(o.wx - wx);
+        if (oDist < Math.max(minSep, (len + o.len) * 0.5 + 6.5) && oLat < 2.6) {
           blocked = true;
         }
       });
       if (!blocked) break;
+      // Hedef uç doluysa yönün gerisinde ekran dışına park et (ters yön wrap'ini asla tetiklemez!)
       cand -= dir * minSep;
     }
+    const wx = axis === "x" ? cand : fixedCoord;
+    const wz = axis === "x" ? fixedCoord : cand;
+    updateSlot(id, wx, wz, axis === "x" ? dir : 0, axis === "z" ? dir : 0, len || 6.0, 16, nowMs);
     return cand;
   }
 
   function clearAll() { slots.clear(); }
 
-  return { safeSpeed, safeWrapCoord, clearAll };
+  return { safeSpeed, safeWrapCoord, claimFreePos, registerBlocker, removeSlot, isZoneClear, setRoundabouts, clearAll };
 })();
 
 window.Engine3D = (function () {
@@ -198,8 +309,21 @@ window.Engine3D = (function () {
     motelRoomMats: []
   };
 
-  // v27.0 Sıfır Tahsisli (Zero-Alloc) Şekil Bazlı Araç & Karakter Havuzları (60 FPS Sabit Akıcılık!)
+  // v42.2 — Kararlı Kimlikli (UID) Sıfır Tahsisli Araç Havuzu (Sıfır Renk/Mesh Kayması & Sıfır Yanıp Sönme!)
   const vehiclePools = {};
+  const vehicleByUid = new Map();
+  const vehObjIds = new WeakMap();
+  let nextVehObjId = 1;
+  let vehRenderFrame = 0;
+  function getObjUid(prefix, obj) {
+    if (!obj || typeof obj !== "object") return prefix;
+    let id = vehObjIds.get(obj);
+    if (!id) {
+      id = nextVehObjId++;
+      vehObjIds.set(obj, id);
+    }
+    return prefix + "_" + id;
+  }
   const humanCharPool = [];
   const dogCharPool = [];
   let starFieldMesh = null;
@@ -1020,14 +1144,20 @@ window.Engine3D = (function () {
       "retro", "pickup_4x4", "lux_suv", "classic_cabrio", "ev_suv", "supercar"
     ];
     boulevardCars.length = 0;
+    const TDInit = window.TrafficDirector;
+    if (TDInit) TDInit.setRoundabouts(WORLD_ROUNDABOUTS);
     for (let i = 0; i < 12; i++) {
       const laneIdx = i % 4; // 0: z=-63 +X, 1: z=-63 -X, 2: z=9 +X, 3: z=9 -X
       const row = laneIdx < 2 ? 0 : 1;
       const dir = laneIdx % 2 === 0 ? 1 : -1;
       const slotInLane = Math.floor(i / 4); // 0, 1, 2 -> şerit başına 3 araç, ~150m arayla!
+      const wz = (row === 0 ? -63 : 9) + (dir > 0 ? 1.85 : -1.85);
+      const prefWx = -195 + slotInLane * 145 + laneIdx * 28;
+      const wx = TDInit ? TDInit.claimFreePos("blvd_" + i, prefWx, wz, "x", dir, 5.4, -242, 242) : prefWx;
       boulevardCars.push({
-        wx: -195 + slotInLane * 145 + laneIdx * 28,
-        wz: (row === 0 ? -63 : 9) + (dir > 0 ? 1.85 : -1.85),
+        uid: "blvd_" + i,
+        wx,
+        wz,
         dir,
         speed: 17.5 + (i % 3) * 2.2,
         color: bCols[i % bCols.length],
@@ -1051,21 +1181,26 @@ window.Engine3D = (function () {
     for (let pi = 0; pi < 14; pi++) {
       const cor = pCorridors[pi % pCorridors.length];
       const dir = pi % 2 === 0 ? 1 : -1;
-      const laneOff = cor.fixed === 73.5 ? 1.45 : 1.75;
+      const laneOff = cor.fixed === 73.5 ? 1.35 : 1.75;
       const span = Math.max(80, cor.max - cor.min);
-      const pos = cor.min + ((pi * 87) % span);
+      const prefPos = cor.min + ((pi * 87) % span);
       // Türkiye sağ şerit kuralı: Doğu(+X)->+Z, Batı(-X)->-Z, Güney(+Z)->-X, Kuzey(-Z)->+X
       const rightOffset = cor.axis === "x" ? (dir > 0 ? laneOff : -laneOff) : (dir > 0 ? -laneOff : laneOff);
+      const fixedC = cor.fixed + rightOffset;
+      const pShape = provShapes[pi % provShapes.length];
+      const pLen = pShape === "coach" || pShape === "truck" || pShape === "container_truck" ? 9.2 : 6.2;
+      const pos = TDInit ? TDInit.claimFreePos("prov_" + pi, prefPos, fixedC, cor.axis, dir, pLen, cor.min, cor.max) : prefPos;
       provinceCars.push({
+        uid: "prov_" + pi,
         axis: cor.axis,
-        fixed: cor.fixed + rightOffset,
+        fixed: fixedC,
         min: cor.min,
         max: cor.max,
         pos,
         dir,
         speed: 18.5 + (pi % 3) * 2.5,
         color: bCols[(pi + 2) % bCols.length],
-        shape: provShapes[pi % provShapes.length]
+        shape: pShape
       });
     }
 
@@ -2144,39 +2279,52 @@ window.Engine3D = (function () {
     }
   }
 
-  // v42.1 — Sürekli & Sıçramasız Dönel Kavşak Sürüş Fiziği (Yanal Yumuşak Geçişli — Sıfır Işınlanma!)
+  // v42.2 — Sürekli, Eksen Hizalı & Sıçramasız Dönel Kavşak Sürüş Fiziği (Asla Adanın İçine Girmez, Asla Işınlanmaz!)
   function deflectVehicleAroundRoundabouts(v) {
+    if (v.skipRoundabout) return;
     const fx = Math.sin(v.angle);
     const fz = -Math.cos(v.angle);
     const rx = -fz;
     const rz = fx;
+    const axisAlign = Math.max(Math.abs(fx), Math.abs(fz));
+    // Dönüş halindeki (çapraz açılı) araçta yumuşak sönümleme: ani yan zıplamayı sıfırlar
+    const alignFade = Math.max(0, Math.min(1, (axisAlign - 0.78) / 0.18));
     for (let ri = 0; ri < WORLD_ROUNDABOUTS.length; ri++) {
       const rb = WORLD_ROUNDABOUTS[ri];
       const laneR = rb.laneR || (rb.r + 1.9);
-      const infLen = laneR + 5.6;
+      const infLen = laneR + 6.2;
       const dx = v.wx - rb.cx;
       const dz = v.wz - rb.cz;
       if (Math.abs(dx) > infLen + 2 || Math.abs(dz) > infLen + 2) continue;
 
       const s = dx * fx + dz * fz;
       const t = dx * rx + dz * rz;
-      if (Math.abs(s) >= infLen) continue;
-      // Yalnızca sağ yaklaşım şeridindeki araçlara yumuşak yanal geçişle uygula (dönen araçlarda sıfır zıplama!)
-      if (t <= 0.35 || t >= laneR) continue;
+      if (Math.abs(s) < infLen && t > 0.25 && t < laneR && alignFade > 0.01) {
+        const latRaw = Math.min(1, (t - 0.25) / 1.0);
+        const latFade = latRaw * latRaw * (3 - 2 * latRaw);
+        const need = (laneR - t) * latFade * alignFade;
+        const q = (Math.PI * s) / infLen;
+        const u = 0.5 * (1 + Math.cos(q));
+        const duDs = -0.5 * (Math.PI / infLen) * Math.sin(q);
 
-      const latRaw = Math.min(1, (t - 0.35) / 0.9);
-      const latFade = latRaw * latRaw * (3 - 2 * latRaw);
-      const need = (laneR - t) * latFade;
-      const q = (Math.PI * s) / infLen;
-      const u = 0.5 * (1 + Math.cos(q));
-      const duDs = -0.5 * (Math.PI / infLen) * Math.sin(q);
+        v.wx += rx * need * u;
+        v.wz += rz * need * u;
 
-      v.wx += rx * need * u;
-      v.wz += rz * need * u;
+        const tx = fx + rx * (need * duDs);
+        const tz = fz + rz * (need * duDs);
+        v.angle = Math.atan2(tx, -tz);
+      }
 
-      const tx = fx + rx * (need * duDs);
-      const tz = fz + rz * (need * duDs);
-      v.angle = Math.atan2(tx, -tz);
+      // Son güvenlik kalkanı: dönen veya yan yoldan gelen hiçbir araç orta adanın içine giremez
+      const ndx = v.wx - rb.cx;
+      const ndz = v.wz - rb.cz;
+      const distC = Math.hypot(ndx, ndz);
+      const minClearR = rb.r + 1.25;
+      if (distC > 0.01 && distC < minClearR) {
+        const push = minClearR / distC;
+        v.wx = rb.cx + ndx * push;
+        v.wz = rb.cz + ndz * push;
+      }
       break;
     }
   }
@@ -6799,12 +6947,12 @@ window.Engine3D = (function () {
     sunLight.position.set(sunX, sunY, sunZ);
     sunLight.target.updateMatrixWorld();
 
-    // v27.0 Akıllı Ekran Dışı Mesafe Gizleme (Belediye Başkanlık Binaları 1. İlçede Her Açıdan Görünür!)
+    // v42.2 Genişletilmiş Mesafe Yönetimi (Ekran Köşesinde Ani Araç/Arazi Kaybolmasını Önler!)
     const isLandNear = (lid) => {
       if (isSkyOverview) return true;
       if (lid === "district_hall" || lid === "metro_hall") return Math.hypot(curLookAt.x, curLookAt.z) < 235;
       const L = LAND_LAYOUT[lid];
-      return Math.hypot(L.ox - curLookAt.x, L.oz - curLookAt.z) < 108;
+      return Math.hypot(L.ox - curLookAt.x, L.oz - curLookAt.z) < 155;
     };
     for (let i = 0; i < LAND_IDS.length; i++) {
       const lid = LAND_IDS[i];
@@ -6848,9 +6996,19 @@ window.Engine3D = (function () {
     const overlayLabels = [];
     const floats = [];
 
-    const pushVeh = (lid, lx, ly, angle, color, shape) => {
+    const pushVeh = (lid, lx, ly, angle, color, shape, uid) => {
       const L = LAND_LAYOUT[lid];
-      vehList.push({ wx: L.ox + to3DX(lx), wz: L.oz + to3DZ(ly), angle, color, shape: shape || "sedan" });
+      const wx = L.ox + to3DX(lx);
+      const wz = L.oz + to3DZ(ly);
+      const vid = uid || (lid + "_" + (shape || "sedan") + "_" + vehList.length);
+      vehList.push({ uid: vid, wx, wz, angle, color, shape: shape || "sedan", isLandVeh: true });
+      // Bulvar hizasındaki arazi araçlarını TrafficDirector'a bildir ki şehir trafiği içlerinden geçmesin!
+      if (window.TrafficDirector && (Math.abs(wz + 63) < 5.0 || Math.abs(wz - 9) < 5.0 || Math.abs(wz - 73.5) < 4.5)) {
+        const fx = Math.sin(angle);
+        const fz = -Math.cos(angle);
+        const vLen = (shape === "tanker" || shape === "coach" || shape === "truck" || shape === "container_truck" || shape === "bus") ? 9.2 : 5.4;
+        window.TrafficDirector.registerBlocker(vid, wx, wz, fx, fz, vLen, 10);
+      }
     };
     const pushChar = (lid, lx, ly, shirt, hat, moving, isDog = false) => {
       const L = LAND_LAYOUT[lid];
@@ -6869,12 +7027,17 @@ window.Engine3D = (function () {
     const TD = window.TrafficDirector;
     for (let i = 0; i < boulevardCars.length; i++) {
       const bc = boulevardCars[i];
-      const effSpd = TD ? TD.safeSpeed("blvd_" + i, bc.wx, bc.wz, bc.dir, 0, 5.2, bc.speed) : bc.speed;
+      const bid = bc.uid || ("blvd_" + i);
+      const effSpd = TD ? TD.safeSpeed(bid, bc.wx, bc.wz, bc.dir, 0, 5.4, bc.speed) : bc.speed;
       bc.wx += bc.dir * effSpd * dt;
-      if (bc.wx > 246) bc.wx = TD ? TD.safeWrapCoord("blvd_" + i, -246, bc.wz, "x", 1, 5.2) : -246;
-      if (bc.wx < -246) bc.wx = TD ? TD.safeWrapCoord("blvd_" + i, 246, bc.wz, "x", -1, 5.2) : 246;
-      if (isSkyOverview || Math.hypot(bc.wx - curLookAt.x, bc.wz - curLookAt.z) < 148) {
+      if (bc.dir > 0 && bc.wx > 250) {
+        bc.wx = TD ? TD.safeWrapCoord(bid, -250, bc.wz, "x", 1, 5.4) : -250;
+      } else if (bc.dir < 0 && bc.wx < -250) {
+        bc.wx = TD ? TD.safeWrapCoord(bid, 250, bc.wz, "x", -1, 5.4) : 250;
+      }
+      if (isSkyOverview || Math.hypot(bc.wx - curLookAt.x, bc.wz - curLookAt.z) < 205) {
         vehList.push({
+          uid: bid,
           wx: bc.wx,
           wz: bc.wz,
           angle: bc.dir > 0 ? Math.PI / 2 : -Math.PI / 2,
@@ -6905,9 +7068,10 @@ window.Engine3D = (function () {
         wz: s37.campaignBus.wz,
         angle: s37.campaignBus.dir > 0 ? Math.PI / 2 : -Math.PI / 2
       };
+      if (TD) TD.registerBlocker("v37_cbus", s37.campaignBus.wx, s37.campaignBus.wz, s37.campaignBus.dir, 0, 9.6, 20);
       deflectVehicleAroundRoundabouts(cbPose);
       campaignBusMesh.visible = true;
-      campaignBusMesh.position.set(cbPose.wx, 0.06, cbPose.wz);
+      campaignBusMesh.position.set(cbPose.wx, 0.13, cbPose.wz);
       campaignBusMesh.rotation.y = -cbPose.angle;
       overlayLabels.push({
         wx: cbPose.wx,
@@ -7133,7 +7297,7 @@ window.Engine3D = (function () {
       }
 
       stMeta.cars.forEach((c) => {
-        pushVeh("station", c.x, c.y, c.angle, c.color, c.shape);
+        pushVeh("station", c.x, c.y, c.angle, c.color, c.shape, c._tdUid || getObjUid("st_car", c));
         if (c.state === "story_wait") {
           pushLbl("station", c.x, c.y, 3.4, { text: "❗ İNCELE!", bg: "#dc2626", brd: "#fef08a", major: true });
         } else if (!isSkyOverview && !c.isStory && c.pumpIdx >= 0 && (c.state === "waiting_fuel" || c.state === "fueling")) {
@@ -7182,15 +7346,15 @@ window.Engine3D = (function () {
         }
       });
 
-      if (stMeta.tanker) pushVeh("station", stMeta.tanker.x, stMeta.tanker.y, stMeta.tanker.angle, "#ea580c", "tanker");
-      if (stMeta.activeTowTruck) pushVeh("station", stMeta.activeTowTruck.x, stMeta.activeTowTruck.y, stMeta.activeTowTruck.angle, "#f59e0b", "tow");
+      if (stMeta.tanker) pushVeh("station", stMeta.tanker.x, stMeta.tanker.y, stMeta.tanker.angle, "#ea580c", "tanker", stMeta.tanker._tdUid || "st_tanker");
+      if (stMeta.activeTowTruck) pushVeh("station", stMeta.activeTowTruck.x, stMeta.activeTowTruck.y, stMeta.activeTowTruck.angle, "#f59e0b", "tow", stMeta.activeTowTruck._tdUid || "st_tow");
       if (stMeta.activeBus) {
-        pushVeh("station", stMeta.activeBus.x, stMeta.activeBus.y, stMeta.activeBus.angle, stMeta.activeBus.color, "coach");
+        pushVeh("station", stMeta.activeBus.x, stMeta.activeBus.y, stMeta.activeBus.angle, stMeta.activeBus.color, "coach", stMeta.activeBus._tdUid || "st_bus");
         if (!isSkyOverview && stMeta.activeBus.phase === "boarding") {
           pushLbl("station", stMeta.activeBus.x, stMeta.activeBus.y, 3.6, { text: "🚌 YOLCU MOLASI • 🥖 Sıcak Ekmek", bg: "rgba(154,52,18,0.92)", brd: "#fde047" });
         }
       }
-      if (stMeta.policeCruiser) pushVeh("station", stMeta.policeCruiser.x, stMeta.policeCruiser.y, stMeta.policeCruiser.angle, "#1e3a8a", "police_car");
+      if (stMeta.policeCruiser) pushVeh("station", stMeta.policeCruiser.x, stMeta.policeCruiser.y, stMeta.policeCruiser.angle, "#1e3a8a", "police_car", stMeta.policeCruiser._tdUid || "st_police");
 
       const wMap = stMeta.workers;
       ["ali", "murat", "hasan", "zeynep", "mehmet", "selin", "kerem", "kadir", "cemil", "osman"].forEach((k) => {
@@ -7336,10 +7500,10 @@ window.Engine3D = (function () {
       const ar2 = landAnimRefs.land2;
       if (emp.land2Owned) {
         s2.parkingCars.forEach((c) => {
-          if (!(c.isDeck && c.state === "parked")) pushVeh("land2", c.x, c.y, c.angle, c.color, c.shape);
+          if (!(c.isDeck && c.state === "parked")) pushVeh("land2", c.x, c.y, c.angle, c.color, c.shape, c.uid ? "l2_p_" + c.uid : getObjUid("l2_car", c));
         });
         if (emp.mallUnlocked && s2.mallDeliveryWaiting) {
-          pushVeh("land2", 96, 296, Math.PI / 2, "#ea580c", "fridge_truck");
+          pushVeh("land2", 96, 296, Math.PI / 2, "#ea580c", "fridge_truck", "l2_delivery");
         }
         s2.lotShoppers.forEach((sh) => pushChar("land2", sh.x, sh.y, sh.shirt, sh.hair, true));
         if (!isSkyOverview) s2.land2Floats.forEach((ft) => pushFloat("land2", ft));
@@ -7392,16 +7556,18 @@ window.Engine3D = (function () {
       const l3 = data.empire.land3 || {};
       const ar3 = landAnimRefs.land3;
       if (l3.owned) {
-        s3.activeFleetTrucks.forEach((tr) => pushVeh("land3", tr.x, tr.y, tr.angle, tr.color, "truck"));
+        s3.activeFleetTrucks.forEach((tr) => {
+          if (tr.phase !== "on_route") pushVeh("land3", tr.x, tr.y, tr.angle, tr.color, "truck", tr.uid ? "l3_t_" + tr.uid : getObjUid("l3_trk", tr));
+        });
         s3.resortGuests.forEach((g) => pushChar("land3", g.x, g.y, g.shirt, "#18181b", true));
         if (!isSkyOverview) s3.land3Floats.forEach((ft) => pushFloat("land3", ft));
         if (l3.themeUnlocked) {
-          s3.karts.forEach((k) => {
+          s3.karts.forEach((k, ki) => {
             const p1 = s3.KART_TRACK_PTS[k.seg];
             const p2 = s3.KART_TRACK_PTS[(k.seg + 1) % s3.KART_TRACK_PTS.length];
             const kx = p1.x + (p2.x - p1.x) * k.t;
             const ky = p1.y + (p2.y - p1.y) * k.t;
-            pushVeh("land3", kx, ky, Math.atan2(p2.x - p1.x, -(p2.y - p1.y)), k.col, "sport");
+            pushVeh("land3", kx, ky, Math.atan2(p2.x - p1.x, -(p2.y - p1.y)), k.col, "sport", "l3_kart_" + ki);
           });
         }
         if (ar3 && ar3.ferrisWheel) {
@@ -7431,7 +7597,10 @@ window.Engine3D = (function () {
         const arX = landAnimRefs[lid];
         if (!rt || !st || !lDef) continue;
         if (st.owned) {
-          rt.waitingCars.forEach((c) => pushVeh(lid, c.x, c.y, c.angle, c.color, c.shape));
+          rt.waitingCars.forEach((c) => pushVeh(lid, c.x, c.y, c.angle, c.color, c.shape, getObjUid(lid + "_w", c)));
+          if (rt.exitingCars) {
+            rt.exitingCars.forEach((c) => pushVeh(lid, c.x, c.y, c.angle, c.color, c.shape, getObjUid(lid + "_w", c)));
+          }
           rt.walkers.forEach((w) => pushChar(lid, w.x, w.y, w.col, "#18181b", true));
           if (!isSkyOverview) rt.floats.forEach((ft) => pushFloat(lid, ft));
           const occU = rt.occupiedTimers.length;
@@ -7507,13 +7676,16 @@ window.Engine3D = (function () {
       v23Render = window.MechanicsV23.get3DRenderState(data);
       if (v23Render.bossDrive) {
         const bd = v23Render.bossDrive;
+        const bAng = Math.PI - bd.angle;
         vehList.push({
+          uid: "v23_boss",
           wx: bd.wx,
           wz: bd.wz,
-          angle: Math.PI - bd.angle,
+          angle: bAng,
           color: bd.color,
           shape: bd.shape
         });
+        if (TD) TD.registerBlocker("v23_boss", bd.wx, bd.wz, Math.sin(bAng), -Math.cos(bAng), 5.4, 22);
         overlayLabels.push({
           wx: bd.wx,
           wz: bd.wz,
@@ -7526,13 +7698,16 @@ window.Engine3D = (function () {
       }
       if (v23Render.emergencyVehicle) {
         const ev = v23Render.emergencyVehicle;
+        const eAng = Math.PI - ev.angle;
         vehList.push({
+          uid: "v23_emerg",
           wx: ev.wx,
           wz: ev.wz,
-          angle: Math.PI - ev.angle,
+          angle: eAng,
           color: ev.kind === "ambulance" ? "#f8fafc" : "#dc2626",
           shape: ev.kind === "ambulance" ? "ambulance" : "fire"
         });
+        if (TD) TD.registerBlocker("v23_emerg", ev.wx, ev.wz, Math.sin(eAng), -Math.cos(eAng), 7.2, 26);
         overlayLabels.push({
           wx: ev.wx,
           wz: ev.wz,
@@ -7648,9 +7823,10 @@ window.Engine3D = (function () {
       }
 
       // Canlı Taksi & Şehir Dolmuşları (v34.0: Sarı taksi -> arac_02, Şehir dolmuşu -> arac_30!)
-      s24.taxis.forEach((tx) => {
-        if (isSkyOverview || Math.hypot(tx.wx - curLookAt.x, tx.wz - curLookAt.z) < 115) {
+      s24.taxis.forEach((tx, tIdx) => {
+        if (isSkyOverview || Math.hypot(tx.wx - curLookAt.x, tx.wz - curLookAt.z) < 205) {
           vehList.push({
+            uid: "taxi_" + tIdx,
             wx: tx.wx,
             wz: tx.wz,
             angle: Math.PI - tx.angle,
@@ -7776,9 +7952,10 @@ window.Engine3D = (function () {
       }
 
       // 4) 3D Motokuryeler, Bulvar Rallisi & Zırhlı Para Aracı
-      s28.couriers.forEach((mc) => {
-        if (isSkyOverview || Math.hypot(mc.wx - curLookAt.x, mc.wz - curLookAt.z) < 115) {
+      s28.couriers.forEach((mc, mIdx) => {
+        if (isSkyOverview || Math.hypot(mc.wx - curLookAt.x, mc.wz - curLookAt.z) < 205) {
           vehList.push({
+            uid: "moto_" + mIdx,
             wx: mc.wx,
             wz: mc.wz,
             angle: mc.dir > 0 ? Math.PI / 2 : -Math.PI / 2,
@@ -7787,13 +7964,13 @@ window.Engine3D = (function () {
           });
         }
       });
-      s28.rallyCars.forEach((rc) => {
-        if (isSkyOverview || Math.hypot(rc.wx - curLookAt.x, rc.wz - curLookAt.z) < 125) {
-          vehList.push({ wx: rc.wx, wz: rc.wz, angle: Math.PI / 2, color: rc.color, shape: "supercar" });
+      s28.rallyCars.forEach((rc, rIdx) => {
+        if (isSkyOverview || Math.hypot(rc.wx - curLookAt.x, rc.wz - curLookAt.z) < 205) {
+          vehList.push({ uid: "rally_" + rIdx, wx: rc.wx, wz: rc.wz, angle: Math.PI / 2, color: rc.color, shape: "supercar" });
         }
       });
       if (s28.armoredVan) {
-        vehList.push({ wx: s28.armoredVan.wx, wz: s28.armoredVan.wz, angle: Math.PI / 2, color: "#0f172a", shape: "armored" });
+        vehList.push({ uid: "armored_van", wx: s28.armoredVan.wx, wz: s28.armoredVan.wz, angle: Math.PI / 2, color: "#0f172a", shape: "armored" });
         overlayLabels.push({
           wx: s28.armoredVan.wx,
           wz: s28.armoredVan.wz,
@@ -7845,22 +8022,27 @@ window.Engine3D = (function () {
         s28.floats.forEach((ft) => floats.push(ft));
       }
 
-      // 6) 🗺️ 10 KOMŞU İLÇE + BÖLGESEL TRAFİK (Dış Otoyollarda Güvenli Takip Mesafesi!)
+      // 6) 🗺️ 10 KOMŞU İLÇE + BÖLGESEL TRAFİK (Dış Otoyollarda Güvenli Takip Mesafesi & Yön Kontrollü Wrap!)
       for (let pi = 0; pi < provinceCars.length; pi++) {
         const pc = provinceCars[pi];
+        const pid = pc.uid || ("prov_" + pi);
         const pwx = pc.axis === "x" ? pc.pos : pc.fixed;
         const pwz = pc.axis === "x" ? pc.fixed : pc.pos;
         const dxDir = pc.axis === "x" ? pc.dir : 0;
         const dzDir = pc.axis === "z" ? pc.dir : 0;
         const pLen = pc.shape === "coach" || pc.shape === "truck" || pc.shape === "container_truck" ? 9.2 : 6.2;
-        const effP = TD ? TD.safeSpeed("prov_" + pi, pwx, pwz, dxDir, dzDir, pLen, pc.speed) : pc.speed;
+        const effP = TD ? TD.safeSpeed(pid, pwx, pwz, dxDir, dzDir, pLen, pc.speed) : pc.speed;
         pc.pos += pc.dir * effP * dt;
-        if (pc.pos > pc.max) pc.pos = TD ? TD.safeWrapCoord("prov_" + pi, pc.min, pc.fixed, pc.axis, 1, pLen) : pc.min;
-        if (pc.pos < pc.min) pc.pos = TD ? TD.safeWrapCoord("prov_" + pi, pc.max, pc.fixed, pc.axis, -1, pLen) : pc.max;
+        if (pc.dir > 0 && pc.pos > pc.max) {
+          pc.pos = TD ? TD.safeWrapCoord(pid, pc.min, pc.fixed, pc.axis, 1, pLen) : pc.min;
+        } else if (pc.dir < 0 && pc.pos < pc.min) {
+          pc.pos = TD ? TD.safeWrapCoord(pid, pc.max, pc.fixed, pc.axis, -1, pLen) : pc.max;
+        }
         const cwx = pc.axis === "x" ? pc.pos : pc.fixed;
         const cwz = pc.axis === "x" ? pc.fixed : pc.pos;
-        if (!isBirdseye && (isSkyOverview || Math.hypot(cwx - curLookAt.x, cwz - curLookAt.z) < 155)) {
+        if (!isBirdseye && (isSkyOverview || Math.hypot(cwx - curLookAt.x, cwz - curLookAt.z) < 205)) {
           vehList.push({
+            uid: pid,
             wx: cwx,
             wz: cwz,
             angle: pc.axis === "x" ? (pc.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (pc.dir > 0 ? Math.PI : 0),
@@ -8075,7 +8257,7 @@ window.Engine3D = (function () {
             brd: "#fef08a",
             major: true
           });
-          vehList.push({ wx: L.ox - 16, wz: L.oz + 18, angle: 0.4, color: "#facc15", shape: ci % 2 === 0 ? "mixer" : "dump_truck" });
+          vehList.push({ uid: "crane_veh_" + lid, wx: L.ox - 16, wz: L.oz + 18, angle: 0.4, color: "#facc15", shape: ci % 2 === 0 ? "mixer" : "dump_truck" });
         } else {
           cr.visible = false;
         }
@@ -8112,7 +8294,7 @@ window.Engine3D = (function () {
       ensureNightMarket3D();
       nightMarketGroup.visible = !!s29.nightMarketActive;
       if (s29.nightMarketActive) {
-        vehList.push({ wx: -45.5, wz: 15.8, angle: Math.PI / 2, color: "#f59e0b", shape: "foodtruck" });
+        vehList.push({ uid: "night_foodtruck", wx: -45.5, wz: 15.8, angle: Math.PI / 2, color: "#f59e0b", shape: "foodtruck" });
       }
 
       if (s29.billboardsCount !== lastBillboardCount) {
@@ -8143,32 +8325,32 @@ window.Engine3D = (function () {
       }
 
       // 5) 🚌 Belediye Otobüsleri, 🗑️ Çöp Kamyonları, 🚚 Dağıtım Kamyonetleri, 👰 Düğün Konvoyu, 🏎️ Yarış & 🛣️ Yol Süpürme
-      s29.cityBuses.forEach((b) => {
-        if (isSkyOverview || Math.hypot(b.wx - curLookAt.x, b.wz - curLookAt.z) < 120) {
-          vehList.push({ wx: b.wx, wz: b.wz, angle: b.dir > 0 ? Math.PI / 2 : -Math.PI / 2, color: "#0284c7", shape: "city_bus" });
+      s29.cityBuses.forEach((b, bi) => {
+        if (isSkyOverview || Math.hypot(b.wx - curLookAt.x, b.wz - curLookAt.z) < 205) {
+          vehList.push({ uid: "rc_bus_" + bi, wx: b.wx, wz: b.wz, angle: b.dir > 0 ? Math.PI / 2 : -Math.PI / 2, color: "#0284c7", shape: "city_bus" });
         }
       });
-      s29.garbageTrucks.forEach((gt) => {
-        if (isSkyOverview || Math.hypot(gt.wx - curLookAt.x, gt.wz - curLookAt.z) < 120) {
-          vehList.push({ wx: gt.wx, wz: gt.wz, angle: gt.dir > 0 ? Math.PI / 2 : -Math.PI / 2, color: "#16a34a", shape: "garbage" });
+      s29.garbageTrucks.forEach((gt, gi) => {
+        if (isSkyOverview || Math.hypot(gt.wx - curLookAt.x, gt.wz - curLookAt.z) < 205) {
+          vehList.push({ uid: "rc_garb_" + gi, wx: gt.wx, wz: gt.wz, angle: gt.dir > 0 ? Math.PI / 2 : -Math.PI / 2, color: "#16a34a", shape: "garbage" });
         }
       });
-      s29.deliveryVans.forEach((dv) => {
-        if (isSkyOverview || Math.hypot(dv.wx - curLookAt.x, dv.wz - curLookAt.z) < 115) {
-          vehList.push({ wx: dv.wx, wz: dv.wz, angle: dv.dir > 0 ? Math.PI / 2 : -Math.PI / 2, color: "#38bdf8", shape: "delivery_van" });
+      s29.deliveryVans.forEach((dv, di) => {
+        if (isSkyOverview || Math.hypot(dv.wx - curLookAt.x, dv.wz - curLookAt.z) < 205) {
+          vehList.push({ uid: "rc_van_" + di, wx: dv.wx, wz: dv.wz, angle: dv.dir > 0 ? Math.PI / 2 : -Math.PI / 2, color: "#38bdf8", shape: "delivery_van" });
         }
       });
       s29.weddingCars.forEach((wc, idx) => {
-        vehList.push({ wx: wc.wx, wz: wc.wz, angle: Math.PI / 2, color: wc.color, shape: idx === 0 ? "limo" : "classic_cabrio" });
+        vehList.push({ uid: "rc_wed_" + idx, wx: wc.wx, wz: wc.wz, angle: Math.PI / 2, color: wc.color, shape: idx === 0 ? "limo" : "classic_cabrio" });
         if (idx === 0) {
           overlayLabels.push({ wx: wc.wx, wz: wc.wz, h: 3.4, text: "👰 GELİN ARABASI KONVOYU", bg: "#be185d", brd: "#fbcfe8", major: false });
         }
       });
-      s29.raceCars.forEach((rc) => {
-        vehList.push({ wx: rc.wx, wz: rc.wz, angle: Math.PI / 2, color: rc.color, shape: "supercar" });
+      s29.raceCars.forEach((rc, rci) => {
+        vehList.push({ uid: "rc_race_" + rci, wx: rc.wx, wz: rc.wz, angle: Math.PI / 2, color: rc.color, shape: "supercar" });
       });
       if (s29.asphaltRoller) {
-        vehList.push({ wx: s29.asphaltRoller.wx, wz: s29.asphaltRoller.wz, angle: Math.PI / 2, color: "#eab308", shape: "sweeper" });
+        vehList.push({ uid: "rc_roller", wx: s29.asphaltRoller.wx, wz: s29.asphaltRoller.wz, angle: Math.PI / 2, color: "#eab308", shape: "sweeper" });
         overlayLabels.push({ wx: s29.asphaltRoller.wx, wz: s29.asphaltRoller.wz, h: 4.0, text: "🛣️ BELEDİYE YOL BAKIMI", bg: "#ca8a04", brd: "#fef08a", major: true });
       }
 
@@ -8225,16 +8407,16 @@ window.Engine3D = (function () {
         overlayLabels.push({ wx: -216, wz: -38, h: 9.5, text: "🚌 ŞEHİR OTOGARI", bg: "#0f172a", brd: "#facc15", major: false });
       }
       if (s29.intercityCoaches) {
-        s29.intercityCoaches.forEach((ic) => {
-          if (isSkyOverview || Math.hypot(ic.wx - curLookAt.x, ic.wz - curLookAt.z) < 135) {
-            vehList.push({ wx: ic.wx, wz: ic.wz, angle: ic.dir > 0 ? Math.PI / 2 : -Math.PI / 2, color: "#f8fafc", shape: "coach" });
+        s29.intercityCoaches.forEach((ic, ici) => {
+          if (isSkyOverview || Math.hypot(ic.wx - curLookAt.x, ic.wz - curLookAt.z) < 205) {
+            vehList.push({ uid: "rc_coach_" + ici, wx: ic.wx, wz: ic.wz, angle: ic.dir > 0 ? Math.PI / 2 : -Math.PI / 2, color: "#f8fafc", shape: "coach" });
           }
         });
       }
       if (s29.osbTrucks) {
         s29.osbTrucks.forEach((ot, otIdx) => {
-          if (isSkyOverview || Math.hypot(ot.wx - curLookAt.x, ot.wz - curLookAt.z) < 125) {
-            vehList.push({ wx: ot.wx, wz: ot.wz, angle: ot.dir > 0 ? Math.PI / 2 : -Math.PI / 2, color: "#16a34a", shape: otIdx % 2 === 0 ? "truck" : "container_truck" });
+          if (isSkyOverview || Math.hypot(ot.wx - curLookAt.x, ot.wz - curLookAt.z) < 205) {
+            vehList.push({ uid: "rc_osb_" + otIdx, wx: ot.wx, wz: ot.wz, angle: ot.dir > 0 ? Math.PI / 2 : -Math.PI / 2, color: "#16a34a", shape: otIdx % 2 === 0 ? "truck" : "container_truck" });
           }
         });
       }
@@ -8248,14 +8430,14 @@ window.Engine3D = (function () {
       ensureTrafficRadar3D();
       const radarOn = (s29.trafficRadarLvl || 0) > 0;
       trafficRadarGroup.visible = radarOn;
-      if (radarOn && (isSkyOverview || Math.hypot(28 - curLookAt.x, -67 - curLookAt.z) < 120)) {
-        vehList.push({ wx: 22.5, wz: -66.8, angle: Math.PI / 2, color: "#1d4ed8", shape: "police_car" });
+      if (radarOn && (isSkyOverview || Math.hypot(28 - curLookAt.x, -67 - curLookAt.z) < 205)) {
+        vehList.push({ uid: "rc_radar_pol", wx: 22.5, wz: -66.8, angle: Math.PI / 2, color: "#1d4ed8", shape: "police_car" });
       }
 
       ensurePlazaScreen3D();
       plazaScreenGroup.visible = !!s29.plazaEventActive;
       if (s29.plazaEventActive) {
-        vehList.push({ wx: -20.2, wz: -4.2, angle: -Math.PI * 0.3, color: "#1e293b", shape: "tv_van" });
+        vehList.push({ uid: "rc_plaza_tv", wx: -20.2, wz: -4.2, angle: -Math.PI * 0.3, color: "#1e293b", shape: "tv_van" });
         overlayLabels.push({ wx: -28, wz: -4.5, h: 7.4, text: "🎪 MEYDAN DEV EKRAN & ŞENLİK", bg: "#6d28d9", brd: "#fde047", major: true });
       }
 
@@ -8263,9 +8445,9 @@ window.Engine3D = (function () {
       const healthOn = (s29.healthNetLvl || 0) > 0;
       healthNetGroup.visible = healthOn;
       if (s29.healthAmbulances) {
-        s29.healthAmbulances.forEach((am) => {
-          if (isSkyOverview || Math.hypot(am.wx - curLookAt.x, am.wz - curLookAt.z) < 125) {
-            vehList.push({ wx: am.wx, wz: am.wz, angle: am.dir > 0 ? Math.PI / 2 : -Math.PI / 2, color: "#f8fafc", shape: "ambulance" });
+        s29.healthAmbulances.forEach((am, ami) => {
+          if (isSkyOverview || Math.hypot(am.wx - curLookAt.x, am.wz - curLookAt.z) < 205) {
+            vehList.push({ uid: "rc_amb_" + ami, wx: am.wx, wz: am.wz, angle: am.dir > 0 ? Math.PI / 2 : -Math.PI / 2, color: "#f8fafc", shape: "ambulance" });
           }
         });
       }
@@ -8316,7 +8498,10 @@ window.Engine3D = (function () {
     if (window.RealismV39 && window.RealismV39.get3DEntities) {
       const r39 = window.RealismV39.get3DEntities(data);
       if (r39.vehicles) {
-        for (let vi = 0; vi < r39.vehicles.length; vi++) vehList.push(r39.vehicles[vi]);
+        for (let vi = 0; vi < r39.vehicles.length; vi++) {
+          const rv = r39.vehicles[vi];
+          vehList.push(Object.assign({ uid: rv.uid || ("rival_" + vi) }, rv));
+        }
       }
       if (r39.chars) {
         for (let ci = 0; ci < r39.chars.length; ci++) charList.push(r39.chars[ci]);
@@ -8329,23 +8514,38 @@ window.Engine3D = (function () {
       }
     }
 
-    // v42.1 — SIFIR YANIP SÖNME & SIFIR KARIŞMA: Hiçbir araç gizlenip atlanmaz, tüm çakışmalar TrafficDirector'da önlenir!
-    const shapeUsed = {};
+    // v42.2 — KARARLI KİMLİKLİ (UID) 3B ARAÇ HAVUZU: Her araç doğumundan çıkışına kadar AYNI 3B modeli kullanır (Sıfır Renk/Mesh Kayması, Sıfır Yanıp Sönme!)
+    vehRenderFrame++;
     const isNightVeh = n > 0.34 && !isSkyOverview;
     for (let i = 0; i < vehList.length; i++) {
       const v = vehList[i];
       deflectVehicleAroundRoundabouts(v);
       const sh = v.shape || "sedan";
-      if (!vehiclePools[sh]) vehiclePools[sh] = [];
-      const pool = vehiclePools[sh];
-      const idx = shapeUsed[sh] || 0;
-      shapeUsed[sh] = idx + 1;
-      let mesh = pool[idx];
-      if (!mesh) {
-        mesh = createVehicle3D(v.color, sh);
-        dynamicGroup.add(mesh);
-        pool.push(mesh);
+      const uid = v.uid || ("anon_" + sh + "_" + i);
+
+      let entry = vehicleByUid.get(uid);
+      if (entry && entry.shape !== sh) {
+        // Şekil değiştiyse eski modeli havuza iade et
+        entry.mesh.visible = false;
+        if (!vehiclePools[entry.shape]) vehiclePools[entry.shape] = [];
+        vehiclePools[entry.shape].push(entry.mesh);
+        vehicleByUid.delete(uid);
+        entry = null;
       }
+      if (!entry) {
+        if (!vehiclePools[sh]) vehiclePools[sh] = [];
+        let mesh = vehiclePools[sh].pop();
+        if (!mesh) {
+          mesh = createVehicle3D(v.color, sh);
+          dynamicGroup.add(mesh);
+        }
+        entry = { shape: sh, mesh, seenFrame: vehRenderFrame };
+        vehicleByUid.set(uid, entry);
+      } else {
+        entry.seenFrame = vehRenderFrame;
+      }
+
+      const mesh = entry.mesh;
       if (mesh.userData.color !== v.color) {
         mesh.userData.color = v.color;
         if (mesh.userData.bodyMat) mesh.userData.bodyMat.color.set(v.color || "#ef4444");
@@ -8356,7 +8556,7 @@ window.Engine3D = (function () {
         mesh.userData.taxiSign.visible = sh === "taxi" || (sh === "sedan" && v.color === "#facc15");
       }
       mesh.visible = true;
-      mesh.position.set(v.wx, 0.08, v.wz);
+      mesh.position.set(v.wx, 0.13, v.wz);
       mesh.rotation.y = -v.angle;
       if (mesh.userData.headlightBeam) {
         mesh.userData.headlightBeam.visible = isNightVeh;
@@ -8365,15 +8565,14 @@ window.Engine3D = (function () {
         mesh.userData.update(dt, nowSec, isNightVeh);
       }
     }
-    const poolShapes = Object.keys(vehiclePools);
-    for (let si = 0; si < poolShapes.length; si++) {
-      const sh = poolShapes[si];
-      const pool = vehiclePools[sh];
-      const used = shapeUsed[sh] || 0;
-      for (let kIdx = used; kIdx < pool.length; kIdx++) {
-        pool[kIdx].visible = false;
+    vehicleByUid.forEach((entry, uid) => {
+      if (entry.seenFrame !== vehRenderFrame) {
+        entry.mesh.visible = false;
+        if (!vehiclePools[entry.shape]) vehiclePools[entry.shape] = [];
+        vehiclePools[entry.shape].push(entry.mesh);
+        vehicleByUid.delete(uid);
       }
-    }
+    });
 
     // Canlı 3D Yakıt / EV / LPG Dolum Hortumları
     const activeFueling = [];

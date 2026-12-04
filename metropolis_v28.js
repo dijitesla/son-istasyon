@@ -651,14 +651,17 @@ window.MetropolisV28 = (function () {
   // ANA 60 FPS DÜNYA GÜNCELLEMESİ (TRAMVAY, KURYE, KRUVAZİYER, RALLİ, KRİZLER)
   // =========================================================================
   function syncCourierPool(targetCount) {
+    const TD = window.TrafficDirector;
     while (liveCouriers.length < targetCount) {
       const idx = liveCouriers.length;
       const dir = idx % 2 === 0 ? 1 : -1;
+      const wz = dir > 0 ? -61.15 : 7.15;
+      const prefX = -180 + idx * 44;
       liveCouriers.push({
-        wx: -180 + idx * 34,
-        wz: dir > 0 ? -61.35 : 7.35,
+        wx: TD ? TD.claimFreePos("moto_" + idx, prefX, wz, "x", dir, 3.2, -238, 238) : prefX,
+        wz,
         dir,
-        speed: 26 + (idx % 3) * 4
+        speed: 25 + (idx % 3) * 3
       });
     }
     if (liveCouriers.length > targetCount) liveCouriers.length = targetCount;
@@ -750,10 +753,10 @@ window.MetropolisV28 = (function () {
     syncCourierPool(cCount);
     for (let i = 0; i < liveCouriers.length; i++) {
       const mc = liveCouriers[i];
-      const mSpd = TD ? TD.safeSpeed("moto_" + i, mc.wx, mc.wz, mc.dir, 0, 3.0, mc.speed) : mc.speed;
+      const mSpd = TD ? TD.safeSpeed("moto_" + i, mc.wx, mc.wz, mc.dir, 0, 3.2, mc.speed) : mc.speed;
       mc.wx += mc.dir * mSpd * dt;
-      if (mc.wx > 244) mc.wx = TD ? TD.safeWrapCoord("moto_" + i, -244, mc.wz, "x", 1, 3.0) : -244;
-      if (mc.wx < -244) mc.wx = TD ? TD.safeWrapCoord("moto_" + i, 244, mc.wz, "x", -1, 3.0) : 244;
+      if (mc.dir > 0 && mc.wx > 250) mc.wx = TD ? TD.safeWrapCoord("moto_" + i, -250, mc.wz, "x", 1, 3.2) : -250;
+      else if (mc.dir < 0 && mc.wx < -250) mc.wx = TD ? TD.safeWrapCoord("moto_" + i, 250, mc.wz, "x", -1, 3.2) : 250;
     }
     if (cCount > 0) {
       courierIncomeTimer += dt;
@@ -826,19 +829,21 @@ window.MetropolisV28 = (function () {
       }
     }
 
-    // 6) 🛡️ Zırhlı Para Aracı Hareketi
+    // 6) 🛡️ Zırhlı Para Aracı Hareketi (TrafficDirector Takip Mesafeli)
     if (armoredVan) {
-      armoredVan.wx += 38 * dt;
+      const aSpd = TD ? TD.safeSpeed("armored_van", armoredVan.wx, armoredVan.wz, 1, 0, 6.4, 28) : 28;
+      armoredVan.wx += aSpd * dt;
       armoredVan.timer -= dt;
-      if (armoredVan.timer <= 0 || armoredVan.wx > 195) armoredVan = null;
+      if (armoredVan.timer <= 0 || armoredVan.wx > 250) armoredVan = null;
     }
 
-    // 7) 🎪 Ralli & Konser Sayaçları
+    // 7) 🎪 Ralli & Konser Sayaçları (TrafficDirector Takip Mesafeli)
     if (rallyTimer > 0) {
       rallyTimer = Math.max(0, rallyTimer - dt);
-      liveRallyCars.forEach((rc) => {
-        rc.wx += rc.speed * dt;
-        if (rc.wx > 205) rc.wx = -205;
+      liveRallyCars.forEach((rc, rIdx) => {
+        const rSpd = TD ? TD.safeSpeed("rally_" + rIdx, rc.wx, rc.wz, 1, 0, 5.2, rc.speed) : rc.speed;
+        rc.wx += rSpd * dt;
+        if (rc.wx > 250) rc.wx = TD ? TD.safeWrapCoord("rally_" + rIdx, -250, rc.wz, "x", 1, 5.2) : -250;
       });
       if (rallyTimer <= 0) liveRallyCars.length = 0;
     }

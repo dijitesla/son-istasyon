@@ -241,29 +241,37 @@ window.CityV24 = (function () {
       const d = Math.abs(curWz - roadCenters[i]);
       if (d < bestD) { bestD = d; curCenterZ = roadCenters[i]; }
     }
-    const targetAveC = aveCenters[Math.floor(Math.random() * aveCenters.length)];
+    const curIsEast = curWz >= curCenterZ;
+    // Bulvar ortasından çapraz U-dönüşü yapma: mevcut şerit yönünde bir sonraki kavşağa git!
+    const forwardAves = aveCenters.filter((ax) => (curIsEast ? ax >= curWx + 8 : ax <= curWx - 8));
+    const poolAves = forwardAves.length > 0 ? forwardAves : aveCenters;
+    const targetAveC = poolAves[Math.floor(Math.random() * poolAves.length)];
     const targetRoadC = roadCenters[Math.floor(Math.random() * roadCenters.length)];
     const finalX = -125 + Math.random() * 250;
 
-    const leg1LaneOff = curCenterZ === 73.5 ? 1.3 : 1.85;
+    const leg1LaneOff = curCenterZ === 73.5 ? 1.35 : 1.85;
     const leg1Z = curCenterZ + (targetAveC >= curWx ? leg1LaneOff : -leg1LaneOff);
     const leg2X = targetAveC + (targetRoadC >= curCenterZ ? -1.25 : 1.25);
-    const leg3LaneOff = targetRoadC === 73.5 ? 1.3 : 1.85;
+    const leg3LaneOff = targetRoadC === 73.5 ? 1.35 : 1.85;
     const leg3Z = targetRoadC + (finalX >= targetAveC ? leg3LaneOff : -leg3LaneOff);
 
+    // Eğer başlangıç şeridi farklıysa önce şerit içinde değil kavşakta yön değiştir
+    const firstZ = Math.abs(curWz - leg1Z) < 1.2 ? curWz : leg1Z;
     return [
-      { wx: leg2X, wz: leg1Z },
+      { wx: leg2X, wz: firstZ },
       { wx: leg2X, wz: leg3Z },
       { wx: finalX, wz: leg3Z }
     ];
   }
 
   function syncTaxiEntities(targetCount) {
+    const TD = window.TrafficDirector;
     while (liveTaxis.length < targetCount) {
       const idx = liveTaxis.length;
       const isDolmus = idx % 3 === 2; // Her 3 araçtan 1'i Şehir Dolmuşu/Minibüs!
-      const startZ = idx % 2 === 0 ? -61.2 : 10.8;
-      const startX = -135 + idx * 32;
+      const startZ = idx % 2 === 0 ? -61.15 : 10.85;
+      const prefX = -155 + idx * 42;
+      const startX = TD ? TD.claimFreePos("taxi_" + idx, prefX, startZ, "x", 1, isDolmus ? 6.4 : 5.4, -220, 220) : prefX;
       liveTaxis.push({
         wx: startX,
         wz: startZ,
@@ -366,7 +374,13 @@ window.CityV24 = (function () {
         const baseSpd = (tx.isDolmus ? 20 : 23) * moraleMult;
         const dirX = dist > 0.1 ? dx / dist : 1;
         const dirZ = dist > 0.1 ? dz / dist : 0;
-        const spd = TD ? TD.safeSpeed("taxi_" + tIdx, tx.wx, tx.wz, dirX, dirZ, tx.isDolmus ? 6.2 : 5.2, baseSpd) : baseSpd;
+        let spd = TD ? TD.safeSpeed("taxi_" + tIdx, tx.wx, tx.wz, dirX, dirZ, tx.isDolmus ? 6.2 : 5.2, baseSpd) : baseSpd;
+        // Yan caddeden ana bulvara dönüşte (kavşak dur çizgisinde) bulvardan geçen araca yol ver!
+        if (spd > 0 && TD && Math.abs(dirZ) > 0.7 && dist > 1.5 && dist < 11.5) {
+          if (!TD.isZoneClear(wp.wx, wp.wz, 11.5, "taxi_" + tIdx)) {
+            spd = 0;
+          }
+        }
         if (dist > 0.2) {
           const targetAng = Math.atan2(dx, dz);
           if (typeof tx.angle !== "number") {

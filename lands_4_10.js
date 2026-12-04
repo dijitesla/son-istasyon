@@ -541,6 +541,7 @@ window.ExtraLandsSystem = (function () {
   EXTRA_LANDS.forEach((l) => {
     runtime[l.id] = {
       waitingCars: [], // Kapıda kayıt bekleyen müşteri araçları
+      exitingCars: [], // Kayıttan sonra çıkış şeridinden doğal uzaklaşan araçlar (asla aniden yok olmaz!)
       occupiedTimers: [], // İçeride konaklayan/işlem gören birimler (süre bitince ödeme yapar ve kirlenir!)
       dirtyCount: 0, // Temizlik/hazırlık bekleyen oda/birim sayısı
       spawnTimer: 1.5,
@@ -701,6 +702,15 @@ window.ExtraLandsSystem = (function () {
     const carIdx = isAuto ? rt.waitingCars.findIndex((c) => c.arrived) : 0;
     if (carIdx < 0) return false;
     const car = rt.waitingCars.splice(carIdx, 1)[0];
+    // Araç aniden yok olmaz: müşteri iner, araç çıkış kapısından bulvara çıkıp uzaklaşır!
+    car.arrived = false;
+    car.waypoints = [
+      { x: 404, y: 178, speed: 108 },
+      { x: 404, y: 58.5, speed: 112 },
+      { x: 840, y: 58.5, speed: 160 }
+    ];
+    if (!rt.exitingCars) rt.exitingCars = [];
+    rt.exitingCars.push(car);
     rt.occupiedTimers.push(6.0 + Math.random() * 3.2);
     rt.walkers.push({
       x: car.x,
@@ -759,55 +769,80 @@ window.ExtraLandsSystem = (function () {
       const proj = getProjectDef(st.projectKey);
       const dtL = dt * (window.MechanicsV23 ? window.MechanicsV23.getLandSpeedMult(data, lDef.id) : 1.0);
 
-      // 1. Otoyoldan Tesise Müşteri Aracı Gelişi (Kesintisiz Waypoint Motoru!)
+      // 1. Otoyoldan Tesise Müşteri Aracı Gelişi (Ekran Dışından Temiz Giriş + Sıfır İç İçe Geçme!)
       rt.spawnTimer -= dtL;
       if (rt.spawnTimer <= 0 && rt.waitingCars.length < 5) {
-        rt.spawnTimer = Math.max(1.15, 3.4 - st.floorsLvl * 0.35 - (st.heliUpgrade ? 0.55 : 0));
-        const slotIdx = rt.waitingCars.length;
-        const slotX = 145 + slotIdx * 48;
-        rt.waitingCars.push({
-          x: -40,
-          y: 58,
-          targetX: slotX,
-          targetY: 178,
-          angle: Math.PI / 2,
-          color: colors[Math.floor(Math.random() * colors.length)],
-          shape: st.vipUpgrade && Math.random() < 0.5 ? "sport" : "suv",
-          arrived: false,
-          waypoints: [
-            { x: 98, y: 58, speed: 132 },
-            { x: 98, y: 178, speed: 112 },
-            { x: slotX, y: 178, speed: 108, finalAngle: Math.PI / 2 }
-          ]
-        });
+        const spawnX = -320;
+        const spawnY = 58.5;
+        const entryBusy = rt.waitingCars.some((c) => Math.abs(c.x - spawnX) < 75 && Math.abs(c.y - spawnY) < 28);
+        if (!entryBusy) {
+          rt.spawnTimer = Math.max(1.35, 3.4 - st.floorsLvl * 0.35 - (st.heliUpgrade ? 0.55 : 0));
+          const slotIdx = rt.waitingCars.length;
+          const slotX = 145 + slotIdx * 52;
+          rt.waitingCars.push({
+            x: spawnX,
+            y: spawnY,
+            targetX: slotX,
+            targetY: 178,
+            angle: Math.PI / 2,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            shape: st.vipUpgrade && Math.random() < 0.5 ? "sport" : "suv",
+            arrived: false,
+            waypoints: [
+              { x: 98, y: spawnY, speed: 155 },
+              { x: 98, y: 178, speed: 112 },
+              { x: slotX, y: 178, speed: 108, finalAngle: Math.PI / 2 }
+            ]
+          });
+        }
       }
 
+      const allLandCars = rt.exitingCars ? rt.waitingCars.concat(rt.exitingCars) : rt.waitingCars;
+      const stepExtraCar = (c, dtStep) => {
+        const wp = c.waypoints[0];
+        const dx = wp.x - c.x;
+        const dy = wp.y - c.y;
+        const d = Math.hypot(dx, dy);
+        let spd = wp.speed || 115;
+        if (d > 1) {
+          const ux = dx / d;
+          const uy = dy / d;
+          for (let oi = 0; oi < allLandCars.length; oi++) {
+            const o = allLandCars[oi];
+            if (o === c) continue;
+            const ox = o.x - c.x;
+            const oy = o.y - c.y;
+            const fwd = ox * ux + oy * uy;
+            if (fwd > 3 && fwd < 86 && Math.abs(-ox * uy + oy * ux) < 26) {
+              if (fwd < 66) return false;
+              spd *= (fwd - 66) / 20;
+            }
+          }
+          c.angle = Math.atan2(dx, -dy);
+        }
+        if (d <= spd * dtStep + 1.5) {
+          c.x = wp.x;
+          c.y = wp.y;
+          if (wp.finalAngle !== undefined) c.angle = wp.finalAngle;
+          c.waypoints.shift();
+          return c.waypoints.length === 0;
+        }
+        c.x += (dx / d) * spd * dtStep;
+        c.y += (dy / d) * spd * dtStep;
+        return false;
+      };
+
       rt.waitingCars.forEach((c, idx) => {
-        const desiredX = 145 + idx * 48;
+        const desiredX = 145 + idx * 52;
         c.targetX = desiredX;
         if (c.waypoints && c.waypoints.length > 0) {
           c.waypoints[c.waypoints.length - 1].x = desiredX;
-          const wp = c.waypoints[0];
-          const dx = wp.x - c.x;
-          const dy = wp.y - c.y;
-          const d = Math.hypot(dx, dy);
-          const spd = wp.speed || 115;
-          if (d <= spd * dt + 1.5) {
-            c.x = wp.x;
-            c.y = wp.y;
-            if (wp.finalAngle !== undefined) c.angle = wp.finalAngle;
-            c.waypoints.shift();
-            if (c.waypoints.length === 0) {
-              c.angle = Math.PI / 2;
-              c.arrived = true;
-            }
-          } else {
-            c.angle = Math.atan2(dx, -dy);
-            c.x += (dx / d) * spd * dt;
-            c.y += (dy / d) * spd * dt;
+          if (stepExtraCar(c, dt)) {
+            c.angle = Math.PI / 2;
+            c.arrived = true;
           }
         } else {
-          // Sıradaki boşluğa kay
+          // Sıradaki boşluğa güvenli kay
           const dx = desiredX - c.x;
           if (Math.abs(dx) > 2) {
             c.x += Math.sign(dx) * Math.min(Math.abs(dx), 95 * dt);
@@ -819,6 +854,15 @@ window.ExtraLandsSystem = (function () {
           c.arrived = true;
         }
       });
+
+      if (rt.exitingCars && rt.exitingCars.length > 0) {
+        for (let ei = rt.exitingCars.length - 1; ei >= 0; ei--) {
+          const ec = rt.exitingCars[ei];
+          if (!ec.waypoints || ec.waypoints.length === 0 || stepExtraCar(ec, dt)) {
+            rt.exitingCars.splice(ei, 1);
+          }
+        }
+      }
 
       // 2. Eleman Varsa (Resepsiyonist veya Genel Müdür) Otomatik Kayıt Açar! Yoksa Patronu Bekler!
       if ((st.staff.clerk || st.staff.manager) && rt.waitingCars.some((c) => c.arrived)) {

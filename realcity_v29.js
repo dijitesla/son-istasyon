@@ -874,45 +874,60 @@ window.RealCityV29 = (function () {
       v29.jewelry.fxPrice = Number(Math.max(28, Math.min(62, (v29.jewelry.fxPrice || 36) + fDelta)).toFixed(2));
     }
 
-    // 4) 🚌 Belediye Otobüsleri, 🗑️ Çöp Kamyonları, 🚚 Su/Tüp/Kargo Kamyonetleri, 🛥️ Gezi Tekneleri (TrafficDirector Takip Mesafeli!)
+    // 4) 🚌 Belediye Otobüsleri, 🗑️ Çöp Kamyonları, 🚚 Su/Tüp/Kargo Kamyonetleri, 🛥️ Gezi Tekneleri (TrafficDirector Takip Mesafeli + Yön Kontrollü Wrap!)
     const TD = window.TrafficDirector;
-    syncPool(liveCityBuses, v29.municipal.busCount || 0, (i) => ({
-      wx: -210 + i * 74,
-      wz: i % 2 === 0 ? -61.15 : 7.15,
-      dir: i % 2 === 0 ? 1 : -1,
-      speed: 20
-    }));
+    syncPool(liveCityBuses, v29.municipal.busCount || 0, (i) => {
+      const wz = i % 2 === 0 ? -61.15 : 7.15;
+      const dir = i % 2 === 0 ? 1 : -1;
+      const prefX = -210 + i * 74;
+      return {
+        wx: TD ? TD.claimFreePos("rc_bus_" + i, prefX, wz, "x", dir, 9.2, -242, 242) : prefX,
+        wz,
+        dir,
+        speed: 20
+      };
+    });
     liveCityBuses.forEach((b, i) => {
       const spd = TD ? TD.safeSpeed("rc_bus_" + i, b.wx, b.wz, b.dir, 0, 9.2, b.speed * roadMult) : b.speed * roadMult;
       b.wx += b.dir * spd * dt;
-      if (b.wx > 246) b.wx = TD ? TD.safeWrapCoord("rc_bus_" + i, -246, b.wz, "x", 1, 9.2) : -246;
-      if (b.wx < -246) b.wx = TD ? TD.safeWrapCoord("rc_bus_" + i, 246, b.wz, "x", -1, 9.2) : 246;
+      if (b.dir > 0 && b.wx > 250) b.wx = TD ? TD.safeWrapCoord("rc_bus_" + i, -250, b.wz, "x", 1, 9.2) : -250;
+      else if (b.dir < 0 && b.wx < -250) b.wx = TD ? TD.safeWrapCoord("rc_bus_" + i, 250, b.wz, "x", -1, 9.2) : 250;
     });
 
-    syncPool(liveGarbageTrucks, v29.municipal.garbageTrucks || 0, (i) => ({
-      wx: 190 - i * 86,
-      wz: i % 2 === 0 ? -64.85 : 10.85,
-      dir: i % 2 === 0 ? -1 : 1,
-      speed: 17
-    }));
+    syncPool(liveGarbageTrucks, v29.municipal.garbageTrucks || 0, (i) => {
+      const wz = i % 2 === 0 ? -64.85 : 10.85;
+      const dir = i % 2 === 0 ? -1 : 1;
+      const prefX = 190 - i * 86;
+      return {
+        wx: TD ? TD.claimFreePos("rc_garb_" + i, prefX, wz, "x", dir, 7.8, -242, 242) : prefX,
+        wz,
+        dir,
+        speed: 17
+      };
+    });
     liveGarbageTrucks.forEach((gt, i) => {
-      const spd = TD ? TD.safeSpeed("rc_garb_" + i, gt.wx, gt.wz, gt.dir, 0, 7.6, gt.speed * roadMult) : gt.speed * roadMult;
+      const spd = TD ? TD.safeSpeed("rc_garb_" + i, gt.wx, gt.wz, gt.dir, 0, 7.8, gt.speed * roadMult) : gt.speed * roadMult;
       gt.wx += gt.dir * spd * dt;
-      if (gt.wx > 246) gt.wx = TD ? TD.safeWrapCoord("rc_garb_" + i, -246, gt.wz, "x", 1, 7.6) : -246;
-      if (gt.wx < -246) gt.wx = TD ? TD.safeWrapCoord("rc_garb_" + i, 246, gt.wz, "x", -1, 7.6) : 246;
+      if (gt.dir > 0 && gt.wx > 250) gt.wx = TD ? TD.safeWrapCoord("rc_garb_" + i, -250, gt.wz, "x", 1, 7.8) : -250;
+      else if (gt.dir < 0 && gt.wx < -250) gt.wx = TD ? TD.safeWrapCoord("rc_garb_" + i, 250, gt.wz, "x", -1, 7.8) : 250;
     });
 
-    syncPool(liveDeliveryVans, v29.deliveryAgency.vans || 0, (i) => ({
-      wx: -175 + i * 78,
-      wz: i % 2 === 0 ? 10.85 : 72.15,
-      dir: i % 2 === 0 ? 1 : -1,
-      speed: 22
-    }));
+    syncPool(liveDeliveryVans, v29.deliveryAgency.vans || 0, (i) => {
+      const wz = i % 2 === 0 ? 10.85 : 72.15;
+      const dir = i % 2 === 0 ? 1 : -1;
+      const prefX = -175 + i * 78;
+      return {
+        wx: TD ? TD.claimFreePos("rc_van_" + i, prefX, wz, "x", dir, 6.2, -242, 242) : prefX,
+        wz,
+        dir,
+        speed: 22
+      };
+    });
     liveDeliveryVans.forEach((dv, i) => {
       const spd = TD ? TD.safeSpeed("rc_van_" + i, dv.wx, dv.wz, dv.dir, 0, 6.2, dv.speed * roadMult) : dv.speed * roadMult;
       dv.wx += dv.dir * spd * dt;
-      if (dv.wx > 246) dv.wx = TD ? TD.safeWrapCoord("rc_van_" + i, -246, dv.wz, "x", 1, 6.2) : -246;
-      if (dv.wx < -246) dv.wx = TD ? TD.safeWrapCoord("rc_van_" + i, 246, dv.wz, "x", -1, 6.2) : 246;
+      if (dv.dir > 0 && dv.wx > 250) dv.wx = TD ? TD.safeWrapCoord("rc_van_" + i, -250, dv.wz, "x", 1, 6.2) : -250;
+      else if (dv.dir < 0 && dv.wx < -250) dv.wx = TD ? TD.safeWrapCoord("rc_van_" + i, 250, dv.wz, "x", -1, 6.2) : 250;
     });
 
     syncPool(liveTourBoats, v29.seaTour.boats || 0, (i) => ({
@@ -929,45 +944,60 @@ window.RealCityV29 = (function () {
 
     // v32.0: 🚌 Şehirlerarası Otogar Otobüsleri, 🏭 OSB Tırları, 🏥 112 Ambulansları, 🚓 Radar & 🎪 Dev Ekran
     const coachCount = v29.otogar && v29.otogar.unlocked ? Math.max(1, v29.otogar.coaches || 0) : 0;
-    syncPool(liveIntercityCoaches, coachCount, (i) => ({
-      wx: -220 + i * 82,
-      wz: i % 2 === 0 ? -61.15 : 7.15,
-      dir: i % 2 === 0 ? 1 : -1,
-      speed: 22
-    }));
+    syncPool(liveIntercityCoaches, coachCount, (i) => {
+      const wz = i % 2 === 0 ? -61.15 : 7.15;
+      const dir = i % 2 === 0 ? 1 : -1;
+      const prefX = -220 + i * 82;
+      return {
+        wx: TD ? TD.claimFreePos("rc_coach_" + i, prefX, wz, "x", dir, 9.6, -242, 242) : prefX,
+        wz,
+        dir,
+        speed: 22
+      };
+    });
     liveIntercityCoaches.forEach((ic, i) => {
       const spd = TD ? TD.safeSpeed("rc_coach_" + i, ic.wx, ic.wz, ic.dir, 0, 9.6, ic.speed * roadMult) : ic.speed * roadMult;
       ic.wx += ic.dir * spd * dt;
-      if (ic.wx > 248) ic.wx = TD ? TD.safeWrapCoord("rc_coach_" + i, -248, ic.wz, "x", 1, 9.6) : -248;
-      if (ic.wx < -248) ic.wx = TD ? TD.safeWrapCoord("rc_coach_" + i, 248, ic.wz, "x", -1, 9.6) : 248;
+      if (ic.dir > 0 && ic.wx > 250) ic.wx = TD ? TD.safeWrapCoord("rc_coach_" + i, -250, ic.wz, "x", 1, 9.6) : -250;
+      else if (ic.dir < 0 && ic.wx < -250) ic.wx = TD ? TD.safeWrapCoord("rc_coach_" + i, 250, ic.wz, "x", -1, 9.6) : 250;
     });
 
     const osbBuiltCount = v29.osbChain ? Object.values(v29.osbChain).filter(Boolean).length : 0;
-    syncPool(liveOsbTrucks, osbBuiltCount, (i) => ({
-      wx: -165 + i * 96,
-      wz: i % 2 === 0 ? 10.85 : -64.85,
-      dir: i % 2 === 0 ? 1 : -1,
-      speed: 19
-    }));
+    syncPool(liveOsbTrucks, osbBuiltCount, (i) => {
+      const wz = i % 2 === 0 ? 10.85 : -64.85;
+      const dir = i % 2 === 0 ? 1 : -1;
+      const prefX = -165 + i * 96;
+      return {
+        wx: TD ? TD.claimFreePos("rc_osb_" + i, prefX, wz, "x", dir, 9.4, -242, 242) : prefX,
+        wz,
+        dir,
+        speed: 19
+      };
+    });
     liveOsbTrucks.forEach((ot, i) => {
       const spd = TD ? TD.safeSpeed("rc_osb_" + i, ot.wx, ot.wz, ot.dir, 0, 9.4, ot.speed * roadMult) : ot.speed * roadMult;
       ot.wx += ot.dir * spd * dt;
-      if (ot.wx > 246) ot.wx = TD ? TD.safeWrapCoord("rc_osb_" + i, -246, ot.wz, "x", 1, 9.4) : -246;
-      if (ot.wx < -246) ot.wx = TD ? TD.safeWrapCoord("rc_osb_" + i, 246, ot.wz, "x", -1, 9.4) : 246;
+      if (ot.dir > 0 && ot.wx > 250) ot.wx = TD ? TD.safeWrapCoord("rc_osb_" + i, -250, ot.wz, "x", 1, 9.4) : -250;
+      else if (ot.dir < 0 && ot.wx < -250) ot.wx = TD ? TD.safeWrapCoord("rc_osb_" + i, 250, ot.wz, "x", -1, 9.4) : 250;
     });
 
     const ambCount = Math.min(3, v29.municipal.healthNetLvl || 0);
-    syncPool(liveHealthAmbulances, ambCount, (i) => ({
-      wx: -160 + i * 110,
-      wz: i % 2 === 0 ? -61.15 : 7.15,
-      dir: i % 2 === 0 ? 1 : -1,
-      speed: 23
-    }));
+    syncPool(liveHealthAmbulances, ambCount, (i) => {
+      const wz = i % 2 === 0 ? -61.15 : 7.15;
+      const dir = i % 2 === 0 ? 1 : -1;
+      const prefX = -160 + i * 110;
+      return {
+        wx: TD ? TD.claimFreePos("rc_amb_" + i, prefX, wz, "x", dir, 6.4, -242, 242) : prefX,
+        wz,
+        dir,
+        speed: 23
+      };
+    });
     liveHealthAmbulances.forEach((am, i) => {
       const spd = TD ? TD.safeSpeed("rc_amb_" + i, am.wx, am.wz, am.dir, 0, 6.4, am.speed * roadMult) : am.speed * roadMult;
       am.wx += am.dir * spd * dt;
-      if (am.wx > 246) am.wx = TD ? TD.safeWrapCoord("rc_amb_" + i, -246, am.wz, "x", 1, 6.4) : -246;
-      if (am.wx < -246) am.wx = TD ? TD.safeWrapCoord("rc_amb_" + i, 246, am.wz, "x", -1, 6.4) : 246;
+      if (am.dir > 0 && am.wx > 250) am.wx = TD ? TD.safeWrapCoord("rc_amb_" + i, -250, am.wz, "x", 1, 6.4) : -250;
+      else if (am.dir < 0 && am.wx < -250) am.wx = TD ? TD.safeWrapCoord("rc_amb_" + i, 250, am.wz, "x", -1, 6.4) : 250;
     });
 
     if (plazaEventTimer > 0) plazaEventTimer = Math.max(0, plazaEventTimer - dt);
@@ -995,9 +1025,10 @@ window.RealCityV29 = (function () {
       }
     }
     if (liveAsphaltRoller) {
-      liveAsphaltRoller.wx += 18 * dt;
+      const rSpd = TD ? TD.safeSpeed("rc_roller", liveAsphaltRoller.wx, liveAsphaltRoller.wz, 1, 0, 6.2, 18) : 18;
+      liveAsphaltRoller.wx += rSpd * dt;
       liveAsphaltRoller.timer -= dt;
-      if (liveAsphaltRoller.timer <= 0 || liveAsphaltRoller.wx > 190) liveAsphaltRoller = null;
+      if (liveAsphaltRoller.timer <= 0 || liveAsphaltRoller.wx > 250) liveAsphaltRoller = null;
     }
 
     // 6) ✈️ Şehirlerarası 3D Uçuş Hattı & Özel Jet İniş-Kalkışı (#3)
@@ -1045,9 +1076,9 @@ window.RealCityV29 = (function () {
         weddingTimer = 64 + Math.random() * 25;
         for (let i = 0; i < 4; i++) {
           liveWeddingCars.push({
-            wx: -205 - i * 11,
-            wz: -61.2,
-            speed: 30,
+            wx: -252 - i * 13,
+            wz: -61.15,
+            speed: 24,
             color: i === 0 ? "#ffffff" : ["#f43f5e", "#38bdf8", "#facc15"][i - 1],
             tipped: false
           });
@@ -1056,7 +1087,8 @@ window.RealCityV29 = (function () {
       }
     } else {
       liveWeddingCars.forEach((wc, idx) => {
-        wc.wx += wc.speed * dt;
+        const wSpd = TD ? TD.safeSpeed("rc_wed_" + idx, wc.wx, wc.wz, 1, 0, idx === 0 ? 7.2 : 5.4, wc.speed) : wc.speed;
+        wc.wx += wSpd * dt;
         if (idx === 0 && !wc.tipped && wc.wx >= 0) {
           wc.tipped = true;
           const tip = v29.weddingHall.unlocked ? 1450 : 380;
@@ -1065,7 +1097,7 @@ window.RealCityV29 = (function () {
           rcFloats.push({ wx: 0, wz: -61, text: `👰 DÜĞÜN KONVOYU BAHŞİŞİ +${tip}₺!`, color: "#f472b6", life: 2.1 });
         }
       });
-      if (liveWeddingCars[liveWeddingCars.length - 1].wx > 210) {
+      if (liveWeddingCars[liveWeddingCars.length - 1].wx > 256) {
         liveWeddingCars.length = 0;
       }
     }
@@ -1075,8 +1107,9 @@ window.RealCityV29 = (function () {
       activeRace.timer -= dt;
       activeRace.progress = Math.min(100, activeRace.progress + 18 * dt);
       liveRaceCars.forEach((rc, i) => {
-        rc.wx += rc.speed * dt;
-        if (rc.wx > 200) rc.wx = -200;
+        const rcSpd = TD ? TD.safeSpeed("rc_race_" + i, rc.wx, rc.wz, 1, 0, 5.2, rc.speed) : rc.speed;
+        rc.wx += rcSpd * dt;
+        if (rc.wx > 252) rc.wx = TD ? TD.safeWrapCoord("rc_race_" + i, -252, rc.wz, "x", 1, 5.2) : -252;
       });
       if (activeRace.progress >= 100 || activeRace.timer <= 0) {
         const won = activeRace.playerPos === 1;
