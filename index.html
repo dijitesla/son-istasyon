@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./assets/app-icon.png" type="image/png" />
   <link rel="apple-touch-icon" href="./assets/app-icon.png" />
-  <link rel="stylesheet" href="./style.css?v=38.0" />
+  <link rel="stylesheet" href="./style.css?v=39.0" />
 </head>
 <body>
   <main class="phone-stage">
@@ -37,7 +37,7 @@
           ▶ OYUNA BAŞLA
         </button>
 
-        <div class="splash-meta">v38.0 Şehir Patronu • Helikopter, Tekne, Canlı Mezat, X-Ray &amp; Meclis İmar • Dijitesla Studio</div>
+        <div class="splash-meta">v39.0 Şehir Patronu • Foto-Gerçekçi Atmosfer, Akıcı Mobil &amp; Canlı Rekabet • Dijitesla Studio</div>
       </div>
     </section>
 
@@ -72,6 +72,10 @@
         <button id="musicBtn" class="qp-btn" title="Sakin Müzik">🔕 Müzik</button>
         <button id="muteBtn" class="qp-btn" title="Ses Efektleri">🔊 Sesler</button>
         <button id="backToSplashBtn" class="qp-btn" title="Açılış Ekranı">🏠 Kapak</button>
+      </div>
+      <div class="qp-actions" style="margin-top:5px; grid-template-columns: 1fr 1fr;">
+        <button id="voiceToggleBtn" class="qp-btn" title="Yaklaşınca Türkçe Karakter Konuşması">🗣️ Sesli: Açık</button>
+        <button id="perfModeBtn" class="qp-btn" title="Telefon Pil ve Akıcılık Ayarı">⚡ Grafik: Akıcı</button>
       </div>
     </div>
 
@@ -131,8 +135,9 @@
         <canvas id="miniRadarCanvas" width="156" height="114"></canvas>
       </div>
 
-      <!-- Harita Üstü Yüzen Özel Gün Rozeti -->
+      <!-- Harita Üstü Yüzen Özel Gün Rozeti & Canlı Patron Teklifi (v39.0) -->
       <div id="activeEffectBar" class="floating-effect-pill hidden"></div>
+      <div id="liveOfferCard" class="live-offer-card hidden"></div>
 
       <!-- Sol Alt 3D Helikopter/Tekne, Sürüş, Sokak Seviyesi Gezinti, Radyo & Kamera Görünüm Modu -->
       <div class="cam-controls-pill">
@@ -437,7 +442,7 @@
           <span id="commandV23Badge" class="shift-pill" style="color:#fde047;">Moral %100</span>
         </div>
         <div class="subtab-row">
-          <button class="cmd23-tab-btn city-tab-btn active" data-cmdtab="brand">⛽ Fiyat &amp; Marka</button>
+          <button class="cmd23-tab-btn city-tab-btn active" data-cmdtab="brand">⛽ Fiyat</button>
           <button class="cmd23-tab-btn city-tab-btn" data-cmdtab="tenders">🔨 İhaleler</button>
           <button class="cmd23-tab-btn city-tab-btn" data-cmdtab="morale">🏅 Moral</button>
           <button class="cmd23-tab-btn city-tab-btn" data-cmdtab="drive">🏎️ Sürüş</button>
@@ -547,6 +552,11 @@
             <strong class="fab-lbl">Malikane, Liman &amp; SK</strong>
             <small>Tepe malikanesi, gemi, taksi &amp; futbol kulübü</small>
           </button>
+          <button id="quickOpenCareerBtn" class="qmenu-card qm-gold" style="grid-column: 1 / -1;">
+            <span class="fab-ico">🎁</span>
+            <strong class="fab-lbl">Kariyer Hedefleri &amp; 7 Günlük Giriş Ödülü</strong>
+            <small>Adım adım büyük ödüller ve günlük giriş hediyesi</small>
+          </button>
           <button id="quickOpenArenaBtn" class="qmenu-card qm-red" style="grid-column: 1 / -1;">
             <span class="fab-ico">🎮</span>
             <strong class="fab-lbl">Canlı Mezat, X-Ray Denetim &amp; Penaltı Arenası</strong>
@@ -624,28 +634,41 @@
         <button id="closeInteractiveArenaBtn" class="primary-btn" style="margin-top:10px;">Haritaya Dön</button>
       </div>
     </div>
+
+    <!-- MODAL 20: 🎯 KARİYER HEDEFLERİ & 🎁 7 GÜNLÜK GİRİŞ ÖDÜLÜ (v39.0) -->
+    <div id="careerModal" class="overlay-modal hidden">
+      <div class="modal-box" style="border-color:#f59e0b;">
+        <div class="modal-header">
+          <h2>🎯 Kariyer &amp; Günlük Ödüller</h2>
+          <span id="careerModalBadge" class="shift-pill" style="color:#fde047;">0/6 Hedef</span>
+        </div>
+        <div id="careerModalBody"></div>
+        <button id="closeCareerModalBtn" class="primary-btn" style="margin-top:10px;">Haritaya Dön</button>
+      </div>
+    </div>
   </main>
 
-  <script src="./lib/three.min.js?v=38.0"></script>
-  <script src="./audio.js?v=38.0"></script>
-  <script src="./visuals.js?v=38.0"></script>
-  <script src="./map_renderer.js?v=38.0"></script>
-  <script src="./story_events.js?v=38.0"></script>
-  <script src="./land3.js?v=38.0"></script>
-  <script src="./lands_4_10.js?v=38.0"></script>
-  <script src="./holding_v16.js?v=38.0"></script>
-  <script src="./mechanics_v23.js?v=38.0"></script>
-  <script src="./city_v24.js?v=38.0"></script>
-  <script src="./metropolis_v28.js?v=38.0"></script>
-  <script src="./realcity_v29.js?v=38.0"></script>
-  <script src="./living_city_v37.js?v=38.0"></script>
-  <script src="./gameplay_v38.js?v=38.0"></script>
-  <script src="./empire.js?v=38.0"></script>
-  <script src="./bank_v36.js?v=38.0"></script>
-  <script src="./models/ortak_parcalar.js?v=38.0"></script>
-  <script src="./models/modeller_82_paket.js?v=38.0"></script>
-  <script src="./custom_models3d.js?v=38.0"></script>
-  <script src="./engine3d.js?v=38.0"></script>
-  <script src="./game.js?v=38.0"></script>
+  <script src="./lib/three.min.js?v=39.0"></script>
+  <script src="./audio.js?v=39.0"></script>
+  <script src="./visuals.js?v=39.0"></script>
+  <script src="./map_renderer.js?v=39.0"></script>
+  <script src="./story_events.js?v=39.0"></script>
+  <script src="./land3.js?v=39.0"></script>
+  <script src="./lands_4_10.js?v=39.0"></script>
+  <script src="./holding_v16.js?v=39.0"></script>
+  <script src="./mechanics_v23.js?v=39.0"></script>
+  <script src="./city_v24.js?v=39.0"></script>
+  <script src="./metropolis_v28.js?v=39.0"></script>
+  <script src="./realcity_v29.js?v=39.0"></script>
+  <script src="./living_city_v37.js?v=39.0"></script>
+  <script src="./gameplay_v38.js?v=39.0"></script>
+  <script src="./realism_v39.js?v=39.0"></script>
+  <script src="./empire.js?v=39.0"></script>
+  <script src="./bank_v36.js?v=39.0"></script>
+  <script src="./models/ortak_parcalar.js?v=39.0"></script>
+  <script src="./models/modeller_82_paket.js?v=39.0"></script>
+  <script src="./custom_models3d.js?v=39.0"></script>
+  <script src="./engine3d.js?v=39.0"></script>
+  <script src="./game.js?v=39.0"></script>
 </body>
 </html>

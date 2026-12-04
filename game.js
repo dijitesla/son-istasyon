@@ -14,6 +14,7 @@
   const R29 = window.RealCityV29;
   const L37 = window.LivingCityV37;
   const G38 = window.GameplayV38;
+  const R39 = window.RealismV39;
   const B36 = window.BankV36;
   const E3D = window.Engine3D;
 
@@ -786,9 +787,17 @@
     const ph = getShiftPhase();
     el.shiftBadgeText.textContent = `${ph.icon} G${data.dayNumber} • ${ph.clockStr}`;
     if (el.qpMarketStrip) {
-      const mkt = getRealisticFuelMarket();
-      const rushTag = ph.isRush ? "🔥 Yoğun Saat" : mkt.trend;
-      el.qpMarketStrip.innerHTML = `⛽ Motorin: <strong>${mkt.literPrice.toFixed(2).replace(".", ",")} ₺/L</strong> • ${rushTag}`;
+      const fp = M23 && M23.getFuelPricingInfo ? M23.getFuelPricingInfo(data) : null;
+      const rushTag = ph.isRush ? "🔥 Yoğun Saat" : "⚖️ Canlı";
+      if (fp) {
+        el.qpMarketStrip.innerHTML = `⛽ Satış: <strong>${fp.myDiesel.toFixed(2).replace(".", ",")}₺</strong> • Maliyet: ${fp.wholesaleCost.toFixed(2).replace(".", ",")}₺ • ${rushTag}`;
+      } else {
+        const mkt = getRealisticFuelMarket();
+        el.qpMarketStrip.innerHTML = `⛽ Motorin: <strong>${mkt.literPrice.toFixed(2).replace(".", ",")} ₺/L</strong> • ${rushTag}`;
+      }
+    }
+    if (el.openAllMenusBtn && R39 && R39.getClaimableCount) {
+      el.openAllMenusBtn.classList.toggle("reward-ready", R39.getClaimableCount(data) > 0);
     }
 
     const activeMsgs = [];
@@ -1941,6 +1950,15 @@
     if (R29) R29.updateV29(dt, data, m28Helpers);
     if (L37) L37.updateV37(dt, data, v23Helpers);
     if (G38) G38.updateV38(dt, data, m28Helpers);
+    if (R39) {
+      R39.updateV39(dt, data, {
+        sfx,
+        saveGame,
+        updateHUD,
+        showToast,
+        maxFuelCapacity
+      });
+    }
     EMP.updateEmpire(dt, data, {
       onStockTick() {
         if (!el.phoneModal.classList.contains("hidden")) {
@@ -3820,6 +3838,35 @@
     const unlockedCnt = items.filter((i) => i.unlocked).length;
     const readyCnt = items.filter((i) => !i.done && totalBudget >= i.cost).length;
 
+    const fpNow = M23 && M23.getFuelPricingInfo ? M23.getFuelPricingInfo(data) : null;
+    const fuelQuickBar = fpNow
+      ? `
+        <button id="upQuickFuelPriceBtn" class="fuel-price-quickbar" type="button">
+          <div class="fpq-left">
+            <strong>⛽ Pompa Fiyatın: ${fpNow.myDiesel.toFixed(2).replace(".", ",")} ₺/L</strong>
+            <small>Maliyet: ${fpNow.wholesaleCost.toFixed(2).replace(".", ",")}₺ • Kaya Petrol: ${fpNow.rivalDiesel.toFixed(2).replace(".", ",")}₺</small>
+          </div>
+          <span class="fpq-cta">Ayarla ➔</span>
+        </button>
+      `
+      : "";
+
+    const v39Now = R39 && R39.ensureV39 ? R39.ensureV39(data) : null;
+    const eqHealth = v39Now ? Math.round(v39Now.equipHealth) : 100;
+    const maintCost = R39 ? R39.getMaintenanceCost(data) : 0;
+    const eqCol = eqHealth >= 70 ? "#4ade80" : eqHealth >= 55 ? "#facc15" : "#f87171";
+    const maintQuickBar = v39Now
+      ? `
+        <button id="upQuickMaintBtn" class="maint-quickbar" type="button" ${maintCost <= 0 ? "disabled" : ""}>
+          <div class="fpq-left">
+            <strong style="color:${eqCol};">🛠️ Ekipman &amp; Pompa Kondisyonu: %${eqHealth}</strong>
+            <small>${maintCost > 0 ? "Bakım yapınca hız %100'e çıkar ve +2 İtibar kazanırsın" : "Tüm pompalar ve cihazlar kusursuz çalışıyor ✓"}</small>
+          </div>
+          <span class="fpq-cta" style="background:${maintCost > 0 ? "#16a34a" : "#334155"};">${maintCost > 0 ? `Bakım (${maintCost}₺)` : "Tam ✓"}</span>
+        </button>
+      `
+      : "";
+
     const kpiHtml = `
       <div class="shop-kpi-strip">
         <div class="shop-kpi-pill">
@@ -3835,6 +3882,8 @@
           <strong style="color:${readyCnt > 0 ? "#4ade80" : "#94a3b8"};">${readyCnt} Hazır</strong>
         </div>
       </div>
+      ${fuelQuickBar}
+      ${maintQuickBar}
       <div class="pill-tabs-scroll" id="upCatTabs">
         <button class="pill-tab ${activeUpgradeCat === "recommended" ? "active" : ""}" data-ucat="recommended">⭐ Önerilen${readyCnt > 0 ? ` (${readyCnt})` : ""}</button>
         <button class="pill-tab ${activeUpgradeCat === "fuel" ? "active" : ""}" data-ucat="fuel">⛽ Yakıt</button>
@@ -3846,6 +3895,25 @@
     const headWrap = document.createElement("div");
     headWrap.innerHTML = kpiHtml;
     el.upgradesList.appendChild(headWrap);
+
+    const quickFuelBtn = headWrap.querySelector("#upQuickFuelPriceBtn");
+    if (quickFuelBtn && M23) {
+      quickFuelBtn.addEventListener("click", () => {
+        sfx.tap();
+        el.upgradesModal.classList.add("hidden");
+        M23.setCommandTab("brand");
+        M23.renderCommandModal(data, v23Helpers);
+        el.commandV23Modal.classList.remove("hidden");
+      });
+    }
+    const quickMaintBtn = headWrap.querySelector("#upQuickMaintBtn");
+    if (quickMaintBtn && R39) {
+      quickMaintBtn.addEventListener("click", () => {
+        if (R39.performMaintenance(data, { sfx, saveGame, updateHUD, showToast })) {
+          openUpgradesModal(true);
+        }
+      });
+    }
 
     headWrap.querySelectorAll("#upCatTabs .pill-tab").forEach((tb) => {
       tb.addEventListener("click", () => {
@@ -4394,6 +4462,52 @@
       if (el.quickSettingsPopover) el.quickSettingsPopover.classList.add("hidden");
       el.startGameBtn.textContent = "▶ KALDIĞIN YERDEN DEVAM ET";
       el.startScreen.classList.remove("hidden");
+    });
+  }
+
+  // v39.0 — 🗣️ Türkçe Konuşma, ⚡ Mobil Akıcılık Modu & 🎯 Kariyer/Günlük Ödüller
+  const voiceToggleBtn = document.getElementById("voiceToggleBtn");
+  const perfModeBtn = document.getElementById("perfModeBtn");
+  if (voiceToggleBtn && R39) {
+    const syncVoiceLbl = () => {
+      voiceToggleBtn.textContent = R39.isVoiceEnabled() ? "🗣️ Sesli: Açık" : "🔇 Sesli: Kapalı";
+    };
+    syncVoiceLbl();
+    voiceToggleBtn.addEventListener("click", () => {
+      sfx.tap();
+      const on = R39.setVoiceEnabled(!R39.isVoiceEnabled());
+      syncVoiceLbl();
+      showToast(on ? "🗣️ Karakter Türkçe sesli konuşması açıldı!" : "🔇 Karakter sesli konuşması kapatıldı.");
+    });
+  }
+  if (perfModeBtn && E3D && E3D.getPerformanceMode) {
+    const syncPerfLbl = () => {
+      perfModeBtn.textContent = E3D.getPerformanceMode() === "smooth" ? "⚡ Grafik: Akıcı" : "✨ Grafik: Yüksek";
+    };
+    syncPerfLbl();
+    perfModeBtn.addEventListener("click", () => {
+      sfx.tap();
+      const next = E3D.getPerformanceMode() === "smooth" ? "high" : "smooth";
+      E3D.setPerformanceMode(next);
+      syncPerfLbl();
+      showToast(next === "smooth" ? "⚡ Akıcı Mobil Mod aktif (daha az ısınma & kasma)!" : "✨ Yüksek Grafik Modu aktif!");
+    });
+  }
+  const quickOpenCareerBtn = document.getElementById("quickOpenCareerBtn");
+  const careerModal = document.getElementById("careerModal");
+  const closeCareerModalBtn = document.getElementById("closeCareerModalBtn");
+  if (quickOpenCareerBtn && careerModal && R39) {
+    quickOpenCareerBtn.addEventListener("click", () => {
+      sfx.tap();
+      if (el.quickMenuModal) el.quickMenuModal.classList.add("hidden");
+      R39.renderCareerModal(data, { sfx, saveGame, updateHUD, showToast, maxFuelCapacity });
+      careerModal.classList.remove("hidden");
+    });
+  }
+  if (closeCareerModalBtn && careerModal) {
+    closeCareerModalBtn.addEventListener("click", () => {
+      sfx.tap();
+      careerModal.classList.add("hidden");
     });
   }
 

@@ -261,9 +261,97 @@ window.MechanicsV23 = (function () {
     return NEON_THEMES[v23.neonTheme] || NEON_THEMES.amber;
   }
 
-  function getFuelPolicy(data) {
+  function getWholesaleFuelCost(data) {
+    const day = (data && data.dayNumber) || 1;
+    const wave = Math.sin(day * 1.37) * 0.55 + Math.cos(day * 0.63) * 0.45;
+    let cost = 40.4 + wave * 2.1; // ~38.30 - 42.50 ₺/L gerçekçi toptan maliyet
+    if (data && data.empire && data.empire.land3 && data.empire.land3.refineryUnlocked) {
+      cost -= 5.5; // 3. Arazi Rafinerisi kendi üretim avantajı!
+    }
+    return +cost.toFixed(2);
+  }
+
+  function getFuelPricingInfo(data) {
     const v23 = ensureV23(data);
-    return FUEL_POLICIES[v23.fuelPolicy] || FUEL_POLICIES.normal;
+    const wholesaleCost = getWholesaleFuelCost(data);
+    const minPrice = +(wholesaleCost + 0.5).toFixed(2);
+    const maxPrice = +(wholesaleCost + 16.0).toFixed(2);
+    const rivalDiesel =
+      window.RealismV39 && window.RealismV39.getRivalDieselPrice
+        ? window.RealismV39.getRivalDieselPrice(data, wholesaleCost)
+        : +(wholesaleCost + 4.8).toFixed(2);
+
+    let myDiesel;
+    if (typeof v23.customDieselPrice === "number" && Number.isFinite(v23.customDieselPrice)) {
+      myDiesel = v23.customDieselPrice;
+    } else if (v23.fuelPolicy === "discount") {
+      myDiesel = wholesaleCost + 1.8;
+    } else if (v23.fuelPolicy === "premium") {
+      myDiesel = wholesaleCost + 9.2;
+    } else {
+      myDiesel = wholesaleCost + 4.4;
+    }
+    myDiesel = +Math.max(minPrice, Math.min(maxPrice, myDiesel)).toFixed(2);
+    const margin = +(myDiesel - wholesaleCost).toFixed(2);
+    const diffVsRival = +(rivalDiesel - myDiesel).toFixed(2);
+
+    const trafficMult = +Math.max(0.58, Math.min(1.8, 1.0 + diffVsRival * 0.14)).toFixed(2);
+    const fuelPayMult = +Math.max(0.66, Math.min(1.9, 0.66 + (margin / 4.4) * 0.34)).toFixed(2);
+    const shopBonus = diffVsRival >= 1.2 ? 0.25 : diffVsRival <= -2.5 ? -0.06 : 0;
+
+    let demandLabel = "⚖️ Dengeli Akış";
+    let demandColor = "#fde047";
+    let key = "normal";
+    let badge = `⛽ ${myDiesel.toFixed(2).replace(".", ",")}₺`;
+    if (diffVsRival >= 1.0) {
+      demandLabel = `🔥 Rakip Müşterisi Sana Akıyor (+%${Math.round((trafficMult - 1) * 100)})`;
+      demandColor = "#4ade80";
+      key = "discount";
+      badge = `🟢 ${myDiesel.toFixed(2).replace(".", ",")}₺`;
+    } else if (diffVsRival <= -1.8) {
+      demandLabel = `⚠️ Pahalı — Müşteriler Kaya Petrol'e Kayıyor (-%${Math.round((1 - trafficMult) * 100)})`;
+      demandColor = "#f87171";
+      key = "premium";
+      badge = `🔴 ${myDiesel.toFixed(2).replace(".", ",")}₺`;
+    }
+
+    return {
+      key,
+      badge,
+      wholesaleCost,
+      minPrice,
+      maxPrice,
+      myDiesel,
+      rivalDiesel,
+      margin,
+      diffVsRival,
+      benzin: (myDiesel + 1.4).toFixed(2),
+      dizel: myDiesel.toFixed(2),
+      lpg: (myDiesel * 0.57).toFixed(2),
+      ev: (myDiesel * 0.22).toFixed(2),
+      trafficMult,
+      fuelPayMult,
+      shopBonus,
+      demandLabel,
+      demandColor
+    };
+  }
+
+  function setCustomDieselPrice(data, rawPrice) {
+    const v23 = ensureV23(data);
+    const wholesaleCost = getWholesaleFuelCost(data);
+    const minPrice = +(wholesaleCost + 0.5).toFixed(2);
+    const maxPrice = +(wholesaleCost + 16.0).toFixed(2);
+    const num = Number(rawPrice);
+    const clamped = +Math.max(minPrice, Math.min(maxPrice, Number.isFinite(num) ? num : minPrice)).toFixed(2);
+    const hitFloor = Number.isFinite(num) && num < minPrice - 0.001;
+    v23.customDieselPrice = clamped;
+    v23.fuelPolicy = clamped <= wholesaleCost + 2.4 ? "discount" : clamped >= wholesaleCost + 7.5 ? "premium" : "normal";
+    return { price: clamped, minPrice, hitFloor };
+  }
+
+  function getFuelPolicy(data) {
+    return getFuelPricingInfo(data);
   }
 
   function applyBrandThemeToDOM(data) {
@@ -1037,29 +1125,92 @@ window.MechanicsV23 = (function () {
         })
         .join("");
 
+      const fp = getFuelPricingInfo(data);
+
       body.innerHTML = `
+        <div class="rep-section" style="border-color:#38bdf8; margin-bottom:10px;">
+          <h4 style="color:#7dd3fc;">⛽ KENDİ YAKIT FİYATINI BELİRLE (3D TOTEM CANLI)</h4>
+          <div class="shop-kpi-bar" style="margin:6px 0 8px;">
+            <div class="shop-kpi-pill">
+              <span class="sk-lbl">🏭 Maliyet</span>
+              <span class="sk-val" style="color:#f87171;">${fp.wholesaleCost.toFixed(2).replace(".", ",")} ₺</span>
+            </div>
+            <div class="shop-kpi-pill">
+              <span class="sk-lbl">⛽ Senin Fiyatın</span>
+              <span class="sk-val" style="color:#4ade80;">${fp.myDiesel.toFixed(2).replace(".", ",")} ₺</span>
+            </div>
+            <div class="shop-kpi-pill">
+              <span class="sk-lbl">⚔️ Kaya Petrol</span>
+              <span class="sk-val" style="color:#fbbf24;">${fp.rivalDiesel.toFixed(2).replace(".", ",")} ₺</span>
+            </div>
+          </div>
+
+          <div style="background:rgba(15,23,42,0.85); border:1px solid #334155; border-radius:11px; padding:10px; margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+              <button id="v23PriceMinusBtn" class="up-buy-btn" style="padding:7px 12px; min-height:36px;">-0,50 ₺</button>
+              <div style="text-align:center; flex:1;">
+                <div style="font-size:11px; color:#94a3b8; font-weight:800;">Litre Net Kârı</div>
+                <div style="font-size:15px; font-weight:900; color:#4ade80;">+${fp.margin.toFixed(2).replace(".", ",")} ₺ / L</div>
+              </div>
+              <button id="v23PricePlusBtn" class="up-buy-btn" style="padding:7px 12px; min-height:36px;">+0,50 ₺</button>
+            </div>
+            <input id="v23PriceSlider" type="range" min="${fp.minPrice}" max="${fp.maxPrice}" step="0.10" value="${fp.myDiesel}"
+              style="width:100%; accent-color:#22c55e; cursor:pointer;" />
+            <div style="display:flex; justify-content:space-between; font-size:10.5px; color:#94a3b8; font-weight:800; margin-top:4px;">
+              <span>Alt Sınır: ${fp.minPrice.toFixed(2).replace(".", ",")}₺</span>
+              <span>Üst: ${fp.maxPrice.toFixed(2).replace(".", ",")}₺</span>
+            </div>
+          </div>
+
+          <div style="font-size:12px; font-weight:900; color:${fp.demandColor}; text-align:center; padding:6px 8px; border-radius:9px; background:rgba(15,23,42,0.75); border:1px solid rgba(148,163,184,0.22); margin-bottom:8px;">
+            ${fp.demandLabel}
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:6px;">
+            <button class="sal-btn v23-preset-price" data-p="${(fp.wholesaleCost + 1.5).toFixed(2)}">🟢 Ucuz Sürüm</button>
+            <button class="sal-btn v23-preset-price" data-p="${(fp.rivalDiesel - 0.4).toFixed(2)}">⚔️ Rakipten Ucuz</button>
+            <button class="sal-btn v23-preset-price" data-p="${(fp.wholesaleCost + 9.0).toFixed(2)}">🔴 Yüksek Kâr</button>
+          </div>
+          <p style="font-size:11px; color:#94a3b8; text-align:center; margin:0;">
+            Benzin: <strong>${fp.benzin}₺</strong> • Mazot: <strong>${fp.dizel}₺</strong> • LPG: <strong>${fp.lpg}₺</strong> • Alt sınır maliyetin +0,50₺ üstüdür.
+          </p>
+        </div>
+
         <div class="rep-section" style="border-color:${curTheme.hex}; margin-bottom:10px;">
           <h4 style="color:${curTheme.glow};">🪧 KURUMSAL KİMLİK &amp; 3D NEON TABELA</h4>
-          <p style="font-size:12.5px; color:#cbd5e1; margin-bottom:8px;">
-            Yazdığın marka adı <strong>3D Yakıt Totemi, Dev Otoyol Tabelası, Grand AVM, Grand Otel ve Holding Ligi</strong> tabelalarına anında basılır!
+          <p style="font-size:12px; color:#cbd5e1; margin-bottom:8px;">
+            Marka adın 3D Yakıt Totemi, Otoyol Tabelası ve tüm işletme binalarına anında basılır.
           </p>
-          <div style="display:flex; gap:7px; margin-bottom:10px;">
-            <input id="v23BrandInput" type="text" maxlength="14" value="${v23.brandName}" placeholder="Örn: DİJİTESLA"
-              style="flex:1; background:#090d1a; color:#fef08a; border:2px solid ${curTheme.hex}; border-radius:10px; padding:9px 11px; font-size:15px; font-weight:900; text-transform:uppercase;" />
-            <button id="v23SaveBrandBtn" class="up-buy-btn" style="padding:9px 14px;">Tabelaya Bas</button>
+          <div style="display:flex; gap:7px; margin-bottom:10px; align-items:stretch;">
+            <input id="v23BrandInput" type="text" maxlength="14" value="${v23.brandName}" placeholder="Örn: ŞEHİR PATRONU"
+              style="flex:1; min-width:0; width:100%; background:#090d1a; color:#fef08a; border:2px solid ${curTheme.hex}; border-radius:10px; padding:9px 10px; font-size:14px; font-weight:900; text-transform:uppercase;" />
+            <button id="v23SaveBrandBtn" class="up-buy-btn" style="flex-shrink:0; padding:9px 12px; font-size:12.5px;">Kaydet</button>
           </div>
           <div style="font-size:12px; font-weight:800; color:#e2e8f0; margin-bottom:6px;">🎨 Tesis &amp; Kanopi Neon Rengi:</div>
           <div style="display:flex; flex-wrap:wrap; gap:6px;">${themeBtns}</div>
         </div>
-
-        <div class="rep-section" style="border-color:#38bdf8;">
-          <h4>⛽ CANLI AKARYAKIT FİYAT REKABETİ (3D TOTEM CANLI)</h4>
-          <p style="font-size:12px; color:#cbd5e1; margin-bottom:8px;">
-            Benzin: <strong>${curPol.benzin}₺</strong> • Dizel: <strong>${curPol.dizel}₺</strong> • LPG: <strong>${curPol.lpg}₺</strong> • EV: <strong>${curPol.ev}₺</strong>
-          </p>
-          ${policyCards}
-        </div>
       `;
+
+      const applyPriceChange = (val) => {
+        const res = setCustomDieselPrice(data, val);
+        helpers.sfx.tap();
+        helpers.saveGame();
+        helpers.updateHUD();
+        if (res.hitFloor) {
+          helpers.showToast(`⚠️ Maliyetin altına inilemez! En düşük fiyat: ${res.minPrice.toFixed(2).replace(".", ",")} ₺/L`);
+        }
+        renderCommandModal(data, helpers);
+      };
+
+      const minusBtn = document.getElementById("v23PriceMinusBtn");
+      const plusBtn = document.getElementById("v23PricePlusBtn");
+      const sliderEl = document.getElementById("v23PriceSlider");
+      if (minusBtn) minusBtn.addEventListener("click", () => applyPriceChange(fp.myDiesel - 0.5));
+      if (plusBtn) plusBtn.addEventListener("click", () => applyPriceChange(fp.myDiesel + 0.5));
+      if (sliderEl) sliderEl.addEventListener("change", () => applyPriceChange(parseFloat(sliderEl.value)));
+      body.querySelectorAll(".v23-preset-price").forEach((btn) => {
+        btn.addEventListener("click", () => applyPriceChange(parseFloat(btn.dataset.p)));
+      });
 
       const saveBtn = document.getElementById("v23SaveBrandBtn");
       const inp = document.getElementById("v23BrandInput");
@@ -1084,19 +1235,6 @@ window.MechanicsV23 = (function () {
           helpers.sfx.tap();
           helpers.saveGame();
           helpers.showToast(`🎨 Kurumsal Neon Rengi: ${NEON_THEMES[nk].name} aktif!`);
-          renderCommandModal(data, helpers);
-        });
-      });
-
-      body.querySelectorAll(".v23-pol-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const pk = btn.dataset.pol;
-          if (!FUEL_POLICIES[pk]) return;
-          v23.fuelPolicy = pk;
-          helpers.sfx.perfectHit();
-          helpers.saveGame();
-          helpers.updateHUD();
-          helpers.showToast(`⛽ Fiyat Politikası: ${FUEL_POLICIES[pk].title} (${FUEL_POLICIES[pk].benzin} ₺/L) 3D toteme yansıdı!`);
           renderCommandModal(data, helpers);
         });
       });
@@ -1445,6 +1583,9 @@ window.MechanicsV23 = (function () {
     applyBrandThemeToDOM,
     getBrandShort,
     getNeonTheme,
+    getWholesaleFuelCost,
+    getFuelPricingInfo,
+    setCustomDieselPrice,
     getFuelPolicy,
     getMoraleMult,
     getMoraleStatus,

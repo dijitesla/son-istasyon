@@ -226,17 +226,81 @@ window.Engine3D = (function () {
   }
 
   // =========================================================================
-  // PROSEDÜREL HD DOKU, GEOMETRİ ÖNBELLEĞİ & TABELA ÜRETİCİ (KRİSTAL NETLİK!)
+  // PROSEDÜREL HD DOKU, GEOMETRİ ÖNBELLEĞİ, SIFIR SIZINTI & MOBİL PERFORMANS (v39.0)
   // =========================================================================
   const texCache = {};
   const matCache = {};
   const geoCache = {};
+  const PERF_STORAGE_KEY = "sehir_patronu_perf_mode";
+  const isTouchMobile =
+    typeof window !== "undefined" &&
+    (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || "") || window.innerWidth <= 520);
+  let perfMode =
+    (typeof localStorage !== "undefined" && localStorage.getItem(PERF_STORAGE_KEY)) ||
+    (isTouchMobile ? "smooth" : "high");
+  let shadowFrameTick = 0;
+
+  // Sıfır tahsisli hesaplama nesneleri + 3B Atmosfer Kubbesi / Güneş / Ay (init() içinde oluşturulur!)
+  let _tmpSkyCol = null;
+  let _tmpUpVec = null;
+  let _tmpP1 = null;
+  let _tmpP2 = null;
+  let skyDomeMesh = null;
+  let skyDomeCanvas = null;
+  let skyDomeTex = null;
+  let lastSkyGradBucket = -1;
+  let sunDiscMesh = null;
+  let moonDiscMesh = null;
+  let totemCanvasRef = null;
+  let totemTexRef = null;
+  let lastTotemSig = "";
+
+  function getActiveDpr() {
+    const raw = window.devicePixelRatio || 1;
+    return perfMode === "smooth" ? Math.min(raw, 1.15) : Math.min(raw, 1.55);
+  }
+
+  function markCached(obj) {
+    if (obj) obj.__cached = true;
+    return obj;
+  }
 
   function applyAniso(tex) {
     if (renderer && renderer.capabilities && renderer.capabilities.getMaxAnisotropy) {
-      tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy() || 1);
+      const cap = perfMode === "smooth" ? 2 : 4;
+      tex.anisotropy = Math.min(cap, renderer.capabilities.getMaxAnisotropy() || 1);
     }
     return tex;
+  }
+
+  function updateSkyDomeGradient(nightVal, sunsetVal) {
+    if (!skyDomeCanvas || !skyDomeTex) return;
+    const bucket = Math.round(nightVal * 40) * 100 + Math.round(sunsetVal * 25);
+    if (bucket === lastSkyGradBucket) return;
+    lastSkyGradBucket = bucket;
+    const g = skyDomeCanvas.getContext("2d");
+    const grad = g.createLinearGradient(0, 0, 0, 128);
+    if (nightVal > 0.72) {
+      grad.addColorStop(0.0, "#050914");
+      grad.addColorStop(0.45, "#0d1a33");
+      grad.addColorStop(0.76, "#182c4e");
+      grad.addColorStop(1.0, "#101b30");
+    } else if (sunsetVal > 0.22) {
+      grad.addColorStop(0.0, "#1d3560");
+      grad.addColorStop(0.36, "#5d4a7a");
+      grad.addColorStop(0.62, "#e07a47");
+      grad.addColorStop(0.82, "#f8b970");
+      grad.addColorStop(1.0, "#3d4658");
+    } else {
+      grad.addColorStop(0.0, "#2463a8");
+      grad.addColorStop(0.4, "#5998cf");
+      grad.addColorStop(0.7, "#a9d2eb");
+      grad.addColorStop(0.86, "#d7eaf5");
+      grad.addColorStop(1.0, "#6889a8");
+    }
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 16, 128);
+    skyDomeTex.needsUpdate = true;
   }
 
   function createNoiseTexture(baseHex, speck1, speck2, repeatX, repeatY, key) {
@@ -261,7 +325,7 @@ window.Engine3D = (function () {
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(repeatX, repeatY);
     if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
-    texCache[key] = tex;
+    texCache[key] = markCached(tex);
     return tex;
   }
 
@@ -288,7 +352,7 @@ window.Engine3D = (function () {
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(repeatX, repeatY);
     if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
-    texCache[key] = tex;
+    texCache[key] = markCached(tex);
     return tex;
   }
 
@@ -316,7 +380,7 @@ window.Engine3D = (function () {
     g.fillText(text, 256, 58, 468);
     const tex = new THREE.CanvasTexture(c);
     if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
-    texCache[key] = tex;
+    texCache[key] = markCached(tex);
     return tex;
   }
 
@@ -345,21 +409,26 @@ window.Engine3D = (function () {
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(2, 2);
     if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
-    texCache[key] = tex;
+    texCache[key] = markCached(tex);
     return tex;
   }
 
   function createTotemTexture(data) {
     const M23 = window.MechanicsV23;
     const pol = M23 && data ? M23.getFuelPolicy(data) : { key: "normal", benzin: "44.90", dizel: "43.20", lpg: "25.40", ev: "9.50" };
-    const brandShort = M23 && data ? M23.getBrandShort(data) : "SON";
+    const brandShort = M23 && data ? M23.getBrandShort(data) : "PATRON";
     const neon = M23 && data ? M23.getNeonTheme(data) : { key: "amber", hex: "#dc2626", dark: "#dc2626" };
-    const key = `fuel_totem_v23_${brandShort}_${pol.key}_${neon.key}`;
-    if (texCache[key]) return texCache[key];
-    const c = document.createElement("canvas");
-    c.width = 128;
-    c.height = 256;
-    const g = c.getContext("2d");
+    const sig = `${brandShort}_${pol.dizel}_${pol.benzin}_${neon.key}`;
+    if (!totemCanvasRef) {
+      totemCanvasRef = document.createElement("canvas");
+      totemCanvasRef.width = 128;
+      totemCanvasRef.height = 256;
+      totemTexRef = markCached(new THREE.CanvasTexture(totemCanvasRef));
+      if (THREE.sRGBEncoding) totemTexRef.encoding = THREE.sRGBEncoding;
+    }
+    if (sig === lastTotemSig) return totemTexRef;
+    lastTotemSig = sig;
+    const g = totemCanvasRef.getContext("2d");
     g.fillStyle = "#0f172a";
     g.fillRect(0, 0, 128, 256);
     g.fillStyle = neon.key === "amber" ? "#dc2626" : neon.dark;
@@ -390,10 +459,8 @@ window.Engine3D = (function () {
       g.textAlign = "right";
       g.fillText(pr, 114, y + 24);
     });
-    const tex = new THREE.CanvasTexture(c);
-    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
-    texCache[key] = tex;
-    return tex;
+    totemTexRef.needsUpdate = true;
+    return totemTexRef;
   }
 
   function createWindowFacadeTexture(wallHex, winHex, litHex, cols = 4, rows = 2, hasDoor = false) {
@@ -468,7 +535,7 @@ window.Engine3D = (function () {
       cfg.transparent = true;
       cfg.opacity = opts.op;
     }
-    const m = new THREE.MeshStandardMaterial(cfg);
+    const m = markCached(new THREE.MeshStandardMaterial(cfg));
     matCache[key] = m;
     return m;
   }
@@ -480,13 +547,13 @@ window.Engine3D = (function () {
 
   function getBoxGeo(w, h, d) {
     const k = `b_${w.toFixed(3)}_${h.toFixed(3)}_${d.toFixed(3)}`;
-    if (!geoCache[k]) geoCache[k] = new THREE.BoxGeometry(w, h, d);
+    if (!geoCache[k]) geoCache[k] = markCached(new THREE.BoxGeometry(w, h, d));
     return geoCache[k];
   }
 
   function getCylGeo(rt, rb, h, seg) {
     const k = `c_${rt.toFixed(3)}_${rb.toFixed(3)}_${h.toFixed(3)}_${seg}`;
-    if (!geoCache[k]) geoCache[k] = new THREE.CylinderGeometry(rt, rb, h, seg);
+    if (!geoCache[k]) geoCache[k] = markCached(new THREE.CylinderGeometry(rt, rb, h, seg));
     return geoCache[k];
   }
 
@@ -578,6 +645,10 @@ window.Engine3D = (function () {
   function init(threeCanvas, hudCanvas) {
     if (!window.THREE || !threeCanvas) return false;
     THREE = window.THREE;
+    _tmpSkyCol = new THREE.Color();
+    _tmpUpVec = new THREE.Vector3(0, 1, 0);
+    _tmpP1 = new THREE.Vector3();
+    _tmpP2 = new THREE.Vector3();
     canvasEl = threeCanvas;
     overlayCanvas = hudCanvas;
     overlayCtx = hudCanvas ? hudCanvas.getContext("2d") : null;
@@ -585,7 +656,7 @@ window.Engine3D = (function () {
     try {
       renderer = new THREE.WebGLRenderer({
         canvas: canvasEl,
-        antialias: true,
+        antialias: perfMode !== "smooth",
         powerPreference: "high-performance",
         alpha: false
       });
@@ -594,32 +665,62 @@ window.Engine3D = (function () {
       return false;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.65));
+    renderer.setPixelRatio(getActiveDpr());
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = perfMode !== "smooth";
+    renderer.shadowMap.needsUpdate = true;
     if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
     if (THREE.ACESFilmicToneMapping) {
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.12;
+      renderer.toneMappingExposure = 1.14;
     }
 
     scene = new THREE.Scene();
     scene.background = new THREE.Color("#6b9ac4");
-    fog = new THREE.FogExp2("#6b9ac4", 0.00058);
+    fog = new THREE.FogExp2("#8cb7d9", 0.00052);
     scene.fog = fog;
 
     // DAR FOV (28°) + GENİŞ İL HARİTASI GÖRÜŞ MESAFESİ (3200) = 11 İLÇE + KUZEY YAYLALAR + GÜNEY DENİZ NET!
     camera = new THREE.PerspectiveCamera(28, 1, 1.5, 3200);
 
-    // 3 Noktalı Gerçekçi Güneş & Atmosfer Işıklandırması (1536px Keskin Gölge + 60 FPS!)
-    hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3f4756, 1.05);
+    // v39.0 — 1 DRAW-CALL FOTO-GERÇEKÇİ ATMOSFERİK GÖKYÜZÜ KUBBESİ + CANLI 3B GÜNEŞ & AY!
+    skyDomeCanvas = document.createElement("canvas");
+    skyDomeCanvas.width = 16;
+    skyDomeCanvas.height = 128;
+    skyDomeTex = markCached(new THREE.CanvasTexture(skyDomeCanvas));
+    if (THREE.sRGBEncoding) skyDomeTex.encoding = THREE.sRGBEncoding;
+    const skyDomeMat = markCached(
+      new THREE.MeshBasicMaterial({ map: skyDomeTex, side: THREE.BackSide, fog: false, depthWrite: false })
+    );
+    skyDomeMesh = new THREE.Mesh(markCached(new THREE.SphereGeometry(1380, 18, 12)), skyDomeMat);
+    skyDomeMesh.renderOrder = -10;
+    scene.add(skyDomeMesh);
+    updateSkyDomeGradient(0, 0);
+
+    sunDiscMesh = new THREE.Mesh(
+      markCached(new THREE.SphereGeometry(18, 12, 10)),
+      markCached(new THREE.MeshBasicMaterial({ color: 0xfff6cc, fog: false }))
+    );
+    scene.add(sunDiscMesh);
+
+    moonDiscMesh = new THREE.Mesh(
+      markCached(new THREE.SphereGeometry(12, 10, 8)),
+      markCached(new THREE.MeshBasicMaterial({ color: 0xdbeafe, fog: false }))
+    );
+    moonDiscMesh.visible = false;
+    scene.add(moonDiscMesh);
+
+    // 3 Noktalı Gerçekçi Güneş, Sıcak Toprak Yansıması & Atmosfer Işıklandırması!
+    hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x595349, 1.08);
     scene.add(hemiLight);
 
-    sunLight = new THREE.DirectionalLight(0xfff5e4, 1.52);
+    const smSz = perfMode === "smooth" ? 1024 : 1536;
+    sunLight = new THREE.DirectionalLight(0xfff5e4, 1.56);
     sunLight.position.set(LAND_LAYOUT.station.ox + 42, 68, LAND_LAYOUT.station.oz + 34);
     sunLight.castShadow = true;
-    sunLight.shadow.mapSize.width = 1536;
-    sunLight.shadow.mapSize.height = 1536;
+    sunLight.shadow.mapSize.width = smSz;
+    sunLight.shadow.mapSize.height = smSz;
     sunLight.shadow.camera.near = 18;
     sunLight.shadow.camera.far = 220;
     const sc = 56;
@@ -801,12 +902,37 @@ window.Engine3D = (function () {
     camera.updateProjectionMatrix();
 
     if (overlayCanvas) {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.65);
+      const dpr = getActiveDpr();
       if (overlayCanvas.width !== Math.round(w * dpr) || overlayCanvas.height !== Math.round(h * dpr)) {
         overlayCanvas.width = Math.round(w * dpr);
         overlayCanvas.height = Math.round(h * dpr);
       }
     }
+  }
+
+  function setPerformanceMode(mode) {
+    perfMode = mode === "high" ? "high" : "smooth";
+    try { localStorage.setItem(PERF_STORAGE_KEY, perfMode); } catch (_) {}
+    if (ready && renderer) {
+      renderer.setPixelRatio(getActiveDpr());
+      renderer.shadowMap.autoUpdate = perfMode !== "smooth";
+      renderer.shadowMap.needsUpdate = true;
+      handleResize();
+    }
+    return perfMode;
+  }
+
+  function getPerformanceMode() {
+    return perfMode;
+  }
+
+  function getCameraState() {
+    return {
+      camZoom,
+      streetModeOn,
+      lookX: curLookAt.x,
+      lookZ: curLookAt.z
+    };
   }
 
   // =========================================================================
@@ -4358,6 +4484,40 @@ window.Engine3D = (function () {
 
     if (!st || !st.owned) {
       const lDef = window.ExtraLandsSystem ? window.ExtraLandsSystem.getLandDef(landId) : null;
+      // v39.0 — 6. ARAZİ (İSTASYONUN TAM KARŞISI): İLK GÜNDEN CANLI ÇALIŞAN 3B RAKİP BENZİNLİK (KAYA PETROL!)
+      if (landId === "land6") {
+        const fcTex = createNoiseTexture("#2c313b", "rgba(255,255,255,0.06)", "rgba(0,0,0,0.2)", 10, 8, "rival_forecourt");
+        const rPad = box(34, 0.16, 26, "#ffffff", { map: fcTex, texKey: "rival_forecourt", rough: 0.9, shadow: false });
+        rPad.position.set(0, 0.1, to3DZ(310));
+        const canTop = box(20, 0.65, 9.2, "#1e293b", { rough: 0.45 });
+        canTop.position.set(0, 5.1, to3DZ(275));
+        const canBand = box(20.3, 0.42, 9.5, "#dc2626", { emissive: "#b91c1c", emInt: 0.45 });
+        canBand.position.set(0, 4.7, to3DZ(275));
+        [-7.6, 7.6].forEach((px) => {
+          [-2.8, 2.8].forEach((pz) => {
+            const col = cyl(0.32, 0.36, 4.8, 8, "#cbd5e1", { metal: 0.4 });
+            col.position.set(px, 2.4, to3DZ(275) + pz);
+            group.add(col);
+          });
+        });
+        [-4.2, 4.2].forEach((ix) => {
+          const isl = box(1.9, 0.25, 4.2, "#94a3b8", { shadow: false });
+          isl.position.set(ix, 0.22, to3DZ(275));
+          const pmp = box(0.9, 1.85, 0.95, "#dc2626", { rough: 0.35 });
+          pmp.position.set(ix, 1.2, to3DZ(275));
+          group.add(isl, pmp);
+        });
+        const rTex = createWindowFacadeTexture("#1e293b", "#334155", "#fca5a5", 4, 2, true);
+        const rShopMat = new THREE.MeshStandardMaterial({ map: rTex, roughness: 0.5 });
+        const rShop = new THREE.Mesh(getBoxGeo(16.5, 4.3, 7.2), rShopMat);
+        rShop.position.set(0, 2.25, to3DZ(435));
+        rShop.castShadow = true;
+        rShop.receiveShadow = true;
+        group.add(rPad, canTop, canBand, rShop);
+        addDetailedRoof(group, 0, 5.45, to3DZ(275), 20.2, 9.4, "#0f172a", "#ef4444", "⚔️ KAYA PETROL", "#991b1b");
+        addDetailedRoof(group, 0, 4.45, to3DZ(435), 16.8, 7.5, "#1e293b", "#f97316", "RAKİP MARKET", "#7c2d12");
+        return;
+      }
       if (lDef && lDef.rivalBoss) {
         // ⚔️ RAKİP PATRONUN İŞLETTİĞİ 3D TESİS (Satın Alıp Devralana Kadar Rakip Bayrağıyla Durur!)
         const rCol = lDef.rivalColor || "#dc2626";
@@ -5621,10 +5781,30 @@ window.Engine3D = (function () {
     return `ex_${bSig}_${activeLand}_${st.owned}_${st.projectKey}_${st.floorsLvl}_${st.vipUpgrade}_${st.heliUpgrade}_${mc.ground || ""}_${mc.mid || ""}_${mc.top || ""}_${mc.roof || ""}`;
   }
 
+  function disposeMaterialSafely(mat) {
+    if (!mat || mat.__cached) return;
+    if (mat.map && !mat.map.__cached) mat.map.dispose();
+    if (mat.emissiveMap && !mat.emissiveMap.__cached) mat.emissiveMap.dispose();
+    mat.dispose();
+  }
+
   function clearGroup(grp) {
     if (grp && grp.userData && grp.userData.spControllers) {
       grp.userData.spControllers.length = 0;
     }
+    grp.traverse((child) => {
+      if (child === grp) return;
+      if (child.geometry && !child.geometry.__cached) {
+        child.geometry.dispose();
+      }
+      if (child.material) {
+        if (Array.isArray(child.material)) {
+          for (let i = 0; i < child.material.length; i++) disposeMaterialSafely(child.material[i]);
+        } else {
+          disposeMaterialSafely(child.material);
+        }
+      }
+    });
     while (grp.children.length > 0) grp.remove(grp.children[0]);
   }
 
@@ -5717,16 +5897,41 @@ window.Engine3D = (function () {
       }
     }
 
-    // v31.0 — Doğal Gerçekçi Gökyüzü, Altın Gün Batımı & Canlı Hareketli Güneş Işığı!
+    // v39.0 — Foto-Gerçekçi Atmosfer Kubbesi, Canlı Güneş/Ay, Dalgalanan Deniz & Sıfır Tahsis!
+    createTotemTexture(data);
     const n = phase.night;
     const sunset = Math.max(0, 1 - Math.abs(n - 0.45) * 2.9);
-    const skyCol = new THREE.Color().setRGB(
-      0.05 + (1 - n) * 0.42 + sunset * 0.34,
-      0.08 + (1 - n) * 0.56 + sunset * 0.14,
-      0.16 + (1 - n) * 0.68 - sunset * 0.08
+    _tmpSkyCol.setRGB(
+      0.06 + (1 - n) * 0.44 + sunset * 0.36,
+      0.09 + (1 - n) * 0.56 + sunset * 0.14,
+      0.18 + (1 - n) * 0.68 - sunset * 0.08
     );
-    scene.background.copy(skyCol);
-    fog.color.copy(skyCol);
+    scene.background.copy(_tmpSkyCol);
+    fog.color.copy(_tmpSkyCol);
+    updateSkyDomeGradient(n, sunset);
+    if (skyDomeMesh) {
+      skyDomeMesh.position.set(curLookAt.x, -30, curLookAt.z);
+    }
+    if (sunDiscMesh) {
+      const sArc = typeof phase.sunArc === "number" ? phase.sunArc : 0.35;
+      const sAng = (sArc - 0.5) * Math.PI * 0.85;
+      sunDiscMesh.visible = n < 0.72;
+      sunDiscMesh.position.set(
+        curLookAt.x + Math.sin(sAng) * 520,
+        Math.max(35, 70 + Math.cos(sAng) * 290),
+        curLookAt.z - 460
+      );
+      sunDiscMesh.material.color.setHex(sunset > 0.22 ? 0xffb35c : 0xfff8d6);
+    }
+    if (moonDiscMesh) {
+      moonDiscMesh.visible = n > 0.42;
+      moonDiscMesh.position.set(curLookAt.x - 280, 260, curLookAt.z - 480);
+    }
+    if (seaWaterMat && seaWaterMat.map) {
+      seaWaterMat.map.offset.x = (seaWaterMat.map.offset.x + dt * 0.022) % 1;
+      seaWaterMat.map.offset.y = (seaWaterMat.map.offset.y + dt * 0.011) % 1;
+      seaWaterMat.emissiveIntensity = 0.22 + sunset * 0.22 + (1 - n) * 0.08;
+    }
     sunLight.intensity = 0.52 + (1 - n) * 1.15;
     hemiLight.intensity = 0.48 + (1 - n) * 0.68;
     sunLight.color.setHex(n > 0.68 ? 0x94b8e8 : sunset > 0.22 ? 0xfdba74 : 0xfff7ea);
@@ -7286,6 +7491,31 @@ window.Engine3D = (function () {
       sb.rotation.z = Math.sin(nowMs * 0.0024 + ud.phase) * 0.06;
     }
 
+    // v39.0 — CANLI RAKİP KAYA PETROL ARAÇLARI + SOKAK VATANDAŞLARI + YAKINLIK TÜRKÇE KONUŞMA
+    if (window.RealismV39 && window.RealismV39.get3DEntities) {
+      const r39 = window.RealismV39.get3DEntities(data);
+      if (r39.vehicles) {
+        for (let vi = 0; vi < r39.vehicles.length; vi++) vehList.push(r39.vehicles[vi]);
+      }
+      if (r39.chars) {
+        for (let ci = 0; ci < r39.chars.length; ci++) charList.push(r39.chars[ci]);
+      }
+      if (r39.labels) {
+        for (let li = 0; li < r39.labels.length; li++) overlayLabels.push(r39.labels[li]);
+      }
+      if (r39.floats) {
+        for (let fi = 0; fi < r39.floats.length; fi++) floats.push(r39.floats[fi]);
+      }
+      if (window.RealismV39.updateProximitySpeech) {
+        window.RealismV39.updateProximitySpeech(
+          dt,
+          { camZoom, streetModeOn, lookX: curLookAt.x, lookZ: curLookAt.z },
+          charList,
+          data
+        );
+      }
+    }
+
     // v27.0 + v34.0 + v35.1 SIFIR TAHSİSLİ ŞEKİL BAZLI ARAÇ HAVUZU (Kavşak Göbeklerinden Kavisli Dönüş Dahil!)
     const shapeUsed = {};
     const isNightVeh = n > 0.34 && !isSkyOverview;
@@ -7353,19 +7583,18 @@ window.Engine3D = (function () {
       dynamicGroup.add(hm);
       fuelHoseMeshes.push(hm);
     }
-    const upVec = new THREE.Vector3(0, 1, 0);
     for (let hi = 0; hi < fuelHoseMeshes.length; hi++) {
       const hm = fuelHoseMeshes[hi];
       if (hi < activeFueling.length) {
         const { px, py, car } = activeFueling[hi];
-        const p1 = new THREE.Vector3(stL.ox + to3DX(px), 1.35, stL.oz + to3DZ(py));
-        const p2 = new THREE.Vector3(stL.ox + to3DX(car.x), 0.92, stL.oz + to3DZ(car.y));
-        const distH = p1.distanceTo(p2);
+        _tmpP1.set(stL.ox + to3DX(px), 1.35, stL.oz + to3DZ(py));
+        _tmpP2.set(stL.ox + to3DX(car.x), 0.92, stL.oz + to3DZ(car.y));
+        const distH = _tmpP1.distanceTo(_tmpP2);
         hm.visible = distH > 0.2 && distH < 10;
         if (hm.visible) {
-          hm.position.copy(p1).add(p2).multiplyScalar(0.5);
+          hm.position.copy(_tmpP1).add(_tmpP2).multiplyScalar(0.5);
           hm.scale.set(1, distH, 1);
-          hm.quaternion.setFromUnitVectors(upVec, p2.sub(p1).normalize());
+          hm.quaternion.setFromUnitVectors(_tmpUpVec, _tmpP2.sub(_tmpP1).normalize());
         }
       } else {
         hm.visible = false;
@@ -7466,11 +7695,15 @@ window.Engine3D = (function () {
       }
     }
 
+    if (perfMode === "smooth") {
+      shadowFrameTick++;
+      if (shadowFrameTick % 2 === 0) renderer.shadowMap.needsUpdate = true;
+    }
     renderer.render(scene, camera);
 
-    // Ekran Üstü Net 2D Etiketler & Kazanç Yazıları
+    // Ekran Üstü Net 2D Etiketler, Konuşma Balonları & Kazanç Yazıları
     if (overlayCtx && overlayCanvas) {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.65);
+      const dpr = getActiveDpr();
       const cw = overlayCanvas.width / dpr;
       const ch = overlayCanvas.height / dpr;
       overlayCtx.save();
@@ -7564,6 +7797,61 @@ window.Engine3D = (function () {
         }
       }
 
+      // v39.0 — YAKLAŞINCA TÜRKÇE KONUŞAN KARAKTER BALONU (💬)
+      if (window.RealismV39 && window.RealismV39.getActiveSpeechBubble) {
+        const sb = window.RealismV39.getActiveSpeechBubble();
+        if (sb && sb.text) {
+          const sSc = worldPosToScreen(sb.wx, 3.8, sb.wz);
+          if (sSc.visible && sSc.x > -20 && sSc.x < cw + 20 && sSc.y > 26 && sSc.y < ch - 20) {
+            const fullTxt = `${sb.speaker ? `${sb.speaker}: ` : ""}"${sb.text}"`;
+            overlayCtx.font = "800 10.8px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+            const maxW = Math.min(cw - 24, 240);
+            const words = fullTxt.split(" ");
+            const lines = [];
+            let curLine = "";
+            for (let wi = 0; wi < words.length; wi++) {
+              const test = curLine ? `${curLine} ${words[wi]}` : words[wi];
+              if (overlayCtx.measureText(test).width > maxW - 18 && curLine) {
+                lines.push(curLine);
+                curLine = words[wi];
+              } else {
+                curLine = test;
+              }
+            }
+            if (curLine) lines.push(curLine);
+            const lineH = 14;
+            let bw = 80;
+            for (let li = 0; li < lines.length; li++) {
+              bw = Math.max(bw, overlayCtx.measureText(lines[li]).width + 18);
+            }
+            bw = Math.min(maxW, bw);
+            const bh = lines.length * lineH + 10;
+            const bx = Math.max(bw / 2 + 8, Math.min(cw - bw / 2 - 8, sSc.x));
+            const by = Math.max(bh + 14, sSc.y - 12);
+            overlayCtx.globalAlpha = Math.min(1, sb.life * 1.6);
+            overlayCtx.fillStyle = "rgba(255, 251, 235, 0.96)";
+            overlayCtx.strokeStyle = "#f59e0b";
+            overlayCtx.lineWidth = 2;
+            overlayCtx.beginPath();
+            overlayCtx.roundRect(bx - bw / 2, by - bh, bw, bh, 11);
+            overlayCtx.fill();
+            overlayCtx.stroke();
+            overlayCtx.beginPath();
+            overlayCtx.moveTo(bx - 5, by);
+            overlayCtx.lineTo(bx + 5, by);
+            overlayCtx.lineTo(bx, by + 7);
+            overlayCtx.closePath();
+            overlayCtx.fill();
+            overlayCtx.fillStyle = "#0f172a";
+            overlayCtx.textAlign = "center";
+            for (let li = 0; li < lines.length; li++) {
+              overlayCtx.fillText(lines[li], bx, by - bh + 15 + li * lineH);
+            }
+            overlayCtx.globalAlpha = 1;
+          }
+        }
+      }
+
       overlayCtx.restore();
     }
   }
@@ -7572,6 +7860,9 @@ window.Engine3D = (function () {
     init,
     isReady() { return ready; },
     handleResize,
+    setPerformanceMode,
+    getPerformanceMode,
+    getCameraState,
     screenToLogical,
     screenToWorldHit,
     worldToScreen,
