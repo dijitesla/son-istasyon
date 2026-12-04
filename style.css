@@ -3213,6 +3213,33 @@ html, body {
 #realCityBody, #bankCenterBody, #interactiveArenaBody, #careerModalBody,
 #quickMenuModal .quick-menu-grid {
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.28) transparent;
+}
+#upgradesList::-webkit-scrollbar, #staffList::-webkit-scrollbar, #dayReportContent::-webkit-scrollbar,
+#cityModalBody::-webkit-scrollbar, #phoneAppScreen::-webkit-scrollbar, #land2ModalBody::-webkit-scrollbar,
+#land3ModalBody::-webkit-scrollbar, #landsDirectoryList::-webkit-scrollbar, #holdingHubBody::-webkit-scrollbar,
+#commandV23Body::-webkit-scrollbar, #cityDistrictBody::-webkit-scrollbar, #metropolisBody::-webkit-scrollbar,
+#realCityBody::-webkit-scrollbar, #bankCenterBody::-webkit-scrollbar, #interactiveArenaBody::-webkit-scrollbar,
+#careerModalBody::-webkit-scrollbar, #quickMenuModal .quick-menu-grid::-webkit-scrollbar {
+  width: 5px;
+}
+#upgradesList::-webkit-scrollbar-track, #staffList::-webkit-scrollbar-track, #dayReportContent::-webkit-scrollbar-track,
+#cityModalBody::-webkit-scrollbar-track, #phoneAppScreen::-webkit-scrollbar-track, #land2ModalBody::-webkit-scrollbar-track,
+#land3ModalBody::-webkit-scrollbar-track, #landsDirectoryList::-webkit-scrollbar-track, #holdingHubBody::-webkit-scrollbar-track,
+#commandV23Body::-webkit-scrollbar-track, #cityDistrictBody::-webkit-scrollbar-track, #metropolisBody::-webkit-scrollbar-track,
+#realCityBody::-webkit-scrollbar-track, #bankCenterBody::-webkit-scrollbar-track, #interactiveArenaBody::-webkit-scrollbar-track,
+#careerModalBody::-webkit-scrollbar-track, #quickMenuModal .quick-menu-grid::-webkit-scrollbar-track {
+  background: transparent;
+}
+#upgradesList::-webkit-scrollbar-thumb, #staffList::-webkit-scrollbar-thumb, #dayReportContent::-webkit-scrollbar-thumb,
+#cityModalBody::-webkit-scrollbar-thumb, #phoneAppScreen::-webkit-scrollbar-thumb, #land2ModalBody::-webkit-scrollbar-thumb,
+#land3ModalBody::-webkit-scrollbar-thumb, #landsDirectoryList::-webkit-scrollbar-thumb, #holdingHubBody::-webkit-scrollbar-thumb,
+#commandV23Body::-webkit-scrollbar-thumb, #cityDistrictBody::-webkit-scrollbar-thumb, #metropolisBody::-webkit-scrollbar-thumb,
+#realCityBody::-webkit-scrollbar-thumb, #bankCenterBody::-webkit-scrollbar-thumb, #interactiveArenaBody::-webkit-scrollbar-thumb,
+#careerModalBody::-webkit-scrollbar-thumb, #quickMenuModal .quick-menu-grid::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 999px;
 }
 
 .modal-box > .subtab-row,

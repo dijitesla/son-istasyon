@@ -259,7 +259,7 @@ window.EmpireSystem = (function () {
       stockNews: MARKET_NEWS[0],
       socialFollowers: 120,
       socialPosts: [
-        "⛽ Son İstasyon & Otoyol AVM kompleksimiz 7/24 hizmetinizde!"
+        "⛽ Şehir Patronu & Otoyol AVM kompleksimiz 7/24 hizmetinizde!"
       ],
       managerLogs: [
         "👔 Kemal Bey işe alındığında istasyonu sessizce yönetir; çok acil bir kriz olmadıkça seni rahatsız etmez."

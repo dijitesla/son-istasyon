@@ -874,10 +874,10 @@ window.RealCityV29 = (function () {
       v29.jewelry.fxPrice = Number(Math.max(28, Math.min(62, (v29.jewelry.fxPrice || 36) + fDelta)).toFixed(2));
     }
 
-    // 4) 🚌 Belediye Otobüsleri, 🗑️ Çöp Kamyonları, 🚚 Su/Tüp/Kargo Kamyonetleri, 🛥️ Gezi Tekneleri
+    // 4) 🚌 Belediye Otobüsleri, 🗑️ Çöp Kamyonları, 🚚 Su/Tüp/Kargo Kamyonetleri, 🛥️ Gezi Tekneleri (Türkiye Sağ Şerit Kuralı!)
     syncPool(liveCityBuses, v29.municipal.busCount || 0, (i) => ({
       wx: -185 + i * 44,
-      wz: i % 2 === 0 ? -61.2 : 10.6,
+      wz: i % 2 === 0 ? -61.15 : 7.15,
       dir: i % 2 === 0 ? 1 : -1,
       speed: 22
     }));
@@ -901,7 +901,7 @@ window.RealCityV29 = (function () {
 
     syncPool(liveDeliveryVans, v29.deliveryAgency.vans || 0, (i) => ({
       wx: -150 + i * 48,
-      wz: i % 2 === 0 ? 10.85 : 74.8,
+      wz: i % 2 === 0 ? 10.85 : 72.15,
       dir: i % 2 === 0 ? 1 : -1,
       speed: 24
     }));

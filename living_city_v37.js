@@ -1010,7 +1010,7 @@ window.LivingCityV37 = (function () {
       if (campaignBus.wx > 195) {
         campaignBus.wx = 195;
         campaignBus.dir = -1;
-        campaignBus.wz = 10.6;
+        campaignBus.wz = 7.15;
       } else if (campaignBus.wx < -195) {
         campaignBus.wx = -195;
         campaignBus.dir = 1;

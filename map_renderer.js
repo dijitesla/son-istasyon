@@ -72,7 +72,7 @@ window.MapRenderer = (function () {
     ctx.fillStyle = powerOut ? "#64748b" : "#fef9c3";
     ctx.font = "900 8.5px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("★ SON İSTASYON 7/24 ★", x, y + 1);
+    ctx.fillText("★ ŞEHİR PATRONU 7/24 ★", x, y + 1);
     ctx.restore();
   }
 

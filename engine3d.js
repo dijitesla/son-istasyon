@@ -5987,9 +5987,9 @@ window.Engine3D = (function () {
     const m28 = (data.empire && data.empire.v28 && data.empire.v28.mayor) || {};
     const elected = !!m28.elected;
 
-    // Ana Bulvara (-63) İnen Resmi Asfalt Giriş Yolu & Mermer Tören Meydanı
-    const drive = box(5.8, 0.16, 15.5, "#2b2f36", { rough: 0.88, shadow: false });
-    drive.position.set(0, 0.04, 15.8);
+    // Ana Bulvara (-63) Temiz Bağlanan Asfalt Protokol Yolu & Mermer Tören Meydanı
+    const drive = box(5.8, 0.14, 15.2, "#22262e", { rough: 0.9, shadow: false });
+    drive.position.set(0, 0.015, 13.8);
     const plaza = box(28.5, 0.24, 19.5, "#cbd5e1", { rough: 0.65, shadow: false });
     plaza.position.set(0, 0.08, 0);
     const plazaRim = box(29.2, 0.3, 20.2, elected ? "#facc15" : "#38bdf8", {
@@ -6020,9 +6020,9 @@ window.Engine3D = (function () {
     const m28 = (data.empire && data.empire.v28 && data.empire.v28.mayor) || {};
     const metroElected = !!m28.metroMayorElected;
 
-    // Ana Bulvara İnen Geniş Protokol Yolu, Mermer Meydan & Işıklı Süs Havuzu
-    const drive = box(7.2, 0.16, 26.5, "#2b2f36", { rough: 0.88, shadow: false });
-    drive.position.set(0, 0.04, 23.0);
+    // Ana Bulvara Temiz Bağlanan Geniş Protokol Yolu, Mermer Meydan & Işıklı Süs Havuzu
+    const drive = box(7.2, 0.14, 24.4, "#22262e", { rough: 0.9, shadow: false });
+    drive.position.set(0, 0.015, 21.2);
     const plaza = box(36.0, 0.28, 24.5, "#e2e8f0", { rough: 0.55, shadow: false });
     plaza.position.set(0, 0.1, 0);
     const goldRim = box(36.8, 0.34, 25.3, metroElected ? "#fde047" : "#a855f7", {
@@ -6775,10 +6775,21 @@ window.Engine3D = (function () {
       floats.push({ wx: L.ox + to3DX(ft.x), wz: L.oz + to3DZ(ft.y), text: ft.text, color: ft.color, life: ft.life });
     };
 
-    // 0. İki Ana Şehir Bulvarında Kesintisiz Akan Trafik!
+    // 0. İki Ana Şehir Bulvarında Güvenli Takip Mesafeli Trafik (Sıfır Araç İç İçe Geçmesi!)
     for (let i = 0; i < boulevardCars.length; i++) {
       const bc = boulevardCars[i];
-      bc.wx += bc.dir * bc.speed * dt;
+      let effSpd = bc.speed;
+      for (let j = 0; j < boulevardCars.length; j++) {
+        if (i === j) continue;
+        const ob = boulevardCars[j];
+        if (ob.dir !== bc.dir || Math.abs(ob.wz - bc.wz) > 1.2) continue;
+        let ahead = (ob.wx - bc.wx) * bc.dir;
+        if (ahead < -176) ahead += 352;
+        if (ahead > 0 && ahead < 10.5) {
+          effSpd = Math.min(effSpd, ahead < 6.2 ? ob.speed * 0.45 : ob.speed * 0.85);
+        }
+      }
+      bc.wx += bc.dir * effSpd * dt;
       if (bc.wx > 176) bc.wx = -176;
       if (bc.wx < -176) bc.wx = 176;
       if (isSkyOverview || Math.hypot(bc.wx - curLookAt.x, bc.wz - curLookAt.z) < 115) {
@@ -6787,12 +6798,13 @@ window.Engine3D = (function () {
           wz: bc.wz,
           angle: bc.dir > 0 ? Math.PI / 2 : -Math.PI / 2,
           color: bc.color,
-          shape: bc.shape
+          shape: bc.shape,
+          isAmbient: true
         });
       }
     }
 
-    // v37.0 — 🚌 3B SEÇİM OTOBÜSÜ & 🚨 HARİTA ÜSTÜ CANLI 3B ŞEHİR OLAYLARI
+    // v37.0 — 🚌 3B SEÇİM OTOBÜSÜ (Doğru Yön + Dönel Kavşak Kavisli!) & 🚨 HARİTA ÜSTÜ CANLI 3B ŞEHİR OLAYLARI
     const s37 = window.LivingCityV37 && data ? window.LivingCityV37.get3DRenderState(data) : null;
     if (s37 && s37.campaignBus) {
       if (!campaignBusMesh) {
@@ -6808,12 +6820,18 @@ window.Engine3D = (function () {
         campaignBusMesh.add(roofBoard);
         scene.add(campaignBusMesh);
       }
-      campaignBusMesh.visible = true;
-      campaignBusMesh.position.set(s37.campaignBus.wx, 0.06, s37.campaignBus.wz);
-      campaignBusMesh.rotation.y = s37.campaignBus.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-      overlayLabels.push({
+      const cbPose = {
         wx: s37.campaignBus.wx,
         wz: s37.campaignBus.wz,
+        angle: s37.campaignBus.dir > 0 ? Math.PI / 2 : -Math.PI / 2
+      };
+      deflectVehicleAroundRoundabouts(cbPose);
+      campaignBusMesh.visible = true;
+      campaignBusMesh.position.set(cbPose.wx, 0.06, cbPose.wz);
+      campaignBusMesh.rotation.y = -cbPose.angle;
+      overlayLabels.push({
+        wx: cbPose.wx,
+        wz: cbPose.wz,
         h: 4.6,
         text: "🚌 Seçim Otobüsü Mitingde!",
         bg: "rgba(3, 105, 161, 0.92)",
@@ -6861,15 +6879,30 @@ window.Engine3D = (function () {
     if (s38 && fishShoalsGroup) {
       const shoals = s38.fishShoals || [];
       while (fishShoalMeshes.length < shoals.length) {
+        // v41.2 — Katı Mavi Disk Yerine Doğal Yarı Saydam Deniz Köpüğü Halkası & Gümüş Balıklar!
         const sg = new THREE.Group();
-        const ring = new THREE.Mesh(
-          getCylGeo(5.8, 6.2, 0.14, 20),
-          getMat("#22d3ee", { emissive: "#38bdf8", emInt: 0.85, op: 0.65 })
-        );
-        sg.add(ring);
-        for (let fi = 0; fi < 3; fi++) {
-          const fish = new THREE.Mesh(getBoxGeo(1.1, 0.35, 0.45), getMat("#fde047", { emissive: "#facc15", emInt: 0.55 }));
-          fish.position.set(Math.cos(fi * 2.1) * 2.8, 0.35, Math.sin(fi * 2.1) * 2.8);
+        const outerRingGeo = geoCache["shoal_ring_out_v41"] || (geoCache["shoal_ring_out_v41"] = markCached(new THREE.RingGeometry(3.2, 4.1, 24)));
+        const innerRingGeo = geoCache["shoal_ring_in_v41"] || (geoCache["shoal_ring_in_v41"] = markCached(new THREE.RingGeometry(1.5, 2.05, 20)));
+        const foamRingMat = matCache["shoal_foam_v41"] || (matCache["shoal_foam_v41"] = markCached(new THREE.MeshBasicMaterial({
+          color: 0xe0f2fe,
+          transparent: true,
+          opacity: 0.36,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        })));
+        const rOut = new THREE.Mesh(outerRingGeo, foamRingMat);
+        rOut.rotation.x = -Math.PI / 2;
+        const rIn = new THREE.Mesh(innerRingGeo, foamRingMat);
+        rIn.rotation.x = -Math.PI / 2;
+        sg.add(rOut, rIn);
+        for (let fi = 0; fi < 4; fi++) {
+          const fish = new THREE.Mesh(
+            getBoxGeo(0.95, 0.24, 0.32),
+            getMat("#bae6fd", { metal: 0.72, rough: 0.22, shadow: false })
+          );
+          const ang = fi * (Math.PI / 2) + 0.4;
+          fish.position.set(Math.cos(ang) * 2.4, 0.14, Math.sin(ang) * 2.4);
+          fish.rotation.y = -ang;
           sg.add(fish);
         }
         fishShoalsGroup.add(sg);
@@ -7746,7 +7779,8 @@ window.Engine3D = (function () {
             wz: cwz,
             angle: pc.axis === "x" ? (pc.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (pc.dir > 0 ? Math.PI : 0),
             color: pc.color,
-            shape: pc.shape
+            shape: pc.shape,
+            isAmbient: true
           });
         }
       }
@@ -8210,12 +8244,30 @@ window.Engine3D = (function () {
       }
     }
 
-    // v27.0 + v34.0 + v35.1 SIFIR TAHSİSLİ ŞEKİL BAZLI ARAÇ HAVUZU (Kavşak Göbeklerinden Kavisli Dönüş Dahil!)
+    // v27.0 + v41.2 SIFIR TAHSİSLİ ARAÇ HAVUZU (Kavşak Göbeklerinden Tam Teğet Dönüş + Aynı Şeritte Çakışma Engeli!)
     const shapeUsed = {};
     const isNightVeh = n > 0.34 && !isSkyOverview;
     for (let i = 0; i < vehList.length; i++) {
+      deflectVehicleAroundRoundabouts(vehList[i]);
+    }
+    for (let i = 0; i < vehList.length; i++) {
       const v = vehList[i];
-      deflectVehicleAroundRoundabouts(v);
+      if (v.isAmbient) {
+        // Arka plan aracını yüksek öncelikli oyun aracıyla (otobüs/kamyon/taksi/patron) üst üste biniyorsa gizle
+        let overlaps = false;
+        for (let j = 0; j < vehList.length; j++) {
+          if (i === j) continue;
+          const o = vehList[j];
+          if (o.isAmbient && j > i) continue;
+          const dx = v.wx - o.wx;
+          const dz = v.wz - o.wz;
+          if (dx * dx + dz * dz < 23.0) {
+            overlaps = true;
+            break;
+          }
+        }
+        if (overlaps) continue;
+      }
       const sh = v.shape || "sedan";
       if (!vehiclePools[sh]) vehiclePools[sh] = [];
       const pool = vehiclePools[sh];
@@ -8479,15 +8531,16 @@ window.Engine3D = (function () {
 
       floats.forEach((ft) => {
         const sc = worldPosToScreen(ft.wx, 4.5 + (1.6 - Math.min(1.6, ft.life)) * 2.8, ft.wz, cw, ch);
-        if (!sc.visible || sc.x < -40 || sc.x > cw + 40 || sc.y < -20 || sc.y > ch + 20) return;
+        if (!sc.visible || sc.x < -40 || sc.x > cw + 40 || sc.y < 14 || sc.y > ch - 14) return;
+        const prettyTxt = String(ft.text || "").replace(/(\d{4,})(?=\s*₺)/g, (m) => Number(m).toLocaleString("tr-TR"));
         overlayCtx.globalAlpha = Math.max(0, Math.min(1, ft.life));
         overlayCtx.font = "900 12.5px sans-serif";
         overlayCtx.textAlign = "center";
         overlayCtx.strokeStyle = "#050811";
         overlayCtx.lineWidth = 3.5;
-        overlayCtx.strokeText(ft.text, sc.x, sc.y);
+        overlayCtx.strokeText(prettyTxt, sc.x, sc.y);
         overlayCtx.fillStyle = ft.color || "#4ade80";
-        overlayCtx.fillText(ft.text, sc.x, sc.y);
+        overlayCtx.fillText(prettyTxt, sc.x, sc.y);
         overlayCtx.globalAlpha = 1;
       });
 

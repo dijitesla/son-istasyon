@@ -335,7 +335,7 @@ window.CityV24 = (function () {
   }
 
   function getClubName(data) {
-    const bShort = window.MechanicsV23 ? window.MechanicsV23.getBrandShort(data) : "SON İSTASYON";
+    const bShort = window.MechanicsV23 ? window.MechanicsV23.getBrandShort(data) : "ŞEHİR PATRONU";
     return `${bShort} SK`;
   }
 
