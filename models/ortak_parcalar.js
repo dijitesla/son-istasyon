@@ -11,13 +11,206 @@
   const cylGeoCache = {};
   const planeGeoCache = {};
   const dodecGeoCache = {};
+  const profileGeoCache = {};
   const spMatCache = {};
   const facadeTexCache = {};
+  const wheelRimMatCache = {};
+  let grilleMatCache = null;
+  let containerRibBumpTex = null;
   let contactShadowMat = null;
 
   function tagCached(obj) {
     if (obj) obj.__cached = true;
     return obj;
+  }
+
+  // v42.0 — Otomotiv Yandan Profil Ekstrüzyonu (Eğimli Kaput, Yatık Ön Cam, Pahlı Kenarlar — %100 Önbellekli!)
+  function getProfileGeo(THREE, key, pts, width, bevel) {
+    if (profileGeoCache[key]) return profileGeoCache[key];
+    const bv = bevel || 0;
+    const extDepth = Math.max(0.06, width - bv * 2);
+    const sh = new THREE.Shape();
+    sh.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) {
+      const p = pts[i];
+      if (p.length === 4) {
+        sh.quadraticCurveTo(p[0], p[1], p[2], p[3]);
+      } else {
+        sh.lineTo(p[0], p[1]);
+      }
+    }
+    sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, {
+      depth: extDepth,
+      bevelEnabled: bv > 0,
+      bevelThickness: bv,
+      bevelSize: bv * 0.72,
+      bevelSegments: 2,
+      curveSegments: 6
+    });
+    geo.translate(0, 0, -extDepth / 2);
+    geo.rotateY(-Math.PI / 2); // u(z) -> +Z (ön=-L/2, arka=+L/2), v(y) -> +Y, depth -> X
+    geo.computeVertexNormals();
+    profileGeoCache[key] = tagCached(geo);
+    return geo;
+  }
+
+  // v42.0 — 256px 5 Çift Kollu Alaşım Jant + Fren Diski + Kaliper + Lastik Yanağı Dokusu (Tek Draw Call/Teker!)
+  function getAlloyWheelFaceMat(THREE, rimColor, whitewall) {
+    const k = "rim_" + (rimColor || 0xdbe2ea) + "_" + (whitewall ? 1 : 0);
+    if (wheelRimMatCache[k]) return wheelRimMatCache[k];
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 256;
+    const g = c.getContext("2d");
+    const cx = 128;
+    const cy = 128;
+    // Koyu kauçuk lastik yanağı
+    g.fillStyle = "#16191f";
+    g.fillRect(0, 0, 256, 256);
+    g.beginPath();
+    g.arc(cx, cy, 122, 0, Math.PI * 2);
+    g.fillStyle = "#1c2028";
+    g.fill();
+    // İnce yanak kabartması
+    g.strokeStyle = "rgba(255,255,255,0.06)";
+    g.lineWidth = 4;
+    g.beginPath();
+    g.arc(cx, cy, 108, 0, Math.PI * 2);
+    g.stroke();
+    if (whitewall) {
+      g.strokeStyle = "#f1f5f9";
+      g.lineWidth = 10;
+      g.beginPath();
+      g.arc(cx, cy, 98, 0, Math.PI * 2);
+      g.stroke();
+    }
+    // Jant iç karanlık derinlik & metalik fren diski + kırmızı/gri fren kaliperi
+    g.beginPath();
+    g.arc(cx, cy, 86, 0, Math.PI * 2);
+    g.fillStyle = "#0b0e14";
+    g.fill();
+    g.beginPath();
+    g.arc(cx, cy, 66, 0, Math.PI * 2);
+    g.fillStyle = "#3f4754";
+    g.fill();
+    g.beginPath();
+    g.arc(cx, cy, 52, 0, Math.PI * 2);
+    g.strokeStyle = "#262c36";
+    g.lineWidth = 3;
+    g.stroke();
+    // Fren kaliperi (sportif dokunuş)
+    g.beginPath();
+    g.arc(cx, cy, 56, -0.5, 0.45);
+    g.strokeStyle = "#b91c1c";
+    g.lineWidth = 16;
+    g.stroke();
+
+    // Alaşım jant rengi
+    const rimHex = "#" + (typeof rimColor === "number" ? rimColor.toString(16).padStart(6, "0") : "dbe2ea");
+    // Dış jant çemberi
+    g.strokeStyle = rimHex;
+    g.lineWidth = 11;
+    g.beginPath();
+    g.arc(cx, cy, 82, 0, Math.PI * 2);
+    g.stroke();
+    // 5 Çift Kollu Modern Sportif Alaşım Jant Kolları
+    for (let s = 0; s < 5; s++) {
+      const a = (s / 5) * Math.PI * 2;
+      [-0.14, 0.14].forEach(function (off) {
+        const ang = a + off;
+        g.strokeStyle = rimHex;
+        g.lineWidth = 8;
+        g.lineCap = "round";
+        g.beginPath();
+        g.moveTo(cx + Math.cos(a) * 20, cy + Math.sin(a) * 20);
+        g.lineTo(cx + Math.cos(ang) * 80, cy + Math.sin(ang) * 80);
+        g.stroke();
+      });
+    }
+    // Göbek kapağı + 5 bijon somunu
+    g.beginPath();
+    g.arc(cx, cy, 24, 0, Math.PI * 2);
+    g.fillStyle = rimHex;
+    g.fill();
+    g.beginPath();
+    g.arc(cx, cy, 12, 0, Math.PI * 2);
+    g.fillStyle = "#111827";
+    g.fill();
+    for (let b = 0; b < 5; b++) {
+      const ba = (b / 5) * Math.PI * 2 + 0.3;
+      g.beginPath();
+      g.arc(cx + Math.cos(ba) * 17, cy + Math.sin(ba) * 17, 2.8, 0, Math.PI * 2);
+      g.fillStyle = "#1e293b";
+      g.fill();
+    }
+    const tex = tagCached(new THREE.CanvasTexture(c));
+    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+    const mat = tagCached(new THREE.MeshStandardMaterial({
+      map: tex,
+      roughness: 0.28,
+      metalness: 0.72
+    }));
+    wheelRimMatCache[k] = mat;
+    return mat;
+  }
+
+  function getFrontGrilleMat(THREE) {
+    if (grilleMatCache) return grilleMatCache;
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 96;
+    const g = c.getContext("2d");
+    g.fillStyle = "#0b0f17";
+    g.fillRect(0, 0, 256, 96);
+    // Yatay siyah ızgara lamelleri
+    g.fillStyle = "#1f2937";
+    for (let y = 14; y < 84; y += 14) {
+      g.fillRect(10, y, 236, 6);
+    }
+    // İnce krom çerçeve & ortada marka amblemi
+    g.strokeStyle = "#e2e8f0";
+    g.lineWidth = 7;
+    g.strokeRect(5, 5, 246, 86);
+    g.fillStyle = "#e5e7eb";
+    g.fillRect(16, 44, 224, 7);
+    g.beginPath();
+    g.arc(128, 48, 16, 0, Math.PI * 2);
+    g.fillStyle = "#0f172a";
+    g.fill();
+    g.strokeStyle = "#f1f5f9";
+    g.lineWidth = 4;
+    g.stroke();
+    const tex = tagCached(new THREE.CanvasTexture(c));
+    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+    grilleMatCache = tagCached(new THREE.MeshStandardMaterial({
+      map: tex,
+      roughness: 0.26,
+      metalness: 0.78
+    }));
+    return grilleMatCache;
+  }
+
+  function getContainerRibBump(THREE) {
+    if (containerRibBumpTex) return containerRibBumpTex;
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 64;
+    const g = c.getContext("2d");
+    g.fillStyle = "#808080";
+    g.fillRect(0, 0, 128, 64);
+    for (let x = 0; x < 128; x += 8) {
+      g.fillStyle = "#bdbdbd";
+      g.fillRect(x, 3, 3, 58);
+      g.fillStyle = "#484848";
+      g.fillRect(x + 3, 3, 3, 58);
+    }
+    const tex = tagCached(new THREE.CanvasTexture(c));
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 1);
+    containerRibBumpTex = tex;
+    return tex;
   }
 
   function getWheelGeo(THREE, r, w, seg) {
@@ -282,21 +475,17 @@
     return m;
   };
 
+  // v42.0 — 5 Çift Kollu Gerçekçi Alaşım Jantlı Tekerlek (1 Tek Mesh = 2x Daha Hızlı + Fren Diskli!)
   SP.addWheel = function (THREE, parent, x, y, z, radius, width, rimColor, whitewall) {
-    const g = new THREE.Group();
-    const tireMat = SP.mat(THREE, 0x181c22, { roughness: 0.88, metalness: 0.05 });
-    const rimMat = SP.mat(THREE, rimColor || 0xdbe2ea, { roughness: 0.18, metalness: 0.9 });
-    const tire = new THREE.Mesh(getWheelGeo(THREE, radius, width, 12), tireMat);
-    tire.rotation.z = Math.PI / 2;
-    tire.castShadow = false;
-    g.add(tire);
-    const rim = new THREE.Mesh(getWheelGeo(THREE, radius * 0.62, width + 0.018, 10), rimMat);
-    rim.rotation.z = Math.PI / 2;
-    rim.castShadow = false;
-    g.add(rim);
-    g.position.set(x, y, z);
-    parent.add(g);
-    return g;
+    const tireMat = SP.mat(THREE, 0x16191f, { roughness: 0.9, metalness: 0.04 });
+    const faceMat = getAlloyWheelFaceMat(THREE, rimColor || 0xdbe2ea, whitewall);
+    const wheel = new THREE.Mesh(getWheelGeo(THREE, radius, width, 16), [tireMat, faceMat, faceMat]);
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.set(x, y, z);
+    wheel.castShadow = false;
+    wheel.receiveShadow = true;
+    parent.add(wheel);
+    return wheel;
   };
 
   SP.addInterior = function (THREE, parent, cfg) {
@@ -340,15 +529,28 @@
     parent.add(b);
   };
 
-  SP.addHeadAndTailLights = function (THREE, parent, halfW, yF, zF, yB, zB, nightLights) {
-    const hlMat = SP.mat(THREE, 0xfef9c3, { emissive: 0xfff7cc, emissiveIntensity: 0.45, roughness: 0.12 });
-    const tlMat = SP.mat(THREE, 0x991b1b, { emissive: 0xef4444, emissiveIntensity: 0.4, roughness: 0.18 });
+  SP.addHeadAndTailLights = function (THREE, parent, halfW, yF, zF, yB, zB, nightLights, fullTailBar) {
+    const hlMat = SP.mat(THREE, 0xf8fafc, { emissive: 0xe0f2fe, emissiveIntensity: 0.6, roughness: 0.08, metalness: 0.3 });
+    const drlMat = SP.mat(THREE, 0xffffff, { emissive: 0xbae6fd, emissiveIntensity: 0.95, roughness: 0.1 });
+    const ambMat = SP.mat(THREE, 0xf59e0b, { emissive: 0xf59e0b, emissiveIntensity: 0.35, roughness: 0.2 });
+    const tlMat = SP.mat(THREE, 0x991b1b, { emissive: 0xef4444, emissiveIntensity: 0.55, roughness: 0.12, metalness: 0.2 });
+    const housingMat = SP.mat(THREE, 0x0f172a, { roughness: 0.25, metalness: 0.6 });
     [-1, 1].forEach(function (s) {
-      parent.add(SP.makeBox(THREE, 0.34, 0.14, 0.08, hlMat, s * (halfW - 0.28), yF, zF));
-      parent.add(SP.makeBox(THREE, 0.36, 0.13, 0.08, tlMat, s * (halfW - 0.28), yB, zB));
+      // Koyu far yuvası + LED projektör + gündüz farı (DRL) kaşı + sinyal köşesi
+      parent.add(SP.makeBox(THREE, 0.42, 0.17, 0.07, housingMat, s * (halfW - 0.31), yF, zF + 0.01));
+      parent.add(SP.makeBox(THREE, 0.32, 0.11, 0.08, hlMat, s * (halfW - 0.29), yF - 0.01, zF - 0.01));
+      parent.add(SP.makeBox(THREE, 0.36, 0.038, 0.085, drlMat, s * (halfW - 0.31), yF + 0.06, zF - 0.012));
+      parent.add(SP.makeBox(THREE, 0.08, 0.10, 0.08, ambMat, s * (halfW - 0.12), yF - 0.01, zF - 0.005));
+      // Arka LED stop lambası
+      parent.add(SP.makeBox(THREE, 0.44, 0.15, 0.08, tlMat, s * (halfW - 0.30), yB, zB));
     });
-    nightLights.push({ mat: hlMat, day: 0.45, night: 2.8 });
-    nightLights.push({ mat: tlMat, day: 0.4, night: 2.2 });
+    if (fullTailBar) {
+      // Modern araçlarda boydan boya kesintisiz LED arka ışık şeridi!
+      parent.add(SP.makeBox(THREE, halfW * 1.66, 0.06, 0.075, tlMat, 0, yB + 0.01, zB + 0.005));
+    }
+    nightLights.push({ mat: hlMat, day: 0.6, night: 3.1 });
+    nightLights.push({ mat: drlMat, day: 0.95, night: 2.8 });
+    nightLights.push({ mat: tlMat, day: 0.55, night: 2.5 });
   };
 
   SP.addLightbar = function (THREE, parent, y, z, colorLeft, colorRight, animList) {
@@ -479,7 +681,7 @@
     return group;
   };
 
-  // --- 50 FARKLI ARAÇ TİPİNİ İNŞA EDEN MOTOR (Sıfır PointLight = Mobil 60 FPS!) ---
+  // --- v42.0 FOTO-GERÇEKÇİ 50 ARAÇ MOTORU (Eğimli Kaput, Yatık Cam, Pahlı Gövde, 5 Kollu Alaşım Jant — Mobil 60 FPS!) ---
   SP.buildVehicle = function (THREE, spec, overrideColor) {
     const g = new THREE.Group();
     const nightLights = [];
@@ -489,12 +691,15 @@
     const mainCol = overrideColor !== undefined && overrideColor !== null ? overrideColor : spec.color;
     const bodyMat = SP.mat(THREE, mainCol, {
       unique: !!spec.allowRecolor,
-      roughness: spec.roughness !== undefined ? Math.min(0.24, spec.roughness) : 0.19,
-      metalness: spec.metalness !== undefined ? Math.max(0.5, spec.metalness) : 0.56
+      roughness: spec.roughness !== undefined ? Math.min(0.18, spec.roughness) : 0.14,
+      metalness: spec.metalness !== undefined ? Math.max(0.55, spec.metalness) : 0.62
     });
-    const secMat = SP.mat(THREE, spec.secondaryColor || 0x1e293b, { roughness: 0.45, metalness: 0.35 });
-    const chromeMat = SP.mat(THREE, 0xe5e7eb, { roughness: 0.12, metalness: 0.94 });
-    const glass = SP.glassMat(THREE, spec.glassTint || 0x0b192c);
+    if (bodyMat) bodyMat.envMapIntensity = 1.55;
+    const secMat = SP.mat(THREE, spec.secondaryColor || 0x1e293b, { roughness: 0.42, metalness: 0.38 });
+    const trimDark = SP.mat(THREE, 0x111827, { roughness: 0.72, metalness: 0.22 });
+    const chromeMat = SP.mat(THREE, 0xe5e7eb, { roughness: 0.1, metalness: 0.95 });
+    const glass = SP.glassMat(THREE, spec.glassTint || 0x091628);
+    const grilleMat = getFrontGrilleMat(THREE);
 
     const W = spec.width || 1.95;
     const L = spec.length || 4.55;
@@ -502,45 +707,73 @@
     const wr = spec.wheelR || 0.36;
     const ww = spec.wheelW || 0.26;
     const baseY = wr + (spec.groundClearance || 0.06);
-    SP.addContactShadow(THREE, g, W * 1.35, L * 1.15, 0, 0);
+    SP.addContactShadow(THREE, g, W * 1.38, L * 1.16, 0, 0);
 
-    if (spec.kind === "motorcycle") {
-      g.add(SP.makeBox(THREE, 0.48, 0.42, 1.35, bodyMat, 0, 0.62, 0));
-      g.add(SP.makeBox(THREE, 0.42, 0.22, 0.62, SP.mat(THREE, 0x1e293b), 0, 0.88, 0.08));
-      g.add(SP.makeBox(THREE, 0.78, 0.06, 0.06, chromeMat, 0, 1.06, -0.52));
-      g.add(SP.makeBox(THREE, 0.44, 0.36, 0.04, glass, 0, 1.18, -0.64));
-      g.add(SP.makeBox(THREE, 0.58, 0.52, 0.56, SP.mat(THREE, spec.boxColor || 0xf97316), 0, 1.16, 0.62));
+    const kind = spec.kind || "sedan";
+
+    if (kind === "motorcycle") {
+      // Gerçekçi Aerodinamik Kurye Motosikleti + Kasklı Sürücü + Alaşım Jantlar
+      const fairingPts = [
+        [-0.82, 0.42], [-0.72, 0.76], [-0.42, 0.98], [-0.15, 0.72],
+        [0.45, 0.78], [0.78, 0.74], [0.72, 0.48], [-0.35, 0.36]
+      ];
+      const fairing = new THREE.Mesh(getProfileGeo(THREE, "moto_fairing_v42", fairingPts, 0.48, 0.05), bodyMat);
+      fairing.castShadow = false;
+      g.add(fairing);
+      // Ön çatal, gidon & eğimli siperlik camı
+      const fork = SP.makeCyl(THREE, 0.04, 0.04, 0.72, 6, chromeMat, 0, 0.62, -0.62);
+      fork.rotation.x = 0.34;
+      g.add(fork);
+      g.add(SP.makeBox(THREE, 0.78, 0.05, 0.06, chromeMat, 0, 1.04, -0.46));
+      const wScreen = SP.makeBox(THREE, 0.38, 0.34, 0.04, glass, 0, 1.12, -0.58);
+      wScreen.rotation.x = 0.42;
+      g.add(wScreen);
+      // Sele & kasklı motosiklet sürücüsü
+      g.add(SP.makeBox(THREE, 0.42, 0.16, 0.66, trimDark, 0, 0.84, 0.06));
+      const riderTorso = SP.makeBox(THREE, 0.44, 0.56, 0.32, SP.mat(THREE, 0x1e293b, { roughness: 0.7 }), 0, 1.18, 0.02);
+      riderTorso.rotation.x = -0.18;
+      const helmet = new THREE.Mesh(
+        tagCached(new THREE.SphereGeometry(0.18, 10, 8)),
+        SP.mat(THREE, 0xfacc15, { roughness: 0.18, metalness: 0.35 })
+      );
+      helmet.position.set(0, 1.58, -0.04);
+      const visor = SP.makeBox(THREE, 0.24, 0.11, 0.16, glass, 0, 1.58, -0.14);
+      g.add(riderTorso, helmet, visor);
+      // Kurye çantası
+      g.add(SP.makeBox(THREE, 0.58, 0.52, 0.56, SP.mat(THREE, spec.boxColor || 0xf97316, { roughness: 0.3 }), 0, 1.14, 0.64));
       const sign = SP.makeSignMesh(THREE, 0.52, 0.32, spec.sideText || "HIZLI\nKURYE", "#ea580c", "#ffffff", { nightGlow: true, fontSize: 38 });
-      sign.position.set(0, 1.16, 0.91);
+      sign.position.set(0, 1.14, 0.93);
       g.add(sign);
-      SP.addWheel(THREE, g, 0, 0.30, -0.72, 0.30, 0.14, 0xf8fafc);
-      SP.addWheel(THREE, g, 0, 0.30, 0.68, 0.30, 0.16, 0xf8fafc);
-      const hl = SP.mat(THREE, 0xfef9c3, { emissive: 0xfff7cc, emissiveIntensity: 0.4 });
-      const tl = SP.mat(THREE, 0x991b1b, { emissive: 0xef4444, emissiveIntensity: 0.35 });
-      g.add(SP.makeBox(THREE, 0.22, 0.16, 0.08, hl, 0, 0.92, -0.78));
-      g.add(SP.makeBox(THREE, 0.20, 0.12, 0.08, tl, 0, 0.74, 0.92));
-      nightLights.push({ mat: hl, day: 0.4, night: 2.8 }, { mat: tl, day: 0.35, night: 2.2 });
-      SP.addPlate(THREE, g, spec.plate || "52 KR 0039", -0.82, 0.94, 0.58, 0.58);
+      SP.addWheel(THREE, g, 0, 0.30, -0.74, 0.30, 0.15, 0xe5e7eb);
+      SP.addWheel(THREE, g, 0, 0.30, 0.68, 0.30, 0.17, 0xe5e7eb);
+      const hl = SP.mat(THREE, 0xf8fafc, { emissive: 0xe0f2fe, emissiveIntensity: 0.65 });
+      const tl = SP.mat(THREE, 0x991b1b, { emissive: 0xef4444, emissiveIntensity: 0.5 });
+      g.add(SP.makeBox(THREE, 0.22, 0.14, 0.08, hl, 0, 0.88, -0.78));
+      g.add(SP.makeBox(THREE, 0.20, 0.11, 0.08, tl, 0, 0.72, 0.82));
+      nightLights.push({ mat: hl, day: 0.65, night: 2.8 }, { mat: tl, day: 0.5, night: 2.2 });
+      SP.addPlate(THREE, g, spec.plate || "52 KR 0039", -0.84, 0.95, 0.56, 0.56);
       SP.attachController(g, nightLights, animList, glowMeshes);
       g.userData.bodyMat = spec.allowRecolor ? bodyMat : null;
       return g;
     }
 
-    g.add(SP.makeBox(THREE, W - 0.12, 0.18, L - 0.2, SP.mat(THREE, 0x111827, { roughness: 0.8 }), 0, baseY + 0.08, 0));
-    g.add(SP.makeBox(THREE, W + 0.04, 0.22, 0.22, secMat, 0, baseY + 0.16, -L / 2 + 0.06));
-    g.add(SP.makeBox(THREE, W + 0.04, 0.22, 0.22, secMat, 0, baseY + 0.16, L / 2 - 0.06));
+    // Alt şasi & aerodinamik marşpiyel (rocker panel)
+    g.add(SP.makeBox(THREE, W - 0.14, 0.16, L - 0.36, trimDark, 0, baseY + 0.05, 0));
 
+    // 5 Çift Kollu Alaşım Jantlı Tekerlekler + Çamurluk Kemeri Çerçeveleri
     const axles = spec.axles || [-L * 0.31, L * 0.31];
     axles.forEach(function (az) {
-      SP.addWheel(THREE, g, -W / 2 + ww / 2 - 0.02, wr, az, wr, ww, spec.rimColor || 0xd1d5db, spec.whitewall);
-      SP.addWheel(THREE, g, W / 2 - ww / 2 + 0.02, wr, az, wr, ww, spec.rimColor || 0xd1d5db, spec.whitewall);
+      SP.addWheel(THREE, g, -W / 2 + ww / 2 - 0.01, wr, az, wr, ww, spec.rimColor || 0xdbe2ea, spec.whitewall);
+      SP.addWheel(THREE, g, W / 2 - ww / 2 + 0.01, wr, az, wr, ww, spec.rimColor || 0xdbe2ea, spec.whitewall);
+      if (kind === "suv" || kind === "pickup" || kind === "hatch" || kind === "sedan" || kind === "coupe") {
+        // Koyu çamurluk davlumbaz kemeri (tekeri gerçekçi çerçeveler!)
+        [-1, 1].forEach(function (sx) {
+          g.add(SP.makeBox(THREE, 0.06, 0.14, wr * 1.92, trimDark, sx * (W / 2 - 0.005), wr * 1.92, az));
+        });
+      }
     });
 
-    g.add(SP.makeBox(THREE, W * 0.46, 0.24, 0.06, chromeMat, 0, baseY + H * 0.48, -L / 2 - 0.01));
-    SP.addHeadAndTailLights(THREE, g, W / 2, baseY + H * 0.56, -L / 2 - 0.01, baseY + H * 0.58, L / 2 + 0.01, nightLights);
-    SP.addPlate(THREE, g, spec.plate || "52 SP 0001", -L / 2 - 0.03, L / 2 + 0.03, baseY + 0.18, baseY + 0.22);
-
-    // Mobil Dostu 60 FPS Gece Far Hüzmesi (PointLight yerine sıfır maliyetli ışık konisi!)
+    // Gece Far Hüzmesi (0 PointLight = Mobil 60 FPS!)
     const beamCone = new THREE.Mesh(
       new THREE.ConeGeometry(W * 0.72, 3.8, 8, 1, true),
       new THREE.MeshBasicMaterial({ color: 0xfef9c3, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide })
@@ -551,60 +784,139 @@
     g.add(beamCone);
     glowMeshes.push(beamCone);
 
-    const kind = spec.kind || "sedan";
+    const isPassenger =
+      kind === "sedan" || kind === "coupe" || kind === "cabrio" || kind === "limo" ||
+      kind === "suv" || kind === "hatch" || kind === "retro" || kind === "supercar";
 
-    if (kind === "sedan" || kind === "coupe" || kind === "cabrio" || kind === "limo" || kind === "suv" || kind === "hatch" || kind === "retro" || kind === "supercar") {
-      const cabW = W - 0.14;
-      const cabH = spec.cabH || (kind === "suv" ? 0.84 : (kind === "supercar" ? 0.54 : 0.66));
-      const cabL = spec.cabL || (kind === "limo" ? L * 0.64 : (kind === "suv" || kind === "hatch" ? L * 0.60 : L * 0.48));
-      const cabZ = spec.cabZ !== undefined ? spec.cabZ : (kind === "suv" || kind === "hatch" ? 0.32 : 0.16);
+    if (isPassenger) {
+      const cabW = W - 0.22;
+      const cabH = spec.cabH || (kind === "suv" ? 0.80 : (kind === "supercar" ? 0.50 : (kind === "coupe" ? 0.58 : 0.64)));
+      const cabL = spec.cabL || (kind === "limo" ? L * 0.62 : (kind === "suv" || kind === "hatch" ? L * 0.58 : L * 0.50));
+      const cabZ = spec.cabZ !== undefined ? spec.cabZ : (kind === "suv" || kind === "hatch" ? 0.34 : 0.18);
       const cabY = baseY + H;
+      const roofY = cabY + cabH;
 
-      g.add(SP.makeBox(THREE, W, H, L, bodyMat, 0, baseY + H / 2, 0));
+      // 1) Pahlı ve Aerodinamik Yandan Profil Gövde (Eğimli Kaput + Kavisli Tamponlar + Kaslı Arka Çamurluk!)
+      const halfL = L / 2;
+      const noseH = kind === "supercar" ? baseY + H * 0.44 : (kind === "suv" ? baseY + H * 0.84 : baseY + H * 0.64);
+      const hoodBaseZ = cabZ - cabL * 0.50;
+      const rearTopH = kind === "supercar" ? cabY + 0.04 : (kind === "suv" || kind === "hatch" ? cabY - 0.02 : cabY - 0.06);
+      const bodyPts = [
+        [-halfL + 0.10, baseY + 0.04],
+        [-halfL, baseY + 0.22],
+        [-halfL + 0.04, noseH - 0.06, -halfL + 0.18, noseH],
+        [hoodBaseZ, cabY],
+        [halfL - 0.16, rearTopH],
+        [halfL, rearTopH - 0.14],
+        [halfL - 0.04, baseY + 0.12],
+        [halfL - 0.16, baseY + 0.04]
+      ];
+      const bKey = "pbody_" + kind + "_" + W.toFixed(2) + "_" + H.toFixed(2) + "_" + L.toFixed(2) + "_" + baseY.toFixed(2);
+      const bodyMesh = new THREE.Mesh(getProfileGeo(THREE, bKey, bodyPts, W, 0.07), bodyMat);
+      bodyMesh.castShadow = true;
+      bodyMesh.receiveShadow = true;
+      g.add(bodyMesh);
 
-      SP.addInterior(THREE, g, {
-        floorY: baseY + 0.16,
-        frontZ: cabZ - cabL * 0.22,
-        rows: kind === "limo" ? 3 : (kind === "supercar" || kind === "coupe" || kind === "cabrio" ? 1 : 2),
-        cols: 2,
-        rowSpacing: 0.78,
-        xSpan: W * 0.22,
-        seatColor: spec.seatColor || 0x2d3138
+      // Ön spoyler dudağı & arka difüzör + çift krom egzoz çıkışı
+      g.add(SP.makeBox(THREE, W - 0.08, 0.11, 0.22, trimDark, 0, baseY + 0.06, -halfL + 0.12));
+      g.add(SP.makeBox(THREE, W - 0.08, 0.16, 0.22, trimDark, 0, baseY + 0.09, halfL - 0.10));
+      [-W * 0.30, W * 0.30].forEach(function (ex) {
+        const pipe = SP.makeCyl(THREE, 0.055, 0.055, 0.16, 8, chromeMat, ex, baseY + 0.10, halfL + 0.02);
+        pipe.rotation.x = Math.PI / 2;
+        g.add(pipe);
       });
 
-      const postX = cabW / 2 - 0.05;
-      const postZf = cabZ - cabL / 2 + 0.06;
-      const postZb = cabZ + cabL / 2 - 0.06;
+      // Ön Panjur (Petek Izgara + Krom Çerçeve + Amblem) + LED Farlar + Arka LED Stop Şeridi + 52 Plaka
+      const grilleW = kind === "supercar" ? W * 0.56 : W * 0.44;
+      const grilleH = kind === "suv" ? 0.30 : (kind === "supercar" ? 0.18 : 0.22);
+      const grilleY = baseY + (noseH - baseY) * 0.58;
+      const gMesh = new THREE.Mesh(getBoxGeo(THREE, grilleW, grilleH, 0.06), grilleMat);
+      gMesh.position.set(0, grilleY, -halfL - 0.015);
+      g.add(gMesh);
+      const fullTail = kind === "supercar" || kind === "suv" || kind === "limo" || kind === "hatch";
+      SP.addHeadAndTailLights(THREE, g, W / 2, grilleY + 0.04, -halfL - 0.015, rearTopH - 0.14, halfL + 0.015, nightLights, fullTail);
+      SP.addPlate(THREE, g, spec.plate || "52 SP 0001", -halfL - 0.03, halfL + 0.03, baseY + 0.17, baseY + 0.22);
+
+      // 2) Yatık Ön Camlı & Aerodinamik Tavanlı Gerçek Kabin (Artık Kutu Dikme Yok!)
+      const fBaseZ = cabZ - cabL * 0.52;
+      const bBaseZ = cabZ + cabL * 0.52;
+      const fRake = kind === "supercar" ? 0.40 : (kind === "suv" ? 0.24 : 0.32);
+      const bRake = kind === "suv" ? 0.14 : (kind === "hatch" ? 0.18 : (kind === "supercar" || kind === "coupe" ? 0.38 : 0.28));
+      const fTopZ = fBaseZ + cabL * fRake;
+      const bTopZ = bBaseZ - cabL * bRake;
 
       if (kind !== "cabrio") {
+        // Tek Parça Yatık Koyu Yansımalı Cam Sera (Beveled Greenhouse)
+        const glassPts = [
+          [fBaseZ, cabY - 0.03],
+          [fTopZ, roofY - 0.05],
+          [(fTopZ + bTopZ) * 0.5, roofY + 0.01, bTopZ, roofY - 0.05],
+          [bBaseZ, cabY - 0.03]
+        ];
+        const gKey = "pcabg_" + kind + "_" + cabW.toFixed(2) + "_" + cabH.toFixed(2) + "_" + cabL.toFixed(2) + "_" + cabZ.toFixed(2);
+        const glassDome = new THREE.Mesh(getProfileGeo(THREE, gKey, glassPts, cabW, 0.04), glass);
+        glassDome.castShadow = false;
+        glassDome.receiveShadow = true;
+        g.add(glassDome);
+
+        // Gövde Renginde Kavisli Tavan Kabuğu + İnce B-Sütunu + Krom Kapı Çıtası
+        const roofPts = [
+          [fTopZ - 0.04, roofY - 0.05],
+          [(fTopZ + bTopZ) * 0.5, roofY + 0.06, bTopZ + 0.04, roofY - 0.05],
+          [bTopZ + 0.02, roofY - 0.09],
+          [fTopZ - 0.02, roofY - 0.09]
+        ];
+        const rKey = "proof_" + kind + "_" + cabW.toFixed(2) + "_" + cabH.toFixed(2) + "_" + cabL.toFixed(2) + "_" + cabZ.toFixed(2);
+        const roofCap = new THREE.Mesh(getProfileGeo(THREE, rKey, roofPts, cabW - 0.05, 0.03), bodyMat);
+        roofCap.castShadow = true;
+        g.add(roofCap);
+
+        // Parlak Siyah B-Sütunu cam bölmesi + Köpekbalığı yüzgeci anten
         [-1, 1].forEach(function (sx) {
-          g.add(SP.makeBox(THREE, 0.08, cabH, 0.08, bodyMat, sx * postX, cabY + cabH / 2, postZf));
-          g.add(SP.makeBox(THREE, 0.08, cabH, 0.08, bodyMat, sx * postX, cabY + cabH / 2, postZb));
-          g.add(SP.makeBox(THREE, 0.07, cabH, 0.07, bodyMat, sx * postX, cabY + cabH / 2, cabZ));
+          g.add(SP.makeBox(THREE, 0.03, cabH * 0.88, 0.12, trimDark, sx * (cabW / 2 - 0.005), cabY + cabH * 0.44, cabZ));
         });
-        g.add(SP.makeBox(THREE, cabW, 0.08, cabL, bodyMat, 0, cabY + cabH, cabZ));
-        g.add(SP.makeBox(THREE, cabW - 0.14, cabH - 0.06, 0.04, glass, 0, cabY + cabH / 2, postZf));
-        g.add(SP.makeBox(THREE, cabW - 0.14, cabH - 0.06, 0.04, glass, 0, cabY + cabH / 2, postZb));
-        [-1, 1].forEach(function (sx) {
-          g.add(SP.makeBox(THREE, 0.04, cabH - 0.08, cabL - 0.14, glass, sx * (cabW / 2 - 0.02), cabY + cabH / 2, cabZ));
-        });
+        g.add(SP.makeBox(THREE, 0.05, 0.09, 0.18, trimDark, 0, roofY + 0.06, bTopZ - 0.12));
+
+        // SUV Tavan Rayları
+        if (kind === "suv") {
+          [-cabW * 0.42, cabW * 0.42].forEach(function (rx) {
+            g.add(SP.makeBox(THREE, 0.06, 0.06, (bTopZ - fTopZ) * 0.86, chromeMat, rx, roofY + 0.07, (fTopZ + bTopZ) * 0.5));
+          });
+        }
       } else {
-        g.add(SP.makeBox(THREE, cabW, 0.07, 0.07, chromeMat, 0, cabY + cabH * 0.72, postZf));
-        [-1, 1].forEach(function (sx) {
-          g.add(SP.makeBox(THREE, 0.07, cabH * 0.72, 0.07, chromeMat, sx * postX, cabY + cabH * 0.36, postZf));
+        // Üstü Açık Roadster / Cabrio: Yatık Krom Çerçeveli Ön Cam + Deri Koltuklar + İkiz Roll-Bar!
+        const wsTilt = 0.46;
+        const wsMesh = SP.makeBox(THREE, cabW - 0.08, cabH * 0.78, 0.04, glass, 0, cabY + cabH * 0.36, fBaseZ + 0.18);
+        wsMesh.rotation.x = wsTilt;
+        const wsTopBar = SP.makeBox(THREE, cabW - 0.04, 0.06, 0.06, chromeMat, 0, cabY + cabH * 0.70, fBaseZ + 0.34);
+        g.add(wsMesh, wsTopBar);
+        // Görünür Deri Kokpit (Cabrio üstü açık olduğu için koltuklar net görünür!)
+        const seatMat = SP.mat(THREE, spec.seatColor || 0x7c2d12, { roughness: 0.65 });
+        [-W * 0.22, W * 0.22].forEach(function (sx) {
+          g.add(SP.makeBox(THREE, 0.44, 0.42, 0.14, seatMat, sx, cabY + 0.16, cabZ + 0.32));
+          const hoop = new THREE.Mesh(tagCached(new THREE.TorusGeometry(0.16, 0.032, 6, 12, Math.PI)), chromeMat);
+          hoop.position.set(sx, cabY + 0.32, cabZ + 0.46);
+          g.add(hoop);
         });
-        g.add(SP.makeBox(THREE, cabW - 0.12, cabH * 0.66, 0.04, glass, 0, cabY + cabH * 0.36, postZf));
       }
 
+      // Aerodinamik Yan Dikiz Aynaları (Her iki kapıda!)
+      [-1, 1].forEach(function (sx) {
+        g.add(SP.makeBox(THREE, 0.16, 0.10, 0.18, bodyMat, sx * (W / 2 + 0.07), cabY + 0.06, fBaseZ + 0.18));
+        g.add(SP.makeBox(THREE, 0.09, 0.05, 0.08, trimDark, sx * (W / 2 - 0.01), cabY + 0.03, fBaseZ + 0.18));
+      });
+
+      // Süper Spor / Coupe Arka Karbon Kanat & Cam Motor Kapağı
       if (kind === "supercar" || spec.spoiler) {
-        g.add(SP.makeBox(THREE, W - 0.08, 0.07, 0.32, secMat, 0, baseY + H + 0.34, L / 2 - 0.22));
-        [-0.62, 0.62].forEach(function (sx) {
-          g.add(SP.makeBox(THREE, 0.08, 0.32, 0.18, secMat, sx, baseY + H + 0.16, L / 2 - 0.22));
+        const spY = rearTopH + 0.28;
+        g.add(SP.makeBox(THREE, W - 0.06, 0.06, 0.30, trimDark, 0, spY, halfL - 0.24));
+        [-W * 0.32, W * 0.32].forEach(function (sx) {
+          g.add(SP.makeBox(THREE, 0.07, 0.28, 0.16, trimDark, sx, spY - 0.14, halfL - 0.24));
         });
       }
       if (kind === "supercar") {
-        g.add(SP.makeBox(THREE, 0.86, 0.22, 0.95, SP.mat(THREE, 0xdc2626, { metalness: 0.7 }), 0, baseY + H - 0.05, L * 0.26));
-        g.add(SP.makeBox(THREE, 1.05, 0.05, 1.1, glass, 0, baseY + H + 0.08, L * 0.26));
+        g.add(SP.makeBox(THREE, 0.88, 0.16, 0.92, SP.mat(THREE, 0xdc2626, { metalness: 0.72, roughness: 0.2 }), 0, rearTopH - 0.02, L * 0.26));
+        g.add(SP.makeBox(THREE, 1.04, 0.04, 1.06, glass, 0, rearTopH + 0.06, L * 0.26));
       }
       if (spec.underGlow) {
         const ugMat = SP.mat(THREE, spec.underGlow, { emissive: spec.underGlow, emissiveIntensity: 0.35 });
@@ -614,100 +926,211 @@
     } else if (kind === "van" || kind === "bus" || kind === "doublebus" || kind === "camper" || kind === "foodtruck") {
       const lowerH = spec.lowerH || 0.85;
       const winH = spec.winH || 0.86;
-      const roofY = baseY + lowerH + winH;
-      g.add(SP.makeBox(THREE, W, lowerH, L, bodyMat, 0, baseY + lowerH / 2, 0));
-      g.add(SP.makeBox(THREE, W, 0.14, L, bodyMat, 0, roofY + 0.07, 0));
+      const totalH = lowerH + winH + 0.14;
+      const roofY = baseY + totalH;
+      const halfL = L / 2;
+      const noseSlope = kind === "van" ? 0.55 : 0.38;
 
-      const numPillars = Math.max(3, Math.round(L / 1.8));
-      for (let i = 0; i <= numPillars; i++) {
-        const pz = -L / 2 + 0.08 + (i / numPillars) * (L - 0.16);
-        [-1, 1].forEach(function (sx) {
-          g.add(SP.makeBox(THREE, 0.1, winH, 0.1, bodyMat, sx * (W / 2 - 0.05), baseY + lowerH + winH / 2, pz));
-        });
-      }
-      g.add(SP.makeBox(THREE, W - 0.16, winH, 0.05, glass, 0, baseY + lowerH + winH / 2, -L / 2 + 0.04));
-      g.add(SP.makeBox(THREE, W - 0.16, winH, 0.05, glass, 0, baseY + lowerH + winH / 2, L / 2 - 0.04));
+      // 1) Aerodinamik Kavisli Burunlu Otobüs / Minibüs Gövdesi (Tek Pahlı Profil!)
+      const busPts = [
+        [-halfL + 0.08, baseY + 0.04],
+        [-halfL, baseY + lowerH * 0.55],
+        [-halfL + noseSlope * 0.25, baseY + lowerH + 0.04],
+        [-halfL + noseSlope, roofY - 0.12],
+        [-halfL + noseSlope + 0.24, roofY, halfL - 0.22, roofY],
+        [halfL, roofY - 0.10],
+        [halfL, baseY + 0.12],
+        [halfL - 0.12, baseY + 0.04]
+      ];
+      const busKey = "pbus_" + kind + "_" + W.toFixed(2) + "_" + totalH.toFixed(2) + "_" + L.toFixed(2);
+      const busBody = new THREE.Mesh(getProfileGeo(THREE, busKey, busPts, W, 0.08), bodyMat);
+      busBody.castShadow = true;
+      busBody.receiveShadow = true;
+      g.add(busBody);
+
+      // 2) Kesintisiz Panoramik Koyu Cam Şeridi (Yatık Ön Cam + Yan Füme Cam Bandı)
+      const bWinPts = [
+        [-halfL + noseSlope * 0.22, baseY + lowerH + 0.02],
+        [-halfL + noseSlope - 0.02, roofY - 0.16],
+        [halfL - 0.18, roofY - 0.16],
+        [halfL - 0.18, baseY + lowerH + 0.04]
+      ];
+      const bwKey = "pbusw_" + kind + "_" + W.toFixed(2) + "_" + totalH.toFixed(2) + "_" + L.toFixed(2);
+      const winWrap = new THREE.Mesh(getProfileGeo(THREE, bwKey, bWinPts, W + 0.03, 0.02), glass);
+      winWrap.castShadow = false;
+      g.add(winWrap);
+
+      // Ön Panjur, Tampon, Farlar, Stop & Plaka
+      const gMesh = new THREE.Mesh(getBoxGeo(THREE, W * 0.52, 0.28, 0.06), grilleMat);
+      gMesh.position.set(0, baseY + lowerH * 0.44, -halfL - 0.015);
+      g.add(gMesh);
+      g.add(SP.makeBox(THREE, W + 0.04, 0.18, 0.20, trimDark, 0, baseY + 0.12, -halfL + 0.06));
+      g.add(SP.makeBox(THREE, W + 0.04, 0.18, 0.20, trimDark, 0, baseY + 0.12, halfL - 0.06));
+      SP.addHeadAndTailLights(THREE, g, W / 2, baseY + lowerH * 0.46, -halfL - 0.015, baseY + lowerH * 0.52, halfL + 0.015, nightLights, false);
+      SP.addPlate(THREE, g, spec.plate || "52 BB 0006", -halfL - 0.03, halfL + 0.03, baseY + 0.16, baseY + 0.22);
+
+      // Uzun Otobüs / Minibüs Yan Aynaları + Tavan Klima Ünitesi
       [-1, 1].forEach(function (sx) {
-        g.add(SP.makeBox(THREE, 0.04, winH - 0.04, L - 0.2, glass, sx * (W / 2 - 0.03), baseY + lowerH + winH / 2, 0));
+        g.add(SP.makeBox(THREE, 0.10, 0.34, 0.14, trimDark, sx * (W / 2 + 0.14), baseY + lowerH + 0.32, -halfL + noseSlope * 0.4));
+        g.add(SP.makeBox(THREE, 0.16, 0.05, 0.06, trimDark, sx * (W / 2 + 0.06), baseY + lowerH + 0.42, -halfL + noseSlope * 0.4));
       });
-
-      const seatRows = kind === "bus" || kind === "doublebus" ? Math.min(8, Math.floor(L / 1.1)) : 3;
-      SP.addInterior(THREE, g, {
-        floorY: baseY + 0.2,
-        frontZ: -L / 2 + 1.0,
-        rows: seatRows,
-        cols: 2,
-        rowSpacing: (L - 1.8) / Math.max(1, seatRows),
-        xSpan: W * 0.28,
-        seatColor: spec.seatColor || 0x1d4ed8
-      });
-
-      const cabinLight = SP.mat(THREE, 0xfef3c7, { emissive: 0xfde68a, emissiveIntensity: 0.12 });
-      g.add(SP.makeBox(THREE, W * 0.4, 0.05, L * 0.75, cabinLight, 0, roofY - 0.04, 0));
-      nightLights.push({ mat: cabinLight, day: 0.12, night: 1.8 });
+      if (kind === "bus" || kind === "van") {
+        g.add(SP.makeBox(THREE, W * 0.62, 0.20, Math.min(2.6, L * 0.32), SP.mat(THREE, 0xe2e8f0, { roughness: 0.3 }), 0, roofY + 0.10, -L * 0.05));
+      }
 
       if (kind === "doublebus") {
-        const deckY = roofY + 0.14;
+        const deckY = roofY + 0.04;
         [-1, 1].forEach(function (sx) {
-          g.add(SP.makeBox(THREE, 0.08, 0.72, L - 0.2, bodyMat, sx * (W / 2 - 0.04), deckY + 0.36, 0));
+          g.add(SP.makeBox(THREE, 0.08, 0.68, L - 0.5, bodyMat, sx * (W / 2 - 0.04), deckY + 0.34, 0.1));
         });
-        g.add(SP.makeBox(THREE, W, 0.72, 0.08, bodyMat, 0, deckY + 0.36, L / 2 - 0.04));
-        g.add(SP.makeBox(THREE, W, 0.55, 0.06, glass, 0, deckY + 0.28, -L / 2 + 0.06));
-        SP.addInterior(THREE, g, { floorY: deckY, frontZ: -L / 2 + 1.1, rows: 5, cols: 2, rowSpacing: 1.1, xSpan: W * 0.28, seatColor: 0xf59e0b });
+        g.add(SP.makeBox(THREE, W, 0.68, 0.08, bodyMat, 0, deckY + 0.34, halfL - 0.12));
+        const dWs = SP.makeBox(THREE, W - 0.1, 0.52, 0.06, glass, 0, deckY + 0.26, -halfL + noseSlope + 0.1);
+        dWs.rotation.x = 0.25;
+        g.add(dWs);
       }
       if (kind === "foodtruck") {
-        const awning = SP.makeBox(THREE, 0.95, 0.08, 2.4, SP.mat(THREE, 0xef4444), W / 2 + 0.45, roofY - 0.1, 0.2);
+        const awning = SP.makeBox(THREE, 0.95, 0.08, 2.4, SP.mat(THREE, 0xef4444), W / 2 + 0.45, roofY - 0.18, 0.2);
         awning.rotation.z = -0.3;
         g.add(awning);
         g.add(SP.makeBox(THREE, 0.45, 0.08, 2.3, SP.mat(THREE, 0xfef3c7), W / 2 + 0.2, baseY + lowerH, 0.2));
       }
       if (kind === "camper") {
-        g.add(SP.makeBox(THREE, 1.3, 0.06, 1.8, SP.mat(THREE, 0x1e3a8a, { metalness: 0.6 }), 0, roofY + 0.18, 0.2));
-        SP.addWheel(THREE, g, -0.35, baseY + 0.7, L / 2 + 0.14, 0.28, 0.06, 0xe5e7eb);
-        SP.addWheel(THREE, g, 0.35, baseY + 0.7, L / 2 + 0.14, 0.28, 0.06, 0xe5e7eb);
+        g.add(SP.makeBox(THREE, 1.3, 0.06, 1.8, SP.mat(THREE, 0x1e3a8a, { metalness: 0.6 }), 0, roofY + 0.12, 0.2));
       }
       if (spec.ledText) {
-        const led = SP.makeSignMesh(THREE, W * 0.74, 0.26, spec.ledText, "#09090b", "#fbbf24", {
-          nightGlow: true, glowColor: "#fbbf24", fontSize: 38, dayGlow: 0.4
+        const led = SP.makeSignMesh(THREE, W * 0.72, 0.24, spec.ledText, "#09090b", "#fbbf24", {
+          nightGlow: true, glowColor: "#fbbf24", fontSize: 38, dayGlow: 0.45
         });
-        led.position.set(0, roofY - 0.05, -L / 2 - 0.02);
+        led.position.set(0, roofY - 0.20, -halfL + noseSlope - 0.06);
         led.rotation.y = Math.PI;
         g.add(led);
       }
     } else {
-      const cabL = spec.cabL || 2.05;
-      const cabH = spec.cabH || 1.65;
-      const cabZ = -L / 2 + cabL / 2;
+      // 3) AVRUPA TİPİ AERODİNAMİK KAMYON / TIR / TANKER / İTFAİYE / PİKAP KABİNİ
+      const cabL = spec.cabL || 2.15;
+      const cabH = spec.cabH || 1.72;
+      const halfL = L / 2;
+      const cabFrontZ = -halfL;
+      const cabBackZ = cabFrontZ + cabL;
       const cabColor = spec.cabColor !== undefined ? spec.cabColor : mainCol;
-      const cabMat = SP.mat(THREE, cabColor, { roughness: 0.32, metalness: 0.35 });
-
-      g.add(SP.makeBox(THREE, W, 0.78, cabL, cabMat, 0, baseY + 0.39, cabZ));
-      const winH = cabH - 0.78;
-      g.add(SP.makeBox(THREE, W, 0.12, cabL, cabMat, 0, baseY + cabH, cabZ));
-      [-1, 1].forEach(function (sx) {
-        g.add(SP.makeBox(THREE, 0.09, winH, 0.09, cabMat, sx * (W / 2 - 0.05), baseY + 0.78 + winH / 2, cabZ - cabL / 2 + 0.06));
-        g.add(SP.makeBox(THREE, 0.09, winH, 0.09, cabMat, sx * (W / 2 - 0.05), baseY + 0.78 + winH / 2, cabZ + cabL / 2 - 0.06));
-        g.add(SP.makeBox(THREE, 0.04, winH - 0.06, cabL - 0.16, glass, sx * (W / 2 - 0.03), baseY + 0.78 + winH / 2, cabZ));
+      const cabMat = SP.mat(THREE, cabColor, {
+        unique: !!spec.allowRecolor,
+        roughness: 0.18,
+        metalness: 0.55
       });
-      g.add(SP.makeBox(THREE, W - 0.16, winH - 0.04, 0.05, glass, 0, baseY + 0.78 + winH / 2, cabZ - cabL / 2 + 0.03));
-      g.add(SP.makeBox(THREE, W - 0.14, winH, 0.1, cabMat, 0, baseY + 0.78 + winH / 2, cabZ + cabL / 2 - 0.05));
+      if (cabMat) cabMat.envMapIntensity = 1.45;
+      const isPickup = kind === "pickup";
 
-      SP.addInterior(THREE, g, { floorY: baseY + 0.25, frontZ: cabZ, rows: 1, cols: 2, xSpan: W * 0.24, seatColor: 0x334155 });
+      if (isPickup) {
+        // Pikap: Uzun kaslı SUV kaputu + eğimli çift kabin!
+        const pHoodZ = cabFrontZ + cabL * 0.42;
+        const pPts = [
+          [cabFrontZ + 0.06, baseY + 0.04],
+          [cabFrontZ, baseY + 0.64],
+          [pHoodZ, baseY + 0.78],
+          [pHoodZ + 0.32, baseY + cabH],
+          [cabBackZ, baseY + cabH],
+          [cabBackZ, baseY + 0.04]
+        ];
+        const pkKey = "ppick_" + W.toFixed(2) + "_" + cabH.toFixed(2) + "_" + cabL.toFixed(2);
+        const pkCab = new THREE.Mesh(getProfileGeo(THREE, pkKey, pPts, W, 0.06), cabMat);
+        pkCab.castShadow = true;
+        pkCab.receiveShadow = true;
+        g.add(pkCab);
+        const pkWinPts = [
+          [pHoodZ - 0.02, baseY + 0.78],
+          [pHoodZ + 0.30, baseY + cabH - 0.10],
+          [cabBackZ - 0.08, baseY + cabH - 0.10],
+          [cabBackZ - 0.08, baseY + 0.78]
+        ];
+        const pkwKey = "ppickw_" + W.toFixed(2) + "_" + cabH.toFixed(2) + "_" + cabL.toFixed(2);
+        g.add(new THREE.Mesh(getProfileGeo(THREE, pkwKey, pkWinPts, W + 0.02, 0.02), glass));
+      } else {
+        // Modern Euro Kamyon / Tır Kabini (Hafif yatık ön cam + tavan rüzgarlığı + güneşlik!)
+        const cPts = [
+          [cabFrontZ + 0.06, baseY + 0.04],
+          [cabFrontZ, baseY + 0.86],
+          [cabFrontZ + 0.24, baseY + cabH - 0.08],
+          [cabFrontZ + 0.42, baseY + cabH, cabBackZ, baseY + cabH],
+          [cabBackZ, baseY + 0.04]
+        ];
+        const tcKey = "ptcab_" + W.toFixed(2) + "_" + cabH.toFixed(2) + "_" + cabL.toFixed(2);
+        const cabMesh = new THREE.Mesh(getProfileGeo(THREE, tcKey, cPts, W, 0.07), cabMat);
+        cabMesh.castShadow = true;
+        cabMesh.receiveShadow = true;
+        g.add(cabMesh);
 
+        // Yatık panoramik tır ön & yan camı
+        const cwPts = [
+          [cabFrontZ + 0.02, baseY + 0.90],
+          [cabFrontZ + 0.22, baseY + cabH - 0.16],
+          [cabBackZ - 0.22, baseY + cabH - 0.16],
+          [cabBackZ - 0.22, baseY + 0.92]
+        ];
+        const tcwKey = "ptcabw_" + W.toFixed(2) + "_" + cabH.toFixed(2) + "_" + cabL.toFixed(2);
+        g.add(new THREE.Mesh(getProfileGeo(THREE, tcwKey, cwPts, W + 0.03, 0.02), glass));
+        // Ön güneşlik (sun visor) + Aerodinamik tavan rüzgarlığı
+        g.add(SP.makeBox(THREE, W - 0.06, 0.14, 0.18, trimDark, 0, baseY + cabH - 0.06, cabFrontZ + 0.14));
+        if (kind === "truck" || kind === "tanker" || !spec.lightbar) {
+          const defl = SP.makeBox(THREE, W - 0.22, 0.34, cabL * 0.55, cabMat, 0, baseY + cabH + 0.14, cabBackZ - cabL * 0.28);
+          defl.rotation.x = 0.28;
+          g.add(defl);
+        }
+      }
+
+      // Kamyon Ön Tampon, Geniş Izgara, Uzun Aynalar, Farlar, Stop & Plaka
+      g.add(SP.makeBox(THREE, W + 0.06, 0.26, 0.24, trimDark, 0, baseY + 0.16, cabFrontZ + 0.06));
+      g.add(SP.makeBox(THREE, W + 0.04, 0.20, 0.18, trimDark, 0, baseY + 0.14, halfL - 0.06));
+      const tGrille = new THREE.Mesh(getBoxGeo(THREE, W * 0.62, 0.44, 0.06), grilleMat);
+      tGrille.position.set(0, baseY + 0.54, cabFrontZ - 0.015);
+      g.add(tGrille);
+      [-1, 1].forEach(function (sx) {
+        g.add(SP.makeBox(THREE, 0.10, 0.38, 0.12, trimDark, sx * (W / 2 + 0.16), baseY + 1.18, cabFrontZ + 0.36));
+        g.add(SP.makeBox(THREE, 0.18, 0.04, 0.05, trimDark, sx * (W / 2 + 0.08), baseY + 1.32, cabFrontZ + 0.36));
+      });
+      SP.addHeadAndTailLights(THREE, g, W / 2, baseY + 0.44, cabFrontZ - 0.018, baseY + 0.36, halfL + 0.018, nightLights, false);
+      SP.addPlate(THREE, g, spec.plate || "52 TR 0028", cabFrontZ - 0.03, halfL + 0.03, baseY + 0.16, baseY + 0.20);
+
+      // Kasa / Tanker / Özel Üst Yapı
       const bedL = L - cabL - 0.18;
-      const bedZ = cabZ + cabL / 2 + 0.12 + bedL / 2;
-      const bedMat = SP.mat(THREE, spec.bedColor || spec.secondaryColor || 0x475569, { roughness: 0.45, metalness: 0.3 });
+      const bedZ = cabBackZ + 0.14 + bedL / 2;
+      const bedMat = SP.mat(THREE, spec.bedColor || spec.secondaryColor || 0x475569, { roughness: 0.38, metalness: 0.35 });
+
+      // Şasi Yan Yakıt Tankı & Alt Koruma Demiri
+      if (!isPickup && bedL > 2.2) {
+        const fuelTank = SP.makeCyl(THREE, 0.24, 0.24, Math.min(1.4, bedL * 0.35), 10, chromeMat, -W / 2 + 0.24, baseY + 0.14, bedZ - bedL * 0.24);
+        fuelTank.rotation.x = Math.PI / 2;
+        g.add(fuelTank);
+        g.add(SP.makeBox(THREE, 0.06, 0.16, bedL * 0.55, chromeMat, W / 2 - 0.06, baseY + 0.14, bedZ));
+      }
 
       if (kind === "tanker") {
-        const tank = SP.makeCyl(THREE, W * 0.46, W * 0.46, bedL, 18, bedMat, 0, baseY + 1.05, bedZ);
+        // Parlak Krom Yakıt Tankeri + Yarım Küre Başlıklar + 3 Çelik Kuşak + Üst Yürüyüş Yolu!
+        const tankMat = SP.mat(THREE, spec.bedColor || 0xdbe2ea, { roughness: 0.16, metalness: 0.86 });
+        const tr = W * 0.46;
+        const tank = SP.makeCyl(THREE, tr, tr, bedL - 0.5, 20, tankMat, 0, baseY + 1.08, bedZ);
         tank.rotation.x = Math.PI / 2;
+        tank.castShadow = true;
         g.add(tank);
+        const domeGeo = tagCached(new THREE.SphereGeometry(tr, 16, 10));
+        [-1, 1].forEach(function (sd) {
+          const dome = new THREE.Mesh(domeGeo, tankMat);
+          dome.scale.set(1, 1, 0.45);
+          dome.position.set(0, baseY + 1.08, bedZ + sd * (bedL * 0.5 - 0.25));
+          g.add(dome);
+        });
+        [-bedL * 0.28, 0, bedL * 0.28].forEach(function (bz) {
+          const ring = SP.makeCyl(THREE, tr + 0.03, tr + 0.03, 0.12, 18, trimDark, 0, baseY + 1.08, bedZ + bz);
+          ring.rotation.x = Math.PI / 2;
+          g.add(ring);
+        });
+        g.add(SP.makeBox(THREE, 0.62, 0.08, bedL * 0.76, trimDark, 0, baseY + 1.08 + tr + 0.04, bedZ));
       } else if (kind === "mixer") {
         const drumGroup = new THREE.Group();
-        const drum = SP.makeCyl(THREE, W * 0.36, W * 0.46, bedL * 0.92, 14, SP.mat(THREE, 0xf59e0b, { roughness: 0.4 }), 0, 0, 0);
+        const drum = SP.makeCyl(THREE, W * 0.34, W * 0.47, bedL * 0.92, 16, SP.mat(THREE, 0xf59e0b, { roughness: 0.32, metalness: 0.3 }), 0, 0, 0);
         drum.rotation.x = Math.PI / 2;
         drumGroup.add(drum);
-        const stripe = SP.makeCyl(THREE, W * 0.45, W * 0.45, 0.45, 14, SP.mat(THREE, 0x1e293b), 0, 0, 0);
+        const stripe = SP.makeCyl(THREE, W * 0.45, W * 0.45, 0.48, 16, trimDark, 0, 0, 0);
         stripe.rotation.x = Math.PI / 2;
         drumGroup.add(stripe);
         drumGroup.position.set(0, baseY + 1.25, bedZ);
@@ -715,18 +1138,22 @@
         g.add(drumGroup);
         animList.push(function (t) { drumGroup.rotation.z = t * 1.8; });
       } else if (kind === "garbage") {
-        g.add(SP.makeBox(THREE, W, 1.55, bedL * 0.78, bedMat, 0, baseY + 0.95, bedZ - bedL * 0.1));
-        const hopper = SP.makeBox(THREE, W - 0.08, 1.25, bedL * 0.32, SP.mat(THREE, 0x15803d), 0, baseY + 0.85, bedZ + bedL * 0.36);
+        g.add(SP.makeBox(THREE, W, 1.58, bedL * 0.78, bedMat, 0, baseY + 0.96, bedZ - bedL * 0.1));
+        const hopper = SP.makeBox(THREE, W - 0.08, 1.28, bedL * 0.32, SP.mat(THREE, 0x15803d, { roughness: 0.35 }), 0, baseY + 0.86, bedZ + bedL * 0.36);
         hopper.rotation.x = 0.28;
         g.add(hopper);
       } else if (kind === "firetruck") {
-        g.add(SP.makeBox(THREE, W, 1.45, bedL, bodyMat, 0, baseY + 0.92, bedZ));
-        const ladder = SP.makeBox(THREE, 0.65, 0.22, bedL + 1.2, chromeMat, 0, baseY + 1.82, bedZ - 0.2);
+        g.add(SP.makeBox(THREE, W, 1.48, bedL, bodyMat, 0, baseY + 0.94, bedZ));
+        // İki yanda gümüş alüminyum ekipman panjurları + tavan merdiveni
+        [-1, 1].forEach(function (sx) {
+          g.add(SP.makeBox(THREE, 0.05, 0.92, bedL * 0.76, chromeMat, sx * (W / 2 + 0.01), baseY + 0.88, bedZ));
+        });
+        const ladder = SP.makeBox(THREE, 0.65, 0.22, bedL + 1.2, chromeMat, 0, baseY + 1.84, bedZ - 0.2);
         ladder.rotation.x = 0.14;
         g.add(ladder);
       } else if (kind === "crane") {
         g.add(SP.makeBox(THREE, W, 0.42, bedL, secMat, 0, baseY + 0.42, bedZ));
-        const boom = SP.makeBox(THREE, 0.35, 0.35, bedL * 1.15, SP.mat(THREE, 0xfacc15), 0, baseY + 1.35, bedZ - 0.2);
+        const boom = SP.makeBox(THREE, 0.35, 0.35, bedL * 1.15, SP.mat(THREE, 0xfacc15, { metalness: 0.4 }), 0, baseY + 1.35, bedZ - 0.2);
         boom.rotation.x = 0.32;
         g.add(boom);
         g.add(SP.makeBox(THREE, 0.95, 0.85, 0.85, SP.mat(THREE, 0xf8fafc), 0, baseY + 2.15, bedZ - bedL * 0.45));
@@ -734,6 +1161,7 @@
         const ramp = SP.makeBox(THREE, W, 0.18, bedL, secMat, 0, baseY + 0.38, bedZ);
         ramp.rotation.x = 0.08;
         g.add(ramp);
+        g.add(SP.makeBox(THREE, W * 0.7, 0.28, 0.32, trimDark, 0, baseY + 0.66, bedZ - bedL * 0.4));
       } else if (kind === "dump") {
         g.add(SP.makeBox(THREE, W, 1.18, bedL, bedMat, 0, baseY + 0.82, bedZ));
         const sand = new THREE.Mesh(new THREE.ConeGeometry(W * 0.45, 0.65, 6), SP.mat(THREE, 0xd6b07c, { roughness: 0.95 }));
@@ -741,7 +1169,15 @@
         sand.scale.set(1, 0.7, bedL / W);
         g.add(sand);
       } else if (kind === "pickup" || kind === "flatbed") {
-        g.add(SP.makeBox(THREE, W, 0.52, bedL, bedMat, 0, baseY + 0.44, bedZ));
+        // Pikap kasası: gövde rengi yan duvarlar + koyu kasa içi + krom roll-bar!
+        g.add(SP.makeBox(THREE, W, 0.56, bedL, isPickup ? cabMat : bedMat, 0, baseY + 0.46, bedZ));
+        g.add(SP.makeBox(THREE, W - 0.20, 0.08, bedL - 0.20, trimDark, 0, baseY + 0.74, bedZ));
+        if (isPickup) {
+          g.add(SP.makeBox(THREE, W - 0.18, 0.08, 0.08, chromeMat, 0, baseY + cabH - 0.08, cabBackZ + 0.22));
+          [-W * 0.42, W * 0.42].forEach(function (rx) {
+            g.add(SP.makeBox(THREE, 0.07, 0.78, 0.08, chromeMat, rx, baseY + 1.12, cabBackZ + 0.22));
+          });
+        }
         if (spec.cargoBoxes) {
           g.add(SP.makeBox(THREE, 0.75, 0.65, 0.75, SP.mat(THREE, 0xb45309), -0.35, baseY + 0.85, bedZ - 0.3));
           g.add(SP.makeBox(THREE, 0.72, 0.55, 0.72, SP.mat(THREE, 0xd97706), 0.36, baseY + 0.80, bedZ + 0.35));
@@ -749,23 +1185,41 @@
       } else if (kind === "sweeper") {
         g.add(SP.makeBox(THREE, W - 0.1, 1.25, bedL, bedMat, 0, baseY + 0.82, bedZ));
         [-0.78, 0.78].forEach(function (bx) {
-          const brush = SP.makeCyl(THREE, 0.42, 0.42, 0.18, 10, SP.mat(THREE, 0xfacc15), bx, 0.14, -L / 2 - 0.25);
+          const brush = SP.makeCyl(THREE, 0.42, 0.42, 0.18, 10, SP.mat(THREE, 0xfacc15), bx, 0.14, -halfL - 0.25);
           g.add(brush);
           animList.push(function (t) { brush.rotation.y = t * 5 * (bx > 0 ? 1 : -1); });
         });
       } else if (kind === "snowplow") {
         g.add(SP.makeBox(THREE, W, 1.05, bedL, bedMat, 0, baseY + 0.75, bedZ));
-        const blade = SP.makeBox(THREE, W + 0.65, 0.78, 0.16, SP.mat(THREE, 0xf97316, { metalness: 0.4 }), 0, 0.48, -L / 2 - 0.48);
+        const blade = SP.makeBox(THREE, W + 0.65, 0.78, 0.16, SP.mat(THREE, 0xf97316, { metalness: 0.4 }), 0, 0.48, -halfL - 0.48);
         blade.rotation.y = 0.22;
         g.add(blade);
       } else {
-        g.add(SP.makeBox(THREE, W + 0.04, spec.boxH || 1.85, bedL, bedMat, 0, baseY + (spec.boxH || 1.85) / 2 + 0.22, bedZ));
+        // Nervürlü Çelik Konteyner / Lojistik Dorsesi (bumpMap Kabartmalı!)
+        const boxH = spec.boxH || 1.85;
+        const ribMatKey = "ribbox_" + (spec.bedColor || spec.secondaryColor || 0x475569);
+        if (!spMatCache[ribMatKey]) {
+          spMatCache[ribMatKey] = tagCached(new THREE.MeshStandardMaterial({
+            color: spec.bedColor || spec.secondaryColor || 0x475569,
+            bumpMap: getContainerRibBump(THREE),
+            bumpScale: 0.06,
+            roughness: 0.42,
+            metalness: 0.34
+          }));
+        }
+        const cargoBox = new THREE.Mesh(getBoxGeo(THREE, W + 0.04, boxH, bedL), spMatCache[ribMatKey]);
+        cargoBox.position.set(0, baseY + boxH / 2 + 0.22, bedZ);
+        cargoBox.castShadow = true;
+        cargoBox.receiveShadow = true;
+        g.add(cargoBox);
+        // Alüminyum üst köşe çıtaları
+        g.add(SP.makeBox(THREE, W + 0.08, 0.08, bedL + 0.04, chromeMat, 0, baseY + boxH + 0.22, bedZ));
       }
     }
 
     if (spec.sideText) {
-      const sw = Math.min(L * 0.58, 3.6);
-      const sh = 0.58;
+      const sw = Math.min(L * 0.56, 3.5);
+      const sh = 0.54;
       const sy = spec.sideY || (baseY + 1.05);
       const sz = spec.sideZ || 0.35;
       [-1, 1].forEach(function (sx) {
@@ -779,7 +1233,7 @@
     let taxiSignRef = null;
     if (spec.taxiSign) {
       taxiSignRef = SP.makeSignMesh(THREE, 0.62, 0.24, "TAKSİ", "#facc15", "#111827", { nightGlow: true, glowColor: "#fef08a", fontSize: 48, dayGlow: 0.35 });
-      taxiSignRef.position.set(0, baseY + H + (spec.cabH || 0.66) + 0.18, 0.12);
+      taxiSignRef.position.set(0, baseY + H + (spec.cabH || 0.64) + 0.16, 0.16);
       taxiSignRef.rotation.y = Math.PI;
       g.add(taxiSignRef);
       const tSignB = taxiSignRef.clone();
@@ -788,14 +1242,14 @@
     }
 
     if (spec.lightbar) {
-      const lbY = spec.lightbarY || (baseY + H + (spec.cabH || 0.66) + 0.06);
-      const lbZ = spec.lightbarZ !== undefined ? spec.lightbarZ : 0.0;
+      const lbY = spec.lightbarY || (baseY + H + (spec.cabH || 0.64) + 0.06);
+      const lbZ = spec.lightbarZ !== undefined ? spec.lightbarZ : 0.08;
       SP.addLightbar(THREE, g, lbY, lbZ, spec.lightbar[0], spec.lightbar[1], animList);
     }
 
     if (spec.flags) {
       [-1, 1].forEach(function (sx) {
-        SP.addFlag(THREE, g, sx * (W / 2 - 0.12), baseY + H, -L / 2 + 0.42, 0.58, true, animList);
+        SP.addFlag(THREE, g, sx * (W / 2 - 0.14), baseY + H * 0.82, -L / 2 + 0.44, 0.58, true, animList);
       });
     }
 
