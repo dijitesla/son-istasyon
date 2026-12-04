@@ -1280,13 +1280,15 @@ window.RealCityV29 = (function () {
     return `
       <div class="v32-card ${done ? "is-done" : !disabled ? "is-ready" : "is-locked"}">
         <div class="v32-card-row">
-          <div class="v32-ico">${opts.emoji || "🏢"}</div>
-          <div class="v32-main">
-            <div class="v32-title">${opts.title}</div>
+          <div class="v32-tile-head">
+            <div class="v32-ico">${opts.emoji || "🏢"}</div>
             <div class="v32-badges">
               ${opts.gain ? `<span class="v32-pill gain">${opts.gain}</span>` : ""}
               ${opts.sub ? `<span class="v32-pill sub">${opts.sub}</span>` : ""}
             </div>
+          </div>
+          <div class="v32-main">
+            <div class="v32-title">${opts.title}</div>
             ${opts.desc ? `<div class="v32-desc">${opts.desc}</div>` : ""}
           </div>
         </div>

@@ -4000,12 +4000,12 @@
       card.className = `upgrade-card ${it.done ? "card-maxed" : canAfford ? "card-affordable" : ""}`;
       card.innerHTML = `
         <div class="up-card-top">
-          <div class="up-icon-tile">${it.icon}</div>
+          <div class="up-tile-head">
+            <div class="up-icon-tile">${it.icon}</div>
+            <span class="up-lvl-pill ${pillCls}">${pillTxt}</span>
+          </div>
           <div class="up-info">
-            <div class="up-title-row">
-              <h3>${it.title}</h3>
-              <span class="up-lvl-pill ${pillCls}">${pillTxt}</span>
-            </div>
+            <h3>${it.title}</h3>
             <p>${it.desc}</p>
             <div class="up-meta-row">
               <span class="up-benefit-chip">✨ ${it.benefit}</span>
@@ -4018,12 +4018,12 @@
       btn.className = `up-buy-btn ${it.done ? "" : canAfford ? "btn-ready" : "btn-short"}`;
       if (it.done) {
         btn.disabled = true;
-        btn.textContent = "✓ MAKSİMUM SEVİYE";
+        btn.textContent = "✓ MAKSİMUM";
       } else {
-        const actionVerb = it.unlocked ? "⬆️ YÜKSELT" : "🏗️ KUR";
+        const actionVerb = it.unlocked ? "Yükselt" : "Kur";
         btn.textContent = canAfford
           ? `${actionVerb} • ${it.cost.toLocaleString("tr-TR")} ₺`
-          : `🔒 ${it.cost.toLocaleString("tr-TR")} ₺ (${formatCompactMoney(missing)}₺ eksik)`;
+          : `🔒 ${it.cost.toLocaleString("tr-TR")} ₺`;
         btn.addEventListener("click", () => {
           payForBusiness(it.cost, it.title, () => {
             it.buy();
@@ -4120,16 +4120,16 @@
       card.className = `upgrade-card ${st.vip ? "card-vip" : st.done ? "card-maxed" : canAfford ? "card-affordable" : ""}`;
       card.innerHTML = `
         <div class="up-card-top">
-          <div class="up-icon-tile">${st.icon}</div>
+          <div class="up-tile-head">
+            <div class="up-icon-tile">${st.icon}</div>
+            <span class="up-lvl-pill ${pillCls}">${pillTxt}</span>
+          </div>
           <div class="up-info">
-            <div class="up-title-row">
-              <h3>${st.title}</h3>
-              <span class="up-lvl-pill ${pillCls}">${pillTxt}</span>
-            </div>
+            <h3>${st.title}</h3>
             <p>${st.desc}</p>
             <div class="up-meta-row">
-              <span class="up-wage-chip">💰 ${st.wage} ₺/gün</span>
-              ${st.lvl > 0 && st.max > 1 ? `<span class="up-benefit-chip">⚡ Hız x${(1 + st.lvl * 0.2).toFixed(1)}</span>` : ""}
+              <span class="up-wage-chip">💰 ${st.wage}₺/g</span>
+              ${st.lvl > 0 && st.max > 1 ? `<span class="up-benefit-chip">⚡ x${(1 + st.lvl * 0.2).toFixed(1)}</span>` : ""}
             </div>
             <div class="up-prog-track"><div class="up-prog-fill" style="width:${pct}%;"></div></div>
           </div>
@@ -4139,12 +4139,12 @@
       btn.className = `up-buy-btn ${st.done ? "" : canAfford ? "btn-ready" : "btn-short"}`;
       if (st.done) {
         btn.disabled = true;
-        btn.textContent = st.key === "duman" || st.key === "manager" ? "✓ GÖREVDE" : "✓ MAKSİMUM SEVİYE";
+        btn.textContent = st.key === "duman" || st.key === "manager" ? "✓ GÖREVDE" : "✓ MAKSİMUM";
       } else {
-        const verb = st.lvl === 0 ? (st.key === "duman" ? "🐕 SAHİPLEN" : st.key === "manager" ? "👔 MÜDÜR ATA" : "👷 İŞE AL") : "⬆️ EĞİT & HIZLANDIR";
+        const verb = st.lvl === 0 ? (st.key === "duman" ? "Sahiplen" : st.key === "manager" ? "Ata" : "İşe Al") : "Eğit";
         btn.textContent = canAfford
           ? `${verb} • ${st.cost.toLocaleString("tr-TR")} ₺`
-          : `🔒 ${st.cost.toLocaleString("tr-TR")} ₺ (${formatCompactMoney(missing)}₺ eksik)`;
+          : `🔒 ${st.cost.toLocaleString("tr-TR")} ₺`;
         btn.addEventListener("click", () => {
           payForBusiness(st.cost, st.title, () => {
             if (st.key === "duman") {

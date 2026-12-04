@@ -3514,3 +3514,214 @@ html, body {
     background: rgba(18, 24, 38, 0.94);
   }
 }
+
+/* =========================================================================
+   v42.3 — AKILLI 2 SÜTUNLU KARE KART IZGARASI (AZ KAYDIRMA, NET OKUNURLUK!)
+   ========================================================================= */
+
+/* 1. Üst Sekme Çubuğu: "Görev & Kupa" gibi 4'lü sekmeler kenarda asla kesilmez! */
+.modal-box > .subtab-row {
+  gap: 5px;
+  padding: 7px 10px;
+}
+.city-tab-btn, .phone-nav-btn, .hub-tab-btn, .metro28-tab-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 6px 4px;
+  font-size: 11px;
+  letter-spacing: -0.01em;
+}
+.subtab-row:has(> :nth-child(5)) > button {
+  flex: 1 1 calc(33.33% - 6px);
+  min-width: 72px;
+}
+
+/* 2. Yükseltme, Atama, Yönetim, Ticaret & Belediye Pencereleri -> 2 Sütunlu Izgara */
+#upgradesList,
+#staffList,
+#holdingHubBody,
+#realCityBody,
+#metropolisBody,
+#cityModalBody,
+#cityDistrictBody,
+#land2ModalBody,
+#land3ModalBody,
+#commandV23Body,
+#careerModalBody {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  gap: 8px;
+  align-content: start;
+  align-items: stretch;
+  padding: 10px 11px;
+}
+
+/* Varsayılan olarak tüm başlık, özet, tablo ve özel kutular tam genişlik kalır */
+#upgradesList > *,
+#staffList > *,
+#holdingHubBody > *,
+#realCityBody > *,
+#metropolisBody > *,
+#cityModalBody > *,
+#cityDistrictBody > *,
+#land2ModalBody > *,
+#land3ModalBody > *,
+#commandV23Body > *,
+#careerModalBody > * {
+  grid-column: 1 / -1;
+  margin-bottom: 0 !important;
+}
+
+/* Tek butonlu yükseltme/atama/satın alma kartları otomatik 2'li kare kart olur! */
+:is(#upgradesList, #staffList, #holdingHubBody, #realCityBody, #metropolisBody, #cityModalBody, #cityDistrictBody, #land2ModalBody, #land3ModalBody, #commandV23Body, #careerModalBody)
+  > :is(.v32-card, .upgrade-card):not(:has(.rival-toggle-btn, .shift-pill, .shop-btn-row, .stock-actions, .sal-btn, input, textarea, select, .rep-row, button ~ button)) {
+  grid-column: span 1;
+  display: grid;
+  grid-template-rows: minmax(max-content, 1fr) auto;
+  gap: 8px;
+  padding: 10px 9px 9px;
+  min-height: 0;
+  height: auto;
+  box-sizing: border-box;
+  border-radius: 13px;
+}
+
+/* Kendi bölümünde tek başına kalan kart (örn. Ülke Çapı Bayilik) yarım boşluk bırakmaz, tam genişlik uzanır! */
+:is(#upgradesList, #staffList, #holdingHubBody, #realCityBody, #metropolisBody, #cityModalBody, #cityDistrictBody, #land2ModalBody, #land3ModalBody, #commandV23Body, #careerModalBody)
+  > :not(.v32-card):not(.upgrade-card) + .v32-card:last-child,
+:is(#upgradesList, #staffList, #holdingHubBody, #realCityBody, #metropolisBody, #cityModalBody, #cityDistrictBody, #land2ModalBody, #land3ModalBody, #commandV23Body, #careerModalBody)
+  > :not(.v32-card):not(.upgrade-card) + .v32-card:has(+ :not(.v32-card):not(.upgrade-card)),
+:is(#upgradesList, #staffList, #holdingHubBody, #realCityBody, #metropolisBody, #cityModalBody, #cityDistrictBody, #land2ModalBody, #land3ModalBody, #commandV23Body, #careerModalBody)
+  > :not(.v32-card):not(.upgrade-card) + .upgrade-card:last-child,
+:is(#upgradesList, #staffList, #holdingHubBody, #realCityBody, #metropolisBody, #cityModalBody, #cityDistrictBody, #land2ModalBody, #land3ModalBody, #commandV23Body, #careerModalBody)
+  > :not(.v32-card):not(.upgrade-card) + .upgrade-card:has(+ :not(.v32-card):not(.upgrade-card)) {
+  grid-column: 1 / -1;
+}
+
+/* 3. Kare Kart İçi Görsel Hiyerarşi: Üstte İkon + Rozet, Ortada Net Başlık & Özet, Altta Hizalı Buton */
+.v32-card-row,
+.up-card-top {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.v32-main,
+.up-info {
+  flex: none;
+  min-width: 0;
+}
+
+.v32-tile-head,
+.up-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.v32-ico,
+.up-icon-tile {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.v32-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 3px;
+  min-width: 0;
+}
+
+.v32-pill {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.v32-title,
+.up-info h3 {
+  font-size: 12.2px;
+  font-weight: 700;
+  line-height: 1.28;
+  margin-bottom: 3px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.v32-desc,
+.up-info p {
+  font-size: 11px;
+  line-height: 1.35;
+  margin-top: 0;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.up-lvl-pill {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+}
+
+.up-meta-row {
+  gap: 4px;
+  margin-top: 4px;
+}
+.up-benefit-chip,
+.up-wage-chip {
+  font-size: 9.8px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.up-prog-track {
+  height: 4px;
+  margin-top: 5px;
+}
+
+/* Alt aksiyon butonları iki sütunda da tam aynı hizaya oturur! */
+.v32-card > .v32-btn,
+.upgrade-card > .up-buy-btn {
+  flex-shrink: 0;
+  margin-top: auto;
+  width: 100%;
+  min-height: 33px;
+  padding: 6px 6px;
+  font-size: 11.4px;
+  font-weight: 700;
+  line-height: 1.2;
+  border-radius: 9px;
+}
+
+/* Bölüm başlıkları 2'li ızgarada temiz üst boşlukla ve düz dikey şeritle ayrılır */
+.v32-sec-hdr {
+  margin-top: 6px;
+  border-radius: 0;
+}
+.v32-sec-hdr:first-child {
+  margin-top: 0;
+}
+
+/* Lig / Rakip gibi tam genişlikli kartlarda tüm açıklama satırları eksiksiz gösterilir */
+.upgrade-card:has(.rival-toggle-btn, .shift-pill) .up-info p {
+  -webkit-line-clamp: unset;
+  display: block;
+}
