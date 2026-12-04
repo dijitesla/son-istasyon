@@ -964,9 +964,11 @@ window.Engine3D = (function () {
       const dir = pi % 2 === 0 ? 1 : -1;
       const laneOff = cor.fixed === 73.5 ? 1.45 : 1.75;
       const pos = cor.min + ((pi * 43) % Math.max(40, cor.max - cor.min));
+      // Türkiye sağ şerit kuralı: Doğu(+X)->+Z, Batı(-X)->-Z, Güney(+Z)->-X, Kuzey(-Z)->+X
+      const rightOffset = cor.axis === "x" ? (dir > 0 ? laneOff : -laneOff) : (dir > 0 ? -laneOff : laneOff);
       provinceCars.push({
         axis: cor.axis,
-        fixed: cor.fixed + (dir > 0 ? laneOff : -laneOff),
+        fixed: cor.fixed + rightOffset,
         min: cor.min,
         max: cor.max,
         pos,
@@ -1880,20 +1882,46 @@ window.Engine3D = (function () {
     }
   }
 
-  function createRoundabout3D(group, cx, cz, radius = 2.9, theme = "floral", registerWorld = false) {
+  function createRoundabout3D(group, cx, cz, radius = 2.45, theme = "floral", registerWorld = false) {
+    // v41.1 — Gerçekçi Geniş Dairesel Meydan Kavşağı (Araçlar Tam Asfalt Şerit Üzerinde Kavisle Döner, Asla Kaldırıma Çıkmaz!)
+    const outerR = radius + 3.85; // ~6.30m dış asfalt yarıçapı (4.35m dairesel sürüş şeridi — sıfır taşma!)
+    const laneR = radius + 1.9;   // ~4.35m araç merkez yörüngesi
     if (registerWorld) {
-      WORLD_ROUNDABOUTS.push({ cx, cz, r: radius });
+      WORLD_ROUNDABOUTS.push({ cx, cz, r: radius, laneR, outerR });
     }
-    // Kompakt dairesel kavşak asfaltı (parsellere asla taşmaz!) + kırmızı-beyaz bordür + peyzaj adası
-    const apron = cyl(radius + 2.35, radius + 2.35, 0.12, 24, "#2b2f36", { rough: 0.9, shadow: false });
-    apron.position.set(cx, 0.015, cz);
-    const outerCurb = cyl(radius + 0.38, radius + 0.46, 0.26, 22, "#ef4444", { rough: 0.65, shadow: false });
-    outerCurb.position.set(cx, 0.12, cz);
-    const innerCurb = cyl(radius + 0.12, radius + 0.12, 0.3, 22, "#f8fafc", { rough: 0.55, shadow: false });
-    innerCurb.position.set(cx, 0.14, cz);
-    const lawn = cyl(radius - 0.18, radius - 0.18, 0.34, 20, "#15803d", { rough: 0.88, shadow: false });
-    lawn.position.set(cx, 0.18, cz);
-    group.add(apron, outerCurb, innerCurb, lawn);
+    // 1) Dış granit bordür + geniş dairesel koyu asfalt kavşak meydanı (ana bulvar asfaltıyla birebir uyumlu ton!)
+    const outerRim = cyl(outerR + 0.24, outerR + 0.3, 0.14, 32, "#64748b", { rough: 0.85, shadow: false });
+    outerRim.position.set(cx, 0.015, cz);
+    const apron = cyl(outerR, outerR, 0.16, 32, "#22262e", { rough: 0.9, shadow: false });
+    apron.position.set(cx, 0.03, cz);
+    // Dairesel kesik beyaz şerit kılavuzu (16 segment)
+    const dashM = getMat("#e2e8f0", { rough: 0.55, shadow: false });
+    for (let k = 0; k < 16; k++) {
+      const ang = (k / 16) * Math.PI * 2;
+      const dm = new THREE.Mesh(getBoxGeo(0.2, 0.03, 1.05), dashM);
+      dm.position.set(cx + Math.cos(ang) * laneR, 0.118, cz + Math.sin(ang) * laneR);
+      dm.rotation.y = -ang;
+      group.add(dm);
+    }
+    // 4 Giriş Yaklaşımında Beyaz Yol Ver / Dur Çizgisi
+    [
+      [cx - outerR - 0.55, cz + 1.85, 0.32, 3.2],
+      [cx + outerR + 0.55, cz - 1.85, 0.32, 3.2],
+      [cx - 1.35, cz - outerR - 0.55, 2.3, 0.32],
+      [cx + 1.35, cz + outerR + 0.55, 2.3, 0.32]
+    ].forEach(([gx, gz, gw, gd]) => {
+      const bar = new THREE.Mesh(getBoxGeo(gw, 0.03, gd), dashM);
+      bar.position.set(gx, 0.105, gz);
+      group.add(bar);
+    });
+    // 2) Gerçekçi Doğal Granit Ada Bordürü + Peyzaj Çimi (Oyuncak Kırmızı Silindir Kaldırıldı!)
+    const stoneRing = cyl(radius + 0.34, radius + 0.42, 0.24, 24, "#94a3b8", { rough: 0.78, shadow: false });
+    stoneRing.position.set(cx, 0.15, cz);
+    const innerCurb = cyl(radius + 0.1, radius + 0.14, 0.28, 24, "#cbd5e1", { rough: 0.65, shadow: false });
+    innerCurb.position.set(cx, 0.17, cz);
+    const lawn = cyl(radius - 0.12, radius - 0.12, 0.32, 22, "#1e6b3a", { rough: 0.9, shadow: false });
+    lawn.position.set(cx, 0.2, cz);
+    group.add(outerRim, apron, stoneRing, innerCurb, lawn);
 
     if (theme === "clock") {
       // Cumhuriyet Meydanı Taş Saat Kulesi!
@@ -1984,45 +2012,82 @@ window.Engine3D = (function () {
     }
   }
 
-  // Araçların dönel kavşak adalarına çarpmadan sağ şeritten yumuşak kavisle dönmesini sağlayan gerçek zamanlı trafik fiziği!
+  // v41.1 — Gerçekçi 4 Kollu Sinyalize Şehir Kavşağı (Temiz Asfalt Kutusu, Dur Çizgileri & Şerit Okları — Sıfır Kaldırım Kesilmesi!)
+  function createSignalizedIntersection3D(group, cx, cz, roadW = 7.8, aveW = 5.4, withSignals = true) {
+    const bw = aveW + 2.4;
+    const bd = roadW + 1.4;
+    const pad = new THREE.Mesh(getBoxGeo(bw, 0.17, bd), getMat("#22262e", { rough: 0.9, shadow: false }));
+    pad.position.set(cx, 0.005, cz);
+    pad.receiveShadow = true;
+    group.add(pad);
+
+    // 4 Yaklaşımda Beyaz Dur Çizgisi (Yaya Geçidinin Hemen Arkasında)
+    const whiteMat = getMat("#e5e7eb", { rough: 0.52, shadow: false });
+    const halfX = bw * 0.5;
+    const halfZ = bd * 0.5;
+    // Doğu-Batı dur çizgileri (sağ şerit yarım genişlik)
+    const stopW = new THREE.Mesh(getBoxGeo(0.32, 0.03, roadW * 0.44), whiteMat);
+    stopW.position.set(cx - halfX - 0.5, 0.095, cz + roadW * 0.24);
+    const stopE = new THREE.Mesh(getBoxGeo(0.32, 0.03, roadW * 0.44), whiteMat);
+    stopE.position.set(cx + halfX + 0.5, 0.095, cz - roadW * 0.24);
+    // Kuzey-Güney dur çizgileri
+    const stopN = new THREE.Mesh(getBoxGeo(aveW * 0.44, 0.03, 0.32), whiteMat);
+    stopN.position.set(cx - aveW * 0.24, 0.095, cz - halfZ - 0.5);
+    const stopS = new THREE.Mesh(getBoxGeo(aveW * 0.44, 0.03, 0.32), whiteMat);
+    stopS.position.set(cx + aveW * 0.24, 0.095, cz + halfZ + 0.5);
+    group.add(stopW, stopE, stopN, stopS);
+
+    // İnce Şerit Yön Okları (Doğu-Batı yaklaşımlarda)
+    [-1, 1].forEach((dir) => {
+      const ax = cx - dir * (halfX + 4.4);
+      const az = cz + dir * (roadW * 0.24);
+      const shaft = new THREE.Mesh(getBoxGeo(1.7, 0.03, 0.22), whiteMat);
+      shaft.position.set(ax, 0.095, az);
+      const head = new THREE.Mesh(getBoxGeo(0.55, 0.03, 0.65), whiteMat);
+      head.position.set(ax + dir * 0.85, 0.095, az);
+      group.add(shaft, head);
+    });
+
+    if (withSignals) {
+      createTrafficSignalPole3D(group, cx - halfX - 0.6, cz + halfZ + 0.6, Math.PI);
+      createTrafficSignalPole3D(group, cx + halfX + 0.6, cz - halfZ - 0.6, 0);
+    }
+  }
+
+  // v41.1 — Matematiksel Tam Teğetli Dönel Kavşak Sürüş Fiziği!
+  // Sıfır eksen atlaması, sıfır ters direksiyon, sıfır kaldırıma taşma: araç her yönde sağ şeritten pürüzsüz kavisle döner!
   function deflectVehicleAroundRoundabouts(v) {
+    const fx = Math.sin(v.angle);
+    const fz = -Math.cos(v.angle);
+    // Türkiye sağdan akan trafikte her yön için sağ el dik vektörü: R = (-fz, +fx)
+    const rx = -fz;
+    const rz = fx;
     for (let ri = 0; ri < WORLD_ROUNDABOUTS.length; ri++) {
       const rb = WORLD_ROUNDABOUTS[ri];
+      const laneR = rb.laneR || (rb.r + 1.9);
+      const infLen = laneR + 5.4;
       const dx = v.wx - rb.cx;
       const dz = v.wz - rb.cz;
-      const minClear = rb.r + 2.55;
-      const infR = minClear + 3.8;
-      if (Math.abs(dx) > infR || Math.abs(dz) > infR) continue;
+      if (Math.abs(dx) > infLen + 2 || Math.abs(dz) > infLen + 2) continue;
 
-      const sinA = Math.sin(v.angle);
-      const cosA = Math.cos(v.angle);
-      if (Math.abs(sinA) >= Math.abs(cosA)) {
-        // Doğu-Batı yönünde ilerleyen araç
-        const u = 0.5 * (1 + Math.cos((Math.PI * dx) / infR));
-        const duDx = -0.5 * (Math.PI / infR) * Math.sin((Math.PI * dx) / infR);
-        if (sinA >= 0) {
-          const push = Math.max(0, rb.cz + minClear - v.wz);
-          v.wz += push * u;
-          v.angle -= Math.atan(push * duDx) * 0.75;
-        } else {
-          const push = Math.max(0, v.wz - (rb.cz - minClear));
-          v.wz -= push * u;
-          v.angle -= Math.atan(push * duDx) * 0.75;
-        }
-      } else {
-        // Kuzey-Güney yönünde ilerleyen araç
-        const u = 0.5 * (1 + Math.cos((Math.PI * dz) / infR));
-        const duDz = -0.5 * (Math.PI / infR) * Math.sin((Math.PI * dz) / infR);
-        if (cosA >= 0) {
-          const push = Math.max(0, v.wx - (rb.cx - minClear));
-          v.wx -= push * u;
-          v.angle += Math.atan(push * duDz) * 0.75;
-        } else {
-          const push = Math.max(0, rb.cx + minClear - v.wx);
-          v.wx += push * u;
-          v.angle += Math.atan(push * duDz) * 0.75;
-        }
-      }
+      const s = dx * fx + dz * fz; // Yörünge boyunca mesafe (- yaklaşım, 0 hiza, + çıkış)
+      const t = dx * rx + dz * rz; // Merkezden sağa olan yanal uzaklık
+      if (Math.abs(s) >= infLen) continue;
+      if (t < -laneR * 0.85 || t >= laneR) continue;
+
+      const need = laneR - t;
+      const q = (Math.PI * s) / infLen;
+      const u = 0.5 * (1 + Math.cos(q));
+      const duDs = -0.5 * (Math.PI / infLen) * Math.sin(q);
+
+      v.wx += rx * need * u;
+      v.wz += rz * need * u;
+
+      // Gerçek yol teğeti: dP/ds = F + (need * duDs) * R -> tam doğru burun yönü!
+      const tx = fx + rx * (need * duDs);
+      const tz = fz + rz * (need * duDs);
+      v.angle = Math.atan2(tx, -tz);
+      break;
     }
   }
 
@@ -2755,30 +2820,39 @@ window.Engine3D = (function () {
       createPedestrianRiverBridge3D(group, riverX, 78.0, 24.0);
     });
 
-    // 2) 🛣️ GERÇEK 4 KOLLU KAVŞAKLARDA 14 ANITLI DÖNEL KAVŞAK (Araçlar Etrafından Kavisle Döner!)
-    createRoundabout3D(group, -28, 9, 2.95, "clock", true);      // Cumhuriyet Saat Kulesi Kavşağı
-    createRoundabout3D(group, 28, 9, 2.95, "hazelnut", true);    // Altın Fındık Heykeli Kavşağı
-    createRoundabout3D(group, -140, 9, 2.75, "gold", true);      // Batı İstasyon & AVM Kavşağı
-    createRoundabout3D(group, 140, 9, 2.75, "anchor", true);     // Doğu Çarşı & Deniz Çapası Kavşağı
-    createRoundabout3D(group, -84, -63, 2.75, "fountain", true); // Merkez İlçe Belediyesi Kavşağı
-    createRoundabout3D(group, 84, -63, 2.75, "fountain", true);  // Büyükşehir Sarayı Kavşağı
-    createRoundabout3D(group, -196, -63, 2.75, "gold", true);    // Otogar & Batı Vadi Kavşağı
-    createRoundabout3D(group, 196, -63, 2.75, "sea", true);      // Merkez Camii & Doğu Vadi Kavşağı
-    createRoundabout3D(group, -84, 73.5, 2.35, "sea", true);     // Batı Kordonboyu Sahil Kavşağı
-    createRoundabout3D(group, 84, 73.5, 2.35, "anchor", true);   // Doğu Kordonboyu Sahil Kavşağı
-    createRoundabout3D(group, -196, -172, 2.65, "gold", true);   // Batı Orta Vadi Kavşağı
-    createRoundabout3D(group, 196, -172, 2.65, "gold", true);    // Doğu Orta Vadi Kavşağı
-    createRoundabout3D(group, -196, -238, 2.65, "sea", true);    // Fındık & Yenişehir Kavşağı
-    createRoundabout3D(group, 196, -238, 2.65, "sea", true);     // Sanayi & Yenişehir Kavşağı
+    // 2) 🛣️ v41.1 — 4 BÜYÜK MEYDAN DÖNEL KAVŞAĞI + 16 GERÇEK SİNYALİZE 4 KOLLU ŞEHİR KAVŞAĞI!
+    // Geniş meydanlarda 4 anıtlı dönel kavşak (ışıkla çakışmaz, geniş dairesel asfalt şeritli):
+    createRoundabout3D(group, -28, 9, 2.45, "clock", true);      // Cumhuriyet Saat Kulesi Meydanı
+    createRoundabout3D(group, 28, 9, 2.45, "hazelnut", true);    // Altın Fındık Meydanı
+    createRoundabout3D(group, -84, -63, 2.45, "fountain", true); // Merkez İlçe Belediyesi Meydanı
+    createRoundabout3D(group, 84, -63, 2.45, "fountain", true);  // Büyükşehir Sarayı Meydanı
 
-    // Ana kavşak yaklaşımlarına standart beyaz yaya geçitleri (Kavşak göbeklerine asla binmez!)
+    // Diğer tüm ana kesişimlerde gerçekçi sinyalize 4 kollu şehir kavşakları (dur çizgili, yön oklu, ışıklı!):
+    [
+      [-196, 9, 7.8, 5.4, true],  [-140, 9, 7.8, 5.4, true],
+      [-84, 9, 7.8, 5.4, true],   [84, 9, 7.8, 5.4, true],
+      [140, 9, 7.8, 5.4, true],   [196, 9, 7.8, 5.4, true],
+      [-196, -63, 7.8, 5.4, true],[-140, -63, 7.8, 5.4, true],
+      [-28, -63, 7.8, 5.4, true], [28, -63, 7.8, 5.4, true],
+      [140, -63, 7.8, 5.4, true], [196, -63, 7.8, 5.4, true],
+      [-140, 73.5, 5.4, 5.4, true],[-84, 73.5, 5.4, 5.4, false],
+      [-28, 73.5, 5.4, 5.4, true], [84, 73.5, 5.4, 5.4, false],
+      [-196, -172, 6.4, 6.2, false],[196, -172, 6.4, 6.2, false],
+      [-196, -238, 6.4, 6.2, false],[196, -238, 6.4, 6.2, false]
+    ].forEach(([ix, iz, rw, aw, sig]) => {
+      createSignalizedIntersection3D(group, ix, iz, rw, aw, sig);
+    });
+
+    // Ana kavşak yaklaşımlarına standart beyaz yaya geçitleri (Kavşak göbeklerinin tam dışında!)
     [-196, -140, -84, -28, 28, 84, 140, 196].forEach((ax) => {
-      createZebraCrosswalk3D(group, ax - 7.4, 9, true, 5.6);
-      createZebraCrosswalk3D(group, ax + 7.4, 9, true, 5.6);
-      createZebraCrosswalk3D(group, ax, 2.2, false, 4.2);
-      createZebraCrosswalk3D(group, ax, 15.8, false, 4.2);
-      createZebraCrosswalk3D(group, ax, -56.2, false, 4.2);
-      createZebraCrosswalk3D(group, ax, 67.6, false, 4.2);
+      const isMainRB = ax === -28 || ax === 28;
+      const offX = isMainRB ? 8.3 : 6.4;
+      createZebraCrosswalk3D(group, ax - offX, 9, true, 5.6);
+      createZebraCrosswalk3D(group, ax + offX, 9, true, 5.6);
+      createZebraCrosswalk3D(group, ax, isMainRB ? 1.2 : 2.6, false, 4.2);
+      createZebraCrosswalk3D(group, ax, isMainRB ? 16.8 : 15.4, false, 4.2);
+      createZebraCrosswalk3D(group, ax, (ax === -84 || ax === 84) ? -55.2 : -56.6, false, 4.2);
+      createZebraCrosswalk3D(group, ax, 68.0, false, 4.2);
     });
     // Liman gümrük girişine yaya geçidi
     createZebraCrosswalk3D(group, -9.5, 73.5, true, 4.4);
@@ -2788,8 +2862,8 @@ window.Engine3D = (function () {
     const swMat = getMat("#cbd5e1", { rough: 0.78, shadow: false });
     [-168, -112, -56, 0, 56, 112, 168].forEach((bx) => {
       [
-        [46, 0.15, 1.3, bx, 0.04, 4.55],
-        [46, 0.15, 1.5, bx, 0.04, 69.8]
+        [45, 0.15, 1.3, bx, 0.04, 4.55],
+        [45, 0.15, 1.5, bx, 0.04, 69.8]
       ].forEach(([w, h, d, sx, sy, sz]) => {
         const sw = new THREE.Mesh(getBoxGeo(w, h, d), swMat);
         sw.position.set(sx, sy, sz);
@@ -2797,23 +2871,8 @@ window.Engine3D = (function () {
       });
     });
 
-    // 3) 🚦 24 CANLI TRAFİK IŞIĞI, ORTA REFÜJ ADALI LAMBALAR, 10 OTOBÜS DURAĞI, 2 YAYA ÜST GEÇİDİ & 8 YEŞİL TABELA!
-    [
-      [-196, 13.5, Math.PI], [196, 4.5, 0],
-      [-140, 13.5, Math.PI], [140, 4.5, 0],
-      [-84, 13.5, Math.PI],  [-84, 4.5, 0],
-      [84, 13.5, Math.PI],   [84, 4.5, 0],
-      [-28, 13.5, Math.PI],  [28, 4.5, 0],
-      [-196, -58.5, Math.PI], [196, -67.5, 0],
-      [-140, -58.5, Math.PI], [-140, -67.5, 0],
-      [140, -58.5, Math.PI],  [140, -67.5, 0],
-      [-84, -58.5, Math.PI],  [84, -67.5, 0],
-      [-28, -58.5, Math.PI],  [28, -67.5, 0],
-      [-140, 76.6, Math.PI],  [140, 70.4, 0],
-      [-28, 76.6, Math.PI],   [28, 70.4, 0]
-    ].forEach(([lx, lz, ry]) => {
-      createTrafficSignalPole3D(group, lx, lz, ry);
-    });
+    // 3) 🛣️ ORTA REFÜJ ADALI LAMBALAR, 10 OTOBÜS DURAĞI, 2 YAYA ÜST GEÇİDİ & 8 YEŞİL TABELA!
+    // (Trafik ışıkları artık yalnızca sinyalize 4 kollu kavşaklarda — dönel kavşaklarla çakışmaz!)
 
     // Kavşaklar arasındaki düz bulvar ortalarında gerçek bordürlü orta refüj adası + çift kollu sokak lambaları!
     [-168, -112, -56, 0, 56, 112, 168].forEach((mx) => {
@@ -3029,6 +3088,11 @@ window.Engine3D = (function () {
     const pushDash = (px, py, pz, sx, sz) => {
       roadDashSpecs.push(px, py, pz, sx, sz);
     };
+    // Kavşak aralıkları: bordürler ve sarı kenar çizgileri asla kavşak içinden geçmez!
+    const curbSegs = [
+      [-262, -203], [-189, -147], [-133, -91], [-77, -36], [-20, 20],
+      [36, 77], [91, 133], [147, 189], [203, 262]
+    ];
     [-63, 9].forEach((rz) => {
       const rSpan = rz === 9 ? 538 : 528; // Her iki ırmak köprüsünü (±244) kesintisiz geçer!
       const road = new THREE.Mesh(getBoxGeo(rSpan, 0.18, 7.8), mainRoadMat);
@@ -3036,21 +3100,24 @@ window.Engine3D = (function () {
       road.receiveShadow = true;
       group.add(road);
 
-      const curbN = new THREE.Mesh(getBoxGeo(rSpan, 0.22, 0.32), curbMat);
-      curbN.position.set(0, 0.04, rz - 4.05);
-      const curbS = new THREE.Mesh(getBoxGeo(rSpan, 0.22, 0.32), curbMat);
-      curbS.position.set(0, 0.04, rz + 4.05);
-      group.add(curbN, curbS);
+      curbSegs.forEach(([x1, x2]) => {
+        const segLen = x2 - x1;
+        const cx = (x1 + x2) * 0.5;
+        const curbN = new THREE.Mesh(getBoxGeo(segLen, 0.22, 0.32), curbMat);
+        curbN.position.set(cx, 0.04, rz - 4.05);
+        const curbS = new THREE.Mesh(getBoxGeo(segLen, 0.22, 0.32), curbMat);
+        curbS.position.set(cx, 0.04, rz + 4.05);
+        const e1 = box(segLen, 0.04, 0.14, "#eab308", { shadow: false });
+        e1.position.set(cx, 0.08, rz - 3.5);
+        const e2 = box(segLen, 0.04, 0.14, "#eab308", { shadow: false });
+        e2.position.set(cx, 0.08, rz + 3.5);
+        group.add(curbN, curbS, e1, e2);
+      });
 
       for (let dx = -228; dx <= 228; dx += 6.0) {
-        if ([-196, -140, -84, -28, 28, 84, 140, 196].some((ax) => Math.abs(dx - ax) < 8.8)) continue;
+        if ([-196, -140, -84, -28, 28, 84, 140, 196].some((ax) => Math.abs(dx - ax) < 9.5)) continue;
         pushDash(dx, 0.08, rz, 2.8, 0.24);
       }
-      const e1 = box(rSpan, 0.04, 0.16, "#facc15", { shadow: false });
-      e1.position.set(0, 0.08, rz - 3.5);
-      const e2 = box(rSpan, 0.04, 0.16, "#facc15", { shadow: false });
-      e2.position.set(0, 0.08, rz + 3.5);
-      group.add(e1, e2);
 
       if (rz === -63) {
         [-154, -24, 24, 154].forEach((rx) => {
@@ -7677,7 +7744,7 @@ window.Engine3D = (function () {
           vehList.push({
             wx: cwx,
             wz: cwz,
-            angle: pc.axis === "x" ? (pc.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (pc.dir > 0 ? 0 : Math.PI),
+            angle: pc.axis === "x" ? (pc.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (pc.dir > 0 ? Math.PI : 0),
             color: pc.color,
             shape: pc.shape
           });

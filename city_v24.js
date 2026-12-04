@@ -232,16 +232,29 @@ window.CityV24 = (function () {
   // 🚕 3D ŞEHİR TAKSİ & DOLMUŞ FİLOSU HAREKET MOTORU
   // =========================================================================
   function pickRandomTaxiWaypoint(curWx, curWz) {
-    const roadZChoices = [-61.2, 10.8, 73.5];
-    const aveXChoices = [-140, -84, -28, 28, 84, 140];
-    // Kavşak mantığıyla doğal şehir içi rota üret
-    const targetAve = aveXChoices[Math.floor(Math.random() * aveXChoices.length)];
-    const targetRoadZ = roadZChoices[Math.floor(Math.random() * roadZChoices.length)];
+    const roadCenters = [-63, 9, 73.5];
+    const aveCenters = [-140, -84, -28, 28, 84, 140];
+    // Mevcut bulvar merkezini bul, her iki yönde sağ şeritten (Türkiye trafiği!) temiz kavşak dönüşü üret
+    let curCenterZ = 9;
+    let bestD = Infinity;
+    for (let i = 0; i < roadCenters.length; i++) {
+      const d = Math.abs(curWz - roadCenters[i]);
+      if (d < bestD) { bestD = d; curCenterZ = roadCenters[i]; }
+    }
+    const targetAveC = aveCenters[Math.floor(Math.random() * aveCenters.length)];
+    const targetRoadC = roadCenters[Math.floor(Math.random() * roadCenters.length)];
     const finalX = -125 + Math.random() * 250;
+
+    const leg1LaneOff = curCenterZ === 73.5 ? 1.3 : 1.85;
+    const leg1Z = curCenterZ + (targetAveC >= curWx ? leg1LaneOff : -leg1LaneOff);
+    const leg2X = targetAveC + (targetRoadC >= curCenterZ ? -1.25 : 1.25);
+    const leg3LaneOff = targetRoadC === 73.5 ? 1.3 : 1.85;
+    const leg3Z = targetRoadC + (finalX >= targetAveC ? leg3LaneOff : -leg3LaneOff);
+
     return [
-      { wx: targetAve, wz: curWz },
-      { wx: targetAve, wz: targetRoadZ },
-      { wx: finalX, wz: targetRoadZ }
+      { wx: leg2X, wz: leg1Z },
+      { wx: leg2X, wz: leg3Z },
+      { wx: finalX, wz: leg3Z }
     ];
   }
 
@@ -350,7 +363,17 @@ window.CityV24 = (function () {
         const dz = wp.wz - tx.wz;
         const dist = Math.hypot(dx, dz);
         const spd = (tx.isDolmus ? 22 : 27) * moraleMult;
-        if (dist > 0.2) tx.angle = Math.atan2(dx, dz);
+        if (dist > 0.2) {
+          const targetAng = Math.atan2(dx, dz);
+          if (typeof tx.angle !== "number") {
+            tx.angle = targetAng;
+          } else {
+            let diff = targetAng - tx.angle;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            tx.angle += diff * Math.min(1, dt * 8.5);
+          }
+        }
         if (dist <= spd * dt) {
           tx.wx = wp.wx;
           tx.wz = wp.wz;
