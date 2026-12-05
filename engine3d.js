@@ -1191,20 +1191,22 @@ window.Engine3D = (function () {
       });
     }
 
-    // Yalnızca Dış Çevre & İlçeler Arası Otoyollarda Akan 14 Bölgesel Araç (Ana 2 Bulvarı Asla Tıkamaz!)
+    // Yalnızca Dış Çevre, Irmak Boyu & İlçeler Arası Otoyollarda Akan 18 Bölgesel Araç (Ana 2 Bulvarı Asla Tıkamaz!)
     provinceCars.length = 0;
     const pCorridors = [
-      { axis: "x", fixed: 73.5, min: -315, max: 315 },
-      { axis: "x", fixed: -172, min: -252, max: 252 },
-      { axis: "x", fixed: -312, min: -252, max: 252 },
+      { axis: "x", fixed: 73.5, min: -375, max: 375 },
+      { axis: "x", fixed: -172, min: -375, max: 375 },
+      { axis: "x", fixed: -312, min: -375, max: 375 },
       { axis: "z", fixed: -196, min: -372, max: 66 },
-      { axis: "z", fixed: 196,  min: -372, max: 66 }
+      { axis: "z", fixed: 196,  min: -372, max: 66 },
+      { axis: "z", fixed: -262, min: -372, max: 68 },
+      { axis: "z", fixed: 262,  min: -372, max: 68 }
     ];
     const provShapes = [
       "coach", "truck", "container_truck", "fridge_truck", "flatbed", "mixer",
       "dump_truck", "airport_bus", "staff_bus", "vip_van", "camper", "pickup_4x4", "suv", "lux_suv"
     ];
-    for (let pi = 0; pi < 14; pi++) {
+    for (let pi = 0; pi < 18; pi++) {
       const cor = pCorridors[pi % pCorridors.length];
       const dir = pi % 2 === 0 ? 1 : -1;
       const laneOff = cor.fixed === 73.5 ? 1.35 : 1.75;
@@ -2466,8 +2468,8 @@ window.Engine3D = (function () {
     group.add(g);
   }
 
-  // v43.1 — BÜTÜN ŞEHİR CADDE, SOKAK, SAHİL KORDONU & MAHALLE LAMBA AĞI (Sadece 4 InstancedMesh Draw Call, 0 PointLight!)
-  function buildCityStreetLampNetwork3D(group) {
+  // v43.1 + v43.3 — BÜTÜN ŞEHİR CADDE, SOKAK, SAHİL KORDONU & MAHALLE LAMBA AĞI (Sadece 4 InstancedMesh Draw Call, 0 PointLight!)
+  function buildCityStreetLampNetwork3D(group, extraSpecs = []) {
     if (!THREE || typeof THREE.InstancedMesh !== "function") return;
     ensureStreetLampSharedMats();
     const specs = []; // [wx, wz, rotY] -> kol +X yönüne uzanır, rotY ile yola doğru bakar!
@@ -2532,6 +2534,9 @@ window.Engine3D = (function () {
       addLamp(-265.2, vz, 0);
       addLamp(265.2, vz, Math.PI);
     });
+    for (let ei = 0; ei < extraSpecs.length; ei++) {
+      specs.push(extraSpecs[ei]);
+    }
 
     const count = specs.length;
     if (!count) return;
@@ -2582,6 +2587,500 @@ window.Engine3D = (function () {
     bulbInst.instanceMatrix.needsUpdate = true;
     cityLampPoolInst.instanceMatrix.needsUpdate = true;
     group.add(poleInst, armInst, bulbInst, cityLampPoolInst);
+  }
+
+  // v43.3 — TÜM HARİTADAKİ BOŞ YEŞİL ALANLARI DOLDURAN TAM BAĞLANTILI MAHALLE SOKAKLARI, EVLER, APARTMANLAR & PARKLAR!
+  // (80+ Mahalle Sokağı, Kaldırımlar, ~400 Bahçeli Ev & Balkonlu Apartman, ~1.600 Sıcak Gece Penceresi, Parklar & Ağaçlar
+  //  -> Tamamı InstancedMesh ile birleştirildiği için yalnızca ~10 Draw Call harcar, 60 FPS akıcılığı korur!)
+  function buildProvinceNeighborhoods3D(group, aveRoadMat, pushDash, extraLampSpecs) {
+    if (!THREE || typeof THREE.InstancedMesh !== "function") return;
+    ensureStreetLampSharedMats();
+
+    const nbStreets = [];   // [cx, cz, w, d]
+    const nbWalks = [];     // [cx, cz, w, d]
+    const nbPlinths = [];   // [cx, cy, cz, sx, sy, sz]
+    const nbBodies = [];    // [cx, cy, cz, sx, sy, sz, hex]
+    const nbBalconies = []; // [cx, cy, cz, sx, sy, sz]
+    const nbRoofs = [];     // [cx, cy, cz, r, h, hex]
+    const nbWins = [];      // [cx, cy, cz, sx, sy, sz]
+    const nbTrunks = [];    // [cx, cy, cz, s]
+    const nbCrowns = [];    // [cx, cy, cz, sx, sy, sz, hex]
+    const nbParks = [];     // [cx, cz, w, d]
+
+    const addNbStreet = (cx, cz, w, d, isX, withSidewalk = true, withLamps = true) => {
+      nbStreets.push([cx, cz, w, d]);
+      const len = isX ? w : d;
+      for (let t = -len / 2 + 5.0; t <= len / 2 - 5.0; t += 8.2) {
+        const px = isX ? cx + t : cx;
+        const pz = isX ? cz : cz + t;
+        if (Math.abs(Math.abs(px) - 244) < 12) continue;
+        pushDash(px, 0.056, pz, isX ? 2.4 : 0.19, isX ? 0.19 : 2.4);
+      }
+      if (withSidewalk) {
+        if (isX) {
+          nbWalks.push([cx, cz - d / 2 - 0.58, Math.max(4, w - 3.6), 0.95]);
+          nbWalks.push([cx, cz + d / 2 + 0.58, Math.max(4, w - 3.6), 0.95]);
+        } else {
+          nbWalks.push([cx - w / 2 - 0.58, cz, 0.95, Math.max(4, d - 3.6)]);
+          nbWalks.push([cx + w / 2 + 0.58, cz, 0.95, Math.max(4, d - 3.6)]);
+        }
+      }
+      if (withLamps && len >= 22) {
+        const step = 28;
+        let li = 0;
+        for (let t = -len / 2 + 9; t <= len / 2 - 9; t += step, li++) {
+          const side = li % 2 === 0 ? -1 : 1;
+          if (isX) {
+            extraLampSpecs.push([cx + t, cz + side * (d / 2 + 0.65), side < 0 ? -Math.PI / 2 : Math.PI / 2]);
+          } else {
+            extraLampSpecs.push([cx + side * (w / 2 + 0.65), cz + t, side < 0 ? 0 : Math.PI]);
+          }
+        }
+      }
+    };
+
+    // 1) İÇ VADİ BÖLGESİ A1 (z = -172 .. -238, Batı -196..-63 & Doğu +63..+196)
+    [-1, 1].forEach((s) => {
+      addNbStreet(s * 84, -205, 4.6, 66, false);
+      addNbStreet(s * 168, -205, 4.6, 66, false);
+      addNbStreet(s * 129.5, -223, 133, 4.4, true); // cz=-205 yamaç terasının tam önünden geçer!
+      addNbStreet(s * 81.5, -187.5, 37, 4.4, true);
+      addNbStreet(s * 167, -187.5, 58, 4.4, true);
+    });
+
+    // 2) İÇ VADİ BÖLGESİ A2 (z = -238 .. -312, Batı -196..-63 & Doğu +63..+196 — Büyük Orta Vadi Mahalleleri!)
+    [-1, 1].forEach((s) => {
+      addNbStreet(s * 84, -275, 4.6, 74, false);
+      addNbStreet(s * 126, -275, 4.6, 74, false);
+      addNbStreet(s * 166, -275, 4.6, 74, false);
+      addNbStreet(s * 129.5, -257, 133, 4.5, true);
+      addNbStreet(s * 129.5, -293, 133, 4.5, true);
+    });
+
+    // 3) İÇ VADİ BÖLGESİ A3 (z = -312 .. -376, Batı -196..-63 & Doğu +63..+196 — Kuzey Yayla Eteği Mahalleleri!)
+    [-1, 1].forEach((s) => {
+      addNbStreet(s * 86, -344, 4.6, 64, false);
+      addNbStreet(s * 168, -344, 4.6, 64, false);
+      addNbStreet(s * 129.5, -328, 133, 4.4, true);
+      addNbStreet(s * 129.5, -360, 133, 4.4, true);
+    });
+
+    // 4) YAMAÇ PANORAMİK MAHALLELERİ (z = -126 .. -172: Tüm yamaç evi kümelerini otoyollara bağlar!)
+    addNbStreet(-119, -132.5, 96, 4.4, true);
+    addNbStreet(74, -132.5, 188, 4.4, true);
+    addNbStreet(-165, -159.5, 62, 4.4, true);
+    addNbStreet(0, -159.5, 192, 4.4, true);
+    addNbStreet(165, -159.5, 62, 4.4, true);
+    addNbStreet(-161.5, -140.2, 4.8, 63.5, false);
+    addNbStreet(162.5, -140.2, 4.8, 63.5, false);
+    [-82, -18, 24, 82].forEach((nx) => {
+      addNbStreet(nx, -152.2, 4.4, 39.5, false);
+    });
+
+    // 5) IRMAKBOYU MAHALLELERİ (x = ±196 .. ±236, Melet & Elekçi Irmakları kıyısı boyunca!)
+    [-1, 1].forEach((s) => {
+      addNbStreet(s * 224.5, -142, 4.4, 60, false);
+      addNbStreet(s * 224.5, -205, 4.4, 66, false);
+      addNbStreet(s * 224.5, -275, 4.4, 74, false);
+      addNbStreet(s * 224.5, -344, 4.4, 64, false);
+      [-205, -255, -297, -344].forEach((cz) => {
+        addNbStreet(s * 210.2, cz, 28.5, 4.2, true, false, false);
+      });
+    });
+    // 1. İlçe Batı Ara Bölge Sokakları (Otogar ile Emniyet arasındaki boş koridor)
+    addNbStreet(-222, 0, 4.4, 28, false);
+    addNbStreet(-209, -12, 26, 4.2, true, false, false);
+
+    // 6) DIŞ İLÇELER ARASI MAHALLELER (x = -390 .. -262 & x = +262 .. +390: 10 Komşu İlçenin Arasındaki Boş Vadiler!)
+    [-1, 1].forEach((s) => {
+      // 6A: Sahil/Tersane/Plaj kuzeyi ile z=-63 Bulvarı arası (z = -35 .. -63)
+      addNbStreet(s * 325, -47, 126, 4.5, true);
+      [292, 358, 388].forEach((ox) => addNbStreet(s * ox, -49, 4.4, 28, false));
+
+      // 6B: Enerji/Ticaret kuzeyi ile Fındık/Sanayi güneyi arası (z = -172 .. -198)
+      addNbStreet(s * 325, -190, 126, 4.5, true);
+      [292, 360, 388].forEach((ox) => addNbStreet(s * ox, -185, 4.4, 26, false));
+
+      // 6C: Fındık/Sanayi kuzeyi ile Kampüs/Yayla güneyi arası (z = -296 .. -335)
+      addNbStreet(s * 325, -328, 126, 4.5, true);
+      [292, 360, 388].forEach((ox) => addNbStreet(s * ox, -315, 4.4, 38, false));
+    });
+
+    // 7) MERKEZ TERMAL ETEĞİ & KUZEY DAĞ ETEĞİ KÖYLERİ (z = -326 & z = -394)
+    addNbStreet(0, -326, 116, 4.4, true);
+    addNbStreet(-42, -324, 4.4, 24, false);
+    addNbStreet(42, -324, 4.4, 24, false);
+    [-1, 1].forEach((s) => {
+      addNbStreet(s * 134, -394, 124, 4.4, true);
+      [86, 142, 196].forEach((ox) => addNbStreet(s * ox, -385, 4.4, 18, false));
+    });
+
+    // =====================================================================
+    // GEOMETRİK ÇAKIŞMA KALKANI: Hiçbir ev/ağaç yola, tünele, ırmağa veya arsaya değmez!
+    // =====================================================================
+    const distCenters = [
+      [332, -376], [-332, 22], [332, -238], [-332, -238], [0, -376],
+      [-332, -376], [332, 22], [-332, -112], [332, -112], [0, -238]
+    ];
+    const tunnelBoxes = [
+      [-196, -142, 25, 13], [196, -142, 25, 13],
+      [-196, -278, 25, 13], [196, -278, 25, 13],
+      [-118, -172, 13, 25], [118, -172, 13, 25]
+    ];
+    const hillBoxes = [
+      [-222, -146, 15, 10], [-156, -146, 24, 11], [-98, -146, 23, 11], [0, -146, 23, 10],
+      [48, -146, 20, 10], [98, -146, 23, 11], [156, -146, 24, 11], [222, -146, 15, 10],
+      [-128, -205, 30, 11], [128, -205, 30, 11], [-128, -344, 28, 11], [128, -344, 28, 11],
+      [-46, -136, 22, 18] // Boztepe Zirvesi
+    ];
+    const mainRoadZ = [73.5, 9, -63, -94, -108.5, -112, -172, -238, -312, -376];
+    const mainRoadX = [-332, -262, -196, -161.5, -140, -84, -28, 0, 28, 84, 140, 162.5, 196, 262, 332];
+
+    const isSafeForHome = (wx, wz, pad = 4.5) => {
+      if (wz > 69.5 || wz < -412 || Math.abs(wx) > 398) return false;
+      // Irmaklar
+      if (Math.abs(Math.abs(wx) - 244) < 12.2 + pad * 0.6) return false;
+      // 1. Merkez İlçe ana blok içi (parseller + Bahçelievler/Çamlık/Sağlık/Kampüs/Yan Tesisler)
+      if (wz > -126 && wz < 72 && Math.abs(wx) < 200) return false;
+      if (wz > -115 && wz < 70 && Math.abs(wx) >= 200 && Math.abs(wx) < 235) {
+        // Yalnızca Batı z=-16..+15 boş şeridine izin ver; Cami/Çarşı/Otogar/Emniyet/İtfaiye/Akaryakıt korunsun
+        if (!(wx < -200 && wz > -20 && wz < 16)) return false;
+      }
+      // 10 Komşu İlçe Tabanları + Kuzey Belediye Meydanları & Yamaç Terasları
+      for (let i = 0; i < distCenters.length; i++) {
+        const [dx, dz] = distCenters[i];
+        if (Math.abs(wx - dx) < 65.5 + pad && wz > dz - 55 - pad && wz < dz + 37.5 + pad) return false;
+      }
+      // 6 Karadeniz Dağ Tüneli
+      for (let i = 0; i < tunnelBoxes.length; i++) {
+        const [tx, tz, hw, hd] = tunnelBoxes[i];
+        if (Math.abs(wx - tx) < hw + pad && Math.abs(wz - tz) < hd + pad) return false;
+      }
+      // Mevcut Yamaç Ev Terasları & Boztepe
+      for (let i = 0; i < hillBoxes.length; i++) {
+        const [hx, hz, hw, hd] = hillBoxes[i];
+        if (Math.abs(wx - hx) < hw + pad && Math.abs(wz - hz) < hd + pad) return false;
+      }
+      // Ana Yatay Bulvar ve Otoyollar
+      for (let i = 0; i < mainRoadZ.length; i++) {
+        const rz = mainRoadZ[i];
+        if ((rz === -94 || rz === -108.5) && (Math.abs(wx) < 118 || Math.abs(wx) > 200)) continue;
+        if (rz === -112 && Math.abs(wx) < 192) continue;
+        if (rz === -238 && Math.abs(wx) > 62 && Math.abs(wx) < 64) continue;
+        if (Math.abs(wz - rz) < 4.4 + pad) return false;
+      }
+      // Ana Dikey Caddeler ve Ekspres Yollar
+      for (let i = 0; i < mainRoadX.length; i++) {
+        const rx = mainRoadX[i];
+        if ((Math.abs(rx) === 140 || Math.abs(rx) === 84 || Math.abs(rx) === 28) && wz < -66) continue;
+        if (rx === 0 && wz > -170 && wz < -122) continue;
+        if (rx === 0 && wz > -310 && wz < -240) continue;
+        if (Math.abs(rx) === 332 && ((wz < -78 && wz > -170) || (wz < -204 && wz > -310) || wz < -342)) continue;
+        if (Math.abs(wx - rx) < 3.8 + pad) return false;
+      }
+      // Yeni Mahalle Sokakları
+      for (let i = 0; i < nbStreets.length; i++) {
+        const [sx, sz, sw, sd] = nbStreets[i];
+        if (Math.abs(wx - sx) < sw * 0.5 + pad && Math.abs(wz - sz) < sd * 0.5 + pad) return false;
+      }
+      return true;
+    };
+
+    const placedLots = [];
+    const wallPalette = [0xfef3c7, 0xf8fafc, 0xffedd5, 0xe0f2fe, 0xfde68a, 0xdcfce7, 0xfee2e2, 0xe2e8f0];
+    const roofPalette = [0x9a3412, 0xb45309, 0x7c2d12, 0x334155, 0x991b1b];
+    const crownPalette = [0x166534, 0x15803d, 0x16a34a, 0x22c55e];
+
+    const addHomeOrParkAt = (wx, wz, rotY, seed, preferTall = false) => {
+      if (!isSafeForHome(wx, wz, 3.6)) return false;
+      for (let i = 0; i < placedLots.length; i++) {
+        if (Math.abs(wx - placedLots[i][0]) < 8.8 && Math.abs(wz - placedLots[i][1]) < 8.8) return false;
+      }
+      placedLots.push([wx, wz]);
+
+      // Her 9 parselde 1 şık Mahalle Çocuk Parkı / Yeşil Halı Saha & Kameriye!
+      if (seed % 9 === 4) {
+        nbParks.push([wx, wz, 7.6, 6.4]);
+        nbRoofs.push([wx, 2.35, wz, 1.55, 0.95, 0xdc2626]);
+        nbPlinths.push([wx, 1.05, wz, 1.8, 1.7, 1.8]);
+        [[-2.6, -2.0], [2.6, 2.0]].forEach(([ox, oz], ti) => {
+          nbTrunks.push([wx + ox, 0.9, wz + oz, 1]);
+          nbCrowns.push([wx + ox, 2.5, wz + oz, 1.35, 2.4, 1.35, crownPalette[(seed + ti) % crownPalette.length]]);
+        });
+        return true;
+      }
+
+      const floors = preferTall
+        ? (seed % 3 === 0 ? 4 : seed % 2 === 0 ? 3 : 2)
+        : (seed % 5 === 0 ? 4 : seed % 3 === 0 ? 3 : seed % 2 === 0 ? 2 : 1);
+      const isAlongZ = Math.abs(Math.sin(rotY)) > 0.7;
+      const bw = floors >= 3 ? 6.4 : 5.0;
+      const bd = floors >= 3 ? 5.4 : 4.4;
+      const sx = isAlongZ ? bd : bw;
+      const sz = isAlongZ ? bw : bd;
+      const bh = floors * 2.05;
+
+      nbPlinths.push([wx, 0.19, wz, sx + 0.48, 0.38, sz + 0.48]);
+      nbBodies.push([wx, 0.38 + bh * 0.5, wz, sx, bh, sz, wallPalette[seed % wallPalette.length]]);
+
+      if (floors >= 2) {
+        for (let f = 1; f < floors; f++) {
+          nbBalconies.push([wx, 0.38 + f * 2.05, wz, sx + 0.34, 0.15, sz + 0.34]);
+        }
+      }
+
+      const roofR = Math.max(sx, sz) * 0.76;
+      const roofH = floors >= 3 ? 1.55 : 1.35;
+      nbRoofs.push([wx, 0.38 + bh + roofH * 0.5, wz, roofR, roofH, roofPalette[seed % roofPalette.length]]);
+
+      for (let f = 0; f < floors; f++) {
+        const wy = 1.22 + f * 2.02;
+        [-0.24, 0.24].forEach((frac) => {
+          if (isAlongZ) {
+            nbWins.push([wx + sx * 0.5 + 0.05, wy, wz + sz * frac, 0.12, 0.82, 0.78]);
+            nbWins.push([wx - sx * 0.5 - 0.05, wy, wz + sz * frac, 0.12, 0.82, 0.78]);
+          } else {
+            nbWins.push([wx + sx * frac, wy, wz + sz * 0.5 + 0.05, 0.78, 0.82, 0.12]);
+            nbWins.push([wx + sx * frac, wy, wz - sz * 0.5 - 0.05, 0.78, 0.82, 0.12]);
+          }
+        });
+      }
+
+      // Bahçe ağacı (yan bahçede)
+      const tx = wx + (isAlongZ ? 0 : (seed % 2 === 0 ? sx * 0.62 + 1.1 : -sx * 0.62 - 1.1));
+      const tz = wz + (isAlongZ ? (seed % 2 === 0 ? sz * 0.62 + 1.1 : -sz * 0.62 - 1.1) : 0);
+      if (isSafeForHome(tx, tz, 1.6)) {
+        nbTrunks.push([tx, 0.95, tz, 1]);
+        nbCrowns.push([tx, 2.75, tz, 1.45, 2.85, 1.45, crownPalette[seed % crownPalette.length]]);
+      }
+      return true;
+    };
+
+    // Tüm yeni mahalle sokaklarının her iki cephesine düzenli ev, apartman ve park diz!
+    let lotSeed = 1;
+    for (let si = 0; si < nbStreets.length; si++) {
+      const [cx, cz, w, d] = nbStreets[si];
+      const isX = w >= d;
+      const len = isX ? w : d;
+      if (len < 24) continue;
+      const preferTall = Math.abs(cz) < 305 && Math.abs(cx) < 340;
+      const step = 11.8;
+      for (let t = -len * 0.5 + 6.5; t <= len * 0.5 - 6.5; t += step) {
+        [-1, 1].forEach((side) => {
+          const offset = (isX ? d : w) * 0.5 + 4.95;
+          const hx = isX ? cx + t : cx + side * offset;
+          const hz = isX ? cz + side * offset : cz + t;
+          const rotY = isX ? 0 : Math.PI * 0.5;
+          addHomeOrParkAt(hx, hz, rotY, lotSeed++, preferTall);
+        });
+      }
+    }
+
+    // Ek olarak ana dış bulvarların (z=-63, z=73.5, z=-172, z=-312, z=-376) boş kalan dış cephelerine de ev/apartman diz!
+    [
+      [-63, -385, -270], [-63, 270, 385],
+      [73.5, -385, -270], [73.5, 270, 385],
+      [-172, -385, -270], [-172, 270, 385],
+      [-238, -190, -70], [-238, 70, 190],
+      [-312, -190, -70], [-312, 70, 190],
+      [-376, -190, -70], [-376, 70, 190]
+    ].forEach(([rz, x1, x2]) => {
+      for (let hx = x1; hx <= x2; hx += 12.6) {
+        [-1, 1].forEach((side) => {
+          if (rz === 73.5 && side > 0) return; // Kumsala ev koyma!
+          addHomeOrParkAt(hx, rz + side * 8.4, 0, lotSeed++, Math.abs(rz) < 260);
+        });
+      }
+    });
+
+    // =====================================================================
+    // TEK SEFERDE TOPLU INSTANCEDMESH OLUŞTURMA (~10 DRAW CALL TOPLAM!)
+    // =====================================================================
+    const dummy = new THREE.Object3D();
+    const tmpCol = new THREE.Color();
+
+    if (nbStreets.length > 0) {
+      const roadInst = new THREE.InstancedMesh(getBoxGeo(1, 0.14, 1), aveRoadMat, nbStreets.length);
+      roadInst.receiveShadow = true;
+      roadInst.castShadow = false;
+      roadInst.frustumCulled = false;
+      for (let i = 0; i < nbStreets.length; i++) {
+        const [cx, cz, w, d] = nbStreets[i];
+        dummy.position.set(cx, -0.028, cz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(w, 1, d);
+        dummy.updateMatrix();
+        roadInst.setMatrixAt(i, dummy.matrix);
+      }
+      roadInst.instanceMatrix.needsUpdate = true;
+      group.add(roadInst);
+    }
+
+    if (nbWalks.length > 0) {
+      const walkInst = new THREE.InstancedMesh(
+        getBoxGeo(1, 0.14, 1),
+        getMat("#cbd5e1", { rough: 0.78, shadow: false }),
+        nbWalks.length
+      );
+      walkInst.castShadow = false;
+      walkInst.receiveShadow = false;
+      walkInst.frustumCulled = false;
+      for (let i = 0; i < nbWalks.length; i++) {
+        const [cx, cz, w, d] = nbWalks[i];
+        dummy.position.set(cx, 0.035, cz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(w, 1, d);
+        dummy.updateMatrix();
+        walkInst.setMatrixAt(i, dummy.matrix);
+      }
+      walkInst.instanceMatrix.needsUpdate = true;
+      group.add(walkInst);
+    }
+
+    if (nbParks.length > 0) {
+      const parkInst = new THREE.InstancedMesh(
+        getBoxGeo(1, 0.14, 1),
+        getMat("#16a34a", { rough: 0.86, shadow: false }),
+        nbParks.length
+      );
+      parkInst.frustumCulled = false;
+      for (let i = 0; i < nbParks.length; i++) {
+        const [cx, cz, w, d] = nbParks[i];
+        dummy.position.set(cx, 0.06, cz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(w, 1, d);
+        dummy.updateMatrix();
+        parkInst.setMatrixAt(i, dummy.matrix);
+      }
+      parkInst.instanceMatrix.needsUpdate = true;
+      group.add(parkInst);
+    }
+
+    if (nbPlinths.length > 0) {
+      const plInst = new THREE.InstancedMesh(
+        getBoxGeo(1, 1, 1),
+        getMat("#475569", { rough: 0.82, shadow: false }),
+        nbPlinths.length
+      );
+      plInst.frustumCulled = false;
+      for (let i = 0; i < nbPlinths.length; i++) {
+        const [cx, cy, cz, sx, sy, sz] = nbPlinths[i];
+        dummy.position.set(cx, cy, cz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(sx, sy, sz);
+        dummy.updateMatrix();
+        plInst.setMatrixAt(i, dummy.matrix);
+      }
+      plInst.instanceMatrix.needsUpdate = true;
+      group.add(plInst);
+    }
+
+    if (nbBodies.length > 0) {
+      const bodyMat = markCached(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.66, metalness: 0.04 }));
+      const bodyInst = new THREE.InstancedMesh(getBoxGeo(1, 1, 1), bodyMat, nbBodies.length);
+      bodyInst.castShadow = true;
+      bodyInst.receiveShadow = true;
+      bodyInst.frustumCulled = false;
+      for (let i = 0; i < nbBodies.length; i++) {
+        const [cx, cy, cz, sx, sy, sz, hex] = nbBodies[i];
+        dummy.position.set(cx, cy, cz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(sx, sy, sz);
+        dummy.updateMatrix();
+        bodyInst.setMatrixAt(i, dummy.matrix);
+        if (bodyInst.setColorAt) bodyInst.setColorAt(i, tmpCol.setHex(hex));
+      }
+      bodyInst.instanceMatrix.needsUpdate = true;
+      if (bodyInst.instanceColor) bodyInst.instanceColor.needsUpdate = true;
+      group.add(bodyInst);
+    }
+
+    if (nbBalconies.length > 0) {
+      const balInst = new THREE.InstancedMesh(
+        getBoxGeo(1, 1, 1),
+        getMat("#f1f5f9", { rough: 0.5, shadow: false }),
+        nbBalconies.length
+      );
+      balInst.frustumCulled = false;
+      for (let i = 0; i < nbBalconies.length; i++) {
+        const [cx, cy, cz, sx, sy, sz] = nbBalconies[i];
+        dummy.position.set(cx, cy, cz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(sx, sy, sz);
+        dummy.updateMatrix();
+        balInst.setMatrixAt(i, dummy.matrix);
+      }
+      balInst.instanceMatrix.needsUpdate = true;
+      group.add(balInst);
+    }
+
+    if (nbRoofs.length > 0) {
+      const roofGeo = geoCache.nbPyrRoofGeo || (geoCache.nbPyrRoofGeo = markCached(new THREE.ConeGeometry(1, 1, 4)));
+      const roofMat = markCached(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, metalness: 0.05 }));
+      const roofInst = new THREE.InstancedMesh(roofGeo, roofMat, nbRoofs.length);
+      roofInst.frustumCulled = false;
+      for (let i = 0; i < nbRoofs.length; i++) {
+        const [cx, cy, cz, r, h, hex] = nbRoofs[i];
+        dummy.position.set(cx, cy, cz);
+        dummy.rotation.set(0, Math.PI * 0.25, 0);
+        dummy.scale.set(r, h, r);
+        dummy.updateMatrix();
+        roofInst.setMatrixAt(i, dummy.matrix);
+        if (roofInst.setColorAt) roofInst.setColorAt(i, tmpCol.setHex(hex));
+      }
+      roofInst.instanceMatrix.needsUpdate = true;
+      if (roofInst.instanceColor) roofInst.instanceColor.needsUpdate = true;
+      group.add(roofInst);
+    }
+
+    if (nbWins.length > 0) {
+      const winInst = new THREE.InstancedMesh(getBoxGeo(1, 1, 1), livedInWinMat, nbWins.length);
+      winInst.frustumCulled = false;
+      for (let i = 0; i < nbWins.length; i++) {
+        const [cx, cy, cz, sx, sy, sz] = nbWins[i];
+        dummy.position.set(cx, cy, cz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(sx, sy, sz);
+        dummy.updateMatrix();
+        winInst.setMatrixAt(i, dummy.matrix);
+      }
+      winInst.instanceMatrix.needsUpdate = true;
+      group.add(winInst);
+    }
+
+    if (nbTrunks.length > 0 && nbCrowns.length > 0) {
+      const trInst = new THREE.InstancedMesh(
+        getCylGeo(0.16, 0.24, 1.9, 6),
+        getMat("#78350f", { rough: 0.9, shadow: false }),
+        nbTrunks.length
+      );
+      const crGeo = geoCache.nbTreeCrownGeo || (geoCache.nbTreeCrownGeo = markCached(new THREE.ConeGeometry(1, 1, 7)));
+      const crMat = markCached(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88 }));
+      const crInst = new THREE.InstancedMesh(crGeo, crMat, nbCrowns.length);
+      trInst.frustumCulled = false;
+      crInst.frustumCulled = false;
+      for (let i = 0; i < nbTrunks.length; i++) {
+        const [tx, ty, tz, s] = nbTrunks[i];
+        dummy.position.set(tx, ty, tz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(s, s, s);
+        dummy.updateMatrix();
+        trInst.setMatrixAt(i, dummy.matrix);
+      }
+      for (let i = 0; i < nbCrowns.length; i++) {
+        const [cx, cy, cz, sx, sy, sz, hex] = nbCrowns[i];
+        dummy.position.set(cx, cy, cz);
+        dummy.rotation.set(0, (i % 5) * 0.4, 0);
+        dummy.scale.set(sx, sy, sz);
+        dummy.updateMatrix();
+        crInst.setMatrixAt(i, dummy.matrix);
+        if (crInst.setColorAt) crInst.setColorAt(i, tmpCol.setHex(hex));
+      }
+      trInst.instanceMatrix.needsUpdate = true;
+      crInst.instanceMatrix.needsUpdate = true;
+      if (crInst.instanceColor) crInst.instanceColor.needsUpdate = true;
+      group.add(trInst, crInst);
+    }
   }
 
   function createBusStopShelter3D(group, x, z, faceSouth = true) {
@@ -3568,8 +4067,8 @@ window.Engine3D = (function () {
       [-327, -267], ...curbSegsMain, [267, 327]
     ];
     [-63, 9].forEach((rz) => {
-      // rz=9 tam ±262 Irmak Kordon Bulvarına kenetlenir; rz=-63 ise ±332 Enerji/Ticaret İlçe Takı kavşaklarına kadar uzanır!
-      const rSpan = rz === 9 ? 529.8 : 669.8;
+      // rz=9 tam ±262 Irmak Kordon Bulvarına kenetlenir; rz=-63 ise ±391 dış mahalle çevre caddelerine kadar uzanır!
+      const rSpan = rz === 9 ? 529.8 : 784.0;
       const road = new THREE.Mesh(getBoxGeo(rSpan, 0.18, 7.8), mainRoadMat);
       road.position.set(0, -0.02, rz);
       road.receiveShadow = true;
@@ -3596,10 +4095,10 @@ window.Engine3D = (function () {
         group.add(curbS, e2);
       });
 
-      const dashLim = rz === 9 ? 252 : 322;
+      const dashLim = rz === 9 ? 252 : 382;
       for (let dx = -dashLim; dx <= dashLim; dx += 6.0) {
         if (Math.abs(Math.abs(dx) - 244) < 11) continue;
-        if ([-332, -262, -196, -161.5, -140, -96, -84, -50, -28, 0, 28, 48, 84, 96, 140, 162.5, 196, 262, 332].some((ax) => Math.abs(dx - ax) < 7.8)) continue;
+        if ([-388, -358, -332, -292, -262, -196, -161.5, -140, -96, -84, -50, -28, 0, 28, 48, 84, 96, 140, 162.5, 196, 262, 292, 332, 358, 388].some((ax) => Math.abs(dx - ax) < 7.5)) continue;
         pushDash(dx, 0.08, rz, 2.8, 0.24);
       }
 
@@ -3612,12 +4111,12 @@ window.Engine3D = (function () {
       }
     });
 
-    // Güney Sahil Kordon Yolu (Batı Liman İlçesi -332'den Doğu Plaj İlçesi +332'ye kadar her iki ırmak köprüsünü geçerek kesintisiz uzanır!)
-    const southRoad = new THREE.Mesh(getBoxGeo(670, 0.16, 5.4), mainRoadMat);
+    // Güney Sahil Kordon Yolu (Batı -392'den Doğu +392'ye kadar her iki ırmak köprüsünü ve sahil mahallelerini geçerek kesintisiz uzanır!)
+    const southRoad = new THREE.Mesh(getBoxGeo(784, 0.16, 5.4), mainRoadMat);
     southRoad.position.set(0, -0.03, 73.5);
     southRoad.receiveShadow = true;
     group.add(southRoad);
-    for (let sx = -324; sx <= 324; sx += 9.0) {
+    for (let sx = -382; sx <= 382; sx += 9.0) {
       if (Math.abs(Math.abs(sx) - 244) < 13 || Math.abs(Math.abs(sx) - 84) < 7 || Math.abs(sx) < 8) continue;
       pushDash(sx, 0.06, 73.5, 3.2, 0.22);
     }
@@ -3759,16 +4258,16 @@ window.Engine3D = (function () {
     buildInterDistrictRoad(233.5, -112, 79, 6.2, true);
     buildInterDistrictRoad(-332, -70.0, 5.8, 16, false);
     buildInterDistrictRoad(332, -70.0, 5.8, 16, false);
-    // 5) Orta Vadi & Tünel Ekspres Otoyolu (z = -172, tam ±332'ye kadar uzanır ve Fındık/Sanayi Güney Giriş Takına bağlanır!)
-    buildInterDistrictRoad(0, -172, 669.8, 6.4, true);
+    // 5) Orta Vadi & Tünel Ekspres Otoyolu (z = -172, tam ±391 dış mahallelere uzanır ve Fındık/Sanayi Güney Giriş Takına bağlanır!)
+    buildInterDistrictRoad(0, -172, 784.0, 6.4, true);
     buildInterDistrictRoad(-332, -187.5, 5.8, 33, false);
     buildInterDistrictRoad(332, -187.5, 5.8, 33, false);
     // 6) Fındık (city4: -332, -238) — Yenişehir (city10: 0, -238) — Sanayi (city3: +332, -238) Düz Hat Otoyolu!
     buildInterDistrictRoad(-166.5, -238, 211, 6.4, true);
     buildInterDistrictRoad(166.5, -238, 211, 6.4, true);
     buildInterDistrictRoad(0, -187.5, 5.8, 33, false);
-    // 7) Yayla Geçidi Otoyolu (z = -312, tam ±332'ye uzanır ve Kampüs/Yayla + Termal Güney Giriş Takına bağlanır!)
-    buildInterDistrictRoad(0, -312, 669.8, 6.2, true);
+    // 7) Yayla Geçidi Otoyolu (z = -312, tam ±391 dış mahallelere uzanır ve Kampüs/Yayla + Termal Güney Giriş Takına bağlanır!)
+    buildInterDistrictRoad(0, -312, 784.0, 6.2, true);
     buildInterDistrictRoad(-332, -326.5, 5.8, 31, false);
     buildInterDistrictRoad(332, -326.5, 5.8, 31, false);
     buildInterDistrictRoad(0, -326.5, 5.8, 31, false);
@@ -3776,8 +4275,12 @@ window.Engine3D = (function () {
     buildInterDistrictRoad(-166.5, -376, 211, 6.4, true);
     buildInterDistrictRoad(166.5, -376, 211, 6.4, true);
 
-    // v43.1 — Tüm Şehir Caddeleri, Sahil Kordonu & Mahalle Sokak Lambaları (4 Draw Call, 0 PointLight!)
-    buildCityStreetLampNetwork3D(group);
+    // v43.3 — Haritadaki Tüm Boş Yeşil Alanlara Bağlantılı Mahalle Sokakları, Evler, Apartmanlar & Parklar (~10 Draw Call!)
+    const extraNbLampSpecs = [];
+    buildProvinceNeighborhoods3D(group, aveRoadMat, pushDash, extraNbLampSpecs);
+
+    // v43.1 + v43.3 — Tüm Şehir Caddeleri, Sahil Kordonu & Mahalle Sokak Lambaları (4 Draw Call, 0 PointLight!)
+    buildCityStreetLampNetwork3D(group, extraNbLampSpecs);
 
     // v40.0 — Tüm ~560 yol şerit çizgisini TEK InstancedMesh'te birleştir (~560 draw call -> 1!)
     const dashCount = roadDashSpecs.length / 5;
