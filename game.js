@@ -12,6 +12,7 @@
   const C24 = window.CityV24;
   const M28 = window.MetropolisV28;
   const R29 = window.RealCityV29;
+  const C43 = window.CityLifeV43;
   const L37 = window.LivingCityV37;
   const G38 = window.GameplayV38;
   const R39 = window.RealismV39;
@@ -272,6 +273,11 @@
       total += 55;
       breakdown.push({ label: "👔 İstasyon Müdürü Kemal", amount: 55 });
     }
+    if (C43 && C43.calcDailyWagesV43) {
+      const w43 = C43.calcDailyWagesV43(data);
+      total += w43.total;
+      w43.list.forEach((it) => breakdown.push(it));
+    }
     if (data.empire && data.empire.land2Staff) {
       const s2 = data.empire.land2Staff;
       if (s2.gateOfficer) { total += 32; breakdown.push({ label: "👮 Otopark Gişe Görevlisi", amount: 32 }); }
@@ -451,6 +457,9 @@
     closeLandsDirBtn: document.getElementById("closeLandsDirBtn"),
     openCityBtn: document.getElementById("openCityBtn"),
     personalCashTop: document.getElementById("personalCashTop"),
+    popPillBtn: document.getElementById("popPillBtn"),
+    popText: document.getElementById("popText"),
+    popHappyText: document.getElementById("popHappyText"),
     openPhoneBtn: document.getElementById("openPhoneBtn"),
     managerAlertBar: document.getElementById("managerAlertBar"),
 
@@ -605,6 +614,9 @@
 
   function addFloatingText(x, y, text, color = "#4ade80") {
     floatingTexts.push({ x, y, text, color, life: 1.55 });
+    if (C43 && C43.emitVfx && typeof text === "string" && text.includes("+") && text.includes("₺")) {
+      C43.emitVfx("coins", -112 + (x - 240) * 0.1, 1.85, -36 + (y - 310) * 0.1, 7);
+    }
   }
 
   function getShiftPhase() {
@@ -778,6 +790,16 @@
     }
 
     el.cashText.textContent = formatCompactMoney(data.cash);
+    if (C43 && el.popText && el.popHappyText) {
+      const pSt = C43.calcPopulationStats(data);
+      const v43 = C43.ensureV43(data);
+      el.popText.textContent = C43.formatPopCompact(pSt.pop);
+      el.popHappyText.textContent = `%${pSt.happiness}`;
+      el.popHappyText.style.color = pSt.happiness >= 65 ? "#6ee7b7" : pSt.happiness >= 42 ? "#fcd34d" : "#fca5a5";
+      if (el.popPillBtn) {
+        el.popPillBtn.classList.toggle("pop-alert", !!(v43.rentReadyCluster || v43.faultCluster));
+      }
+    }
     el.fuelStockText.textContent = `${Math.round(data.fuelStock)}`;
     el.repText.textContent = `${Math.round(data.reputation)}`;
     el.secText.textContent = `${Math.round(data.security)}`;
@@ -1007,7 +1029,7 @@
     return true;
   }
 
-  function followWaypoints(vehicle, dt, turnRate = 10) {
+  function followWaypoints(vehicle, dt, turnRate = 12) {
     if (!vehicle.waypoints || vehicle.waypoints.length === 0) return true;
     const wp = vehicle.waypoints[0];
     const dx = wp.x - vehicle.x;
@@ -1015,36 +1037,37 @@
     const dist = Math.hypot(dx, dy);
     let spd = wp.speed || 120;
 
-    if (dist > 1) {
-      const moveAngle = Math.atan2(dy, dx) + Math.PI / 2;
-      const desiredAngle = wp.reverse ? moveAngle + Math.PI : moveAngle;
-      vehicle.angle = rotateTowards(vehicle.angle, desiredAngle, turnRate, dt);
+    if (dist > 0.8) {
+      const moveAngle = Math.atan2(dx, -dy);
+      let diff = moveAngle - vehicle.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      const effTurn = Math.abs(diff) > 1.15 ? Math.max(turnRate, 20) : turnRate;
+      vehicle.angle = rotateTowards(vehicle.angle, moveAngle, effTurn, dt);
 
       // v42.2 — İstasyon içi TÜM araçlar arası (otomobil, tanker, otobüs, çekici, polis) güvenli mesafe!
       const ux = dx / dist;
       const uy = dy / dist;
-      if (!wp.reverse) {
-        const others = cars.slice();
-        if (tanker) others.push(tanker);
-        if (activeBus) others.push(activeBus);
-        if (activeTowTruck) others.push(activeTowTruck);
-        if (policeCruiser) others.push(policeCruiser);
-        for (let i = 0; i < others.length; i++) {
-          const other = others[i];
-          if (other === vehicle) continue;
-          const ox = other.x - vehicle.x;
-          const oy = other.y - vehicle.y;
-          const fwd = ox * ux + oy * uy;
-          if (fwd <= 3 || fwd > 92) continue;
-          const lat = Math.abs(-ox * uy + oy * ux);
-          if (lat < 26) {
-            if (fwd < 68) return false; // Öndeki araç çekilene kadar bekle
-            spd *= (fwd - 68) / 24;
-          }
+      const others = cars.slice();
+      if (tanker) others.push(tanker);
+      if (activeBus) others.push(activeBus);
+      if (activeTowTruck) others.push(activeTowTruck);
+      if (policeCruiser) others.push(policeCruiser);
+      for (let i = 0; i < others.length; i++) {
+        const other = others[i];
+        if (other === vehicle) continue;
+        const ox = other.x - vehicle.x;
+        const oy = other.y - vehicle.y;
+        const fwd = ox * ux + oy * uy;
+        if (fwd <= 3 || fwd > 92) continue;
+        const lat = Math.abs(-ox * uy + oy * ux);
+        if (lat < 26) {
+          if (fwd < 68) return false;
+          spd *= (fwd - 68) / 24;
         }
       }
       // Bulvar yaklaşımı ve şeridindeyken (y < 115) TrafficDirector ile şehir trafiğine tam uyum (Sıfır İç İçe Geçme!)
-      if (!wp.reverse && vehicle.y < 115 && window.TrafficDirector) {
+      if (vehicle.y < 115 && window.TrafficDirector) {
         if (!vehicle._tdUid) vehicle._tdUid = "st_v_" + (nextStationVehUid++);
         const wx = -112 + (vehicle.x - 240) * 0.1;
         const wz = -36 + (vehicle.y - 310) * 0.1;
@@ -1052,6 +1075,11 @@
         const tdSpd = window.TrafficDirector.safeSpeed(vehicle._tdUid, wx, wz, ux, uy, vLen, spd * 0.1) * 10;
         if (tdSpd < spd) spd = tdSpd;
         if (spd < 1) return false;
+      }
+      if (Math.abs(diff) > 1.35) {
+        vehicle.x += ux * spd * 0.28 * dt;
+        vehicle.y += uy * spd * 0.28 * dt;
+        return false;
       }
     }
 
@@ -1070,12 +1098,25 @@
 
   function setCarExitPath(car, fromBay = false) {
     car.state = "leaving";
+    if (fromBay && !car.isLpg) {
+      // Açık geçişli servis tünellerinden (Kantar, Yıkama, EV, Tamir) %100 ileri yönde çıkış!
+      const southDriveY = 455;
+      const eastExitX = 444;
+      car.waypoints = [
+        { x: car.x, y: southDriveY, speed: 98 },
+        { x: eastExitX, y: southDriveY, speed: 118 },
+        { x: eastExitX, y: HIGHWAY_IN_Y, speed: 132 },
+        { x: STATION_EXIT_X, y: HIGHWAY_IN_Y, speed: 165 }
+      ];
+      return;
+    }
     const p = car.pumpIdx >= 0 ? PUMPS[car.pumpIdx] : null;
-    const laneY = fromBay ? APRON_LOW_Y : p ? p.laneY : APRON_LOW_Y;
+    const laneY = car.isLpg ? APRON_LOW_Y : p ? p.laneY : APRON_LOW_Y;
+    const pullOutX = Math.min(EXIT_X, car.x + 28);
     car.waypoints = [
-      { x: car.x, y: laneY, speed: 70, reverse: true },
-      { x: EXIT_X, y: laneY, speed: 125 },
-      { x: EXIT_X, y: HIGHWAY_IN_Y, speed: 132 },
+      { x: pullOutX, y: laneY, speed: 108 },
+      ...(pullOutX < EXIT_X - 2 ? [{ x: EXIT_X, y: laneY, speed: 128 }] : []),
+      { x: EXIT_X, y: HIGHWAY_IN_Y, speed: 134 },
       { x: STATION_EXIT_X, y: HIGHWAY_IN_Y, speed: 165 }
     ];
   }
@@ -1168,8 +1209,9 @@
         waypoints: [
           { x: ENTRY_X, y: HIGHWAY_IN_Y, speed: 162 },
           { x: ENTRY_X, y: p.laneY, speed: 122 },
-          { x: p.carX, y: p.laneY, speed: 118 },
-          { x: p.carX, y: p.carY, speed: 95, finalAngle: 0 }
+          { x: Math.max(ENTRY_X + 8, p.carX - 28), y: p.laneY, speed: 118 },
+          { x: p.carX - 12, y: p.carY, speed: 102 },
+          { x: p.carX, y: p.carY, speed: 95, finalAngle: Math.PI / 2 }
         ],
         fuelNeeded: 22,
         fuelFilled: 0,
@@ -1206,8 +1248,9 @@
       waypoints: [
         { x: ENTRY_X, y: HIGHWAY_IN_Y, speed: 165 },
         { x: ENTRY_X, y: p.laneY, speed: 126 },
-        { x: p.carX, y: p.laneY, speed: 120 },
-        { x: p.carX, y: p.carY, speed: 96, finalAngle: 0 }
+        { x: Math.max(ENTRY_X + 8, p.carX - 28), y: p.laneY, speed: 120 },
+        { x: p.carX - 12, y: p.carY, speed: 104 },
+        { x: p.carX, y: p.carY, speed: 96, finalAngle: Math.PI / 2 }
       ],
       fuelNeeded: fuelReq,
       fuelFilled: 0,
@@ -2007,6 +2050,30 @@
     if (C24) C24.updateV24(dt, data, v24Helpers);
     if (M28) M28.updateV28(dt, data, m28Helpers);
     if (R29) R29.updateV29(dt, data, m28Helpers);
+    if (C43) {
+      C43.updateV43(dt, data, {
+        sfx,
+        saveGame,
+        updateHUD,
+        showToast,
+        payForBusiness,
+        openPopulationHub: () => {
+          if (M28 && el.metropolisModal) {
+            M28.setMetroTab("population");
+            M28.renderMetropolisModal(data, m28Helpers);
+            el.metropolisModal.classList.remove("hidden");
+          }
+        },
+        openStationUpgrades: () => openUpgradesModal(false),
+        onRingPassengersArrived: (cnt) => {
+          marketQueue = Math.min(5, marketQueue + Math.max(1, cnt));
+          if (data.restaurantUnlocked && restaurantQueue.length < 5) {
+            restaurantQueue.push(pickRestaurantDish());
+            if (cnt >= 3 && restaurantQueue.length < 5) restaurantQueue.push(pickRestaurantDish());
+          }
+        }
+      });
+    }
     if (L37) L37.updateV37(dt, data, v23Helpers);
     if (G38) G38.updateV38(dt, data, m28Helpers);
     if (R39) {
@@ -2155,7 +2222,11 @@
       if (data.billboardInstalled) baseInterval *= 0.82;
       if (data.reputation >= 70 || vipRushTimer > 0) baseInterval *= 0.82;
       if (data.reputation < 30 || slowTrafficTimer > 0) baseInterval *= 1.38;
-      spawnCooldown = baseInterval;
+      if (C43) {
+        const popMult = C43.calcPopulationStats(data).popTrafficMult || 1.0;
+        baseInterval /= popMult;
+      }
+      spawnCooldown = Math.max(0.45, baseInterval);
     }
 
     // 🔵 LPG / Otogaz Araç Doğurma
@@ -2174,9 +2245,9 @@
           state: "going_lpg",
           waypoints: [
             { x: ENTRY_X, y: HIGHWAY_IN_Y, speed: 160 },
-            { x: ENTRY_X, y: APRON_LOW_Y, speed: 120 },
-            { x: LPG_POS.carX, y: APRON_LOW_Y, speed: 110 },
-            { x: LPG_POS.carX, y: LPG_POS.carY, speed: 92, finalAngle: 0 }
+            { x: 82, y: 268, speed: 118 },
+            { x: 84, y: LPG_POS.carY, speed: 102 },
+            { x: LPG_POS.carX, y: LPG_POS.carY, speed: 92, finalAngle: Math.PI / 2 }
           ],
           serviceProg: 0,
           serviceManual: false,
@@ -2485,7 +2556,8 @@
         if (car.fuelFilled >= car.fuelNeeded) {
           car.fuelFilled = car.fuelNeeded;
           car.manualLatched = false;
-          const fuelPay = Math.round(car.payAmount * fuelPolMult * getV16IncomeMult() * (M28 ? M28.getStationFacilityMult(data, "fuel") : 1));
+          const popCustMult = C43 ? C43.calcPopulationStats(data).customerMult || 1 : 1;
+          const fuelPay = Math.round(car.payAmount * fuelPolMult * popCustMult * getV16IncomeMult() * (M28 ? M28.getStationFacilityMult(data, "fuel") : 1));
           data.cash += fuelPay;
           data.totalServed += 1;
           data.daily.fuelIncome += fuelPay;
@@ -2506,20 +2578,48 @@
             car.state = "going_wash";
             washCar = car;
             const p = PUMPS[car.pumpIdx];
+            const pullX = Math.min(EXIT_X, car.x + 28);
             car.waypoints = [
-              { x: car.x, y: p.laneY, speed: 70, reverse: true },
-              ...(p.laneY !== APRON_LOW_Y ? [{ x: ENTRY_X, y: p.laneY, speed: 110 }, { x: ENTRY_X, y: APRON_LOW_Y, speed: 115 }] : []),
-              { x: WASH_POS.carX, y: APRON_LOW_Y, speed: 115 },
+              { x: pullX, y: p.laneY, speed: 108 },
+              ...(p.laneY !== APRON_LOW_Y
+                ? [
+                    { x: EXIT_X, y: p.laneY, speed: 115 },
+                    { x: EXIT_X, y: APRON_LOW_Y, speed: 115 },
+                    { x: WASH_POS.carX, y: APRON_LOW_Y, speed: 115 }
+                  ]
+                : pullX <= WASH_POS.carX
+                ? [{ x: WASH_POS.carX, y: APRON_LOW_Y, speed: 115 }]
+                : [
+                    { x: EXIT_X, y: APRON_LOW_Y, speed: 115 },
+                    { x: EXIT_X, y: APRON_MID_Y, speed: 115 },
+                    { x: ENTRY_X, y: APRON_MID_Y, speed: 115 },
+                    { x: ENTRY_X, y: APRON_LOW_Y, speed: 115 },
+                    { x: WASH_POS.carX, y: APRON_LOW_Y, speed: 115 }
+                  ]),
               { x: WASH_POS.carX, y: WASH_POS.carY, speed: 95, finalAngle: Math.PI }
             ];
           } else if (car.wantsGarage && data.garageUnlocked && !garageCar) {
             car.state = "going_garage";
             garageCar = car;
             const p = PUMPS[car.pumpIdx];
+            const pullX = Math.min(EXIT_X, car.x + 28);
             car.waypoints = [
-              { x: car.x, y: p.laneY, speed: 70, reverse: true },
-              ...(p.laneY !== APRON_LOW_Y ? [{ x: ENTRY_X, y: p.laneY, speed: 110 }, { x: ENTRY_X, y: APRON_LOW_Y, speed: 115 }] : []),
-              { x: GARAGE_POS.carX, y: APRON_LOW_Y, speed: 115 },
+              { x: pullX, y: p.laneY, speed: 108 },
+              ...(p.laneY !== APRON_LOW_Y
+                ? [
+                    { x: EXIT_X, y: p.laneY, speed: 115 },
+                    { x: EXIT_X, y: APRON_LOW_Y, speed: 115 },
+                    { x: GARAGE_POS.carX, y: APRON_LOW_Y, speed: 115 }
+                  ]
+                : pullX <= GARAGE_POS.carX
+                ? [{ x: GARAGE_POS.carX, y: APRON_LOW_Y, speed: 115 }]
+                : [
+                    { x: EXIT_X, y: APRON_LOW_Y, speed: 115 },
+                    { x: EXIT_X, y: APRON_MID_Y, speed: 115 },
+                    { x: ENTRY_X, y: APRON_MID_Y, speed: 115 },
+                    { x: ENTRY_X, y: APRON_LOW_Y, speed: 115 },
+                    { x: GARAGE_POS.carX, y: APRON_LOW_Y, speed: 115 }
+                  ]),
               { x: GARAGE_POS.carX, y: GARAGE_POS.carY, speed: 95, finalAngle: Math.PI }
             ];
           } else {
@@ -3368,8 +3468,30 @@
 
       if (isCleanTap) {
         if (E3D.screenToWorldHit) {
-          const hit = E3D.screenToWorldHit(e.clientX, e.clientY);
-          if (hit.liveEvent && L37) {
+          const hit = E3D.screenToWorldHit(e.clientX, e.clientY, data);
+          if (hit.v43Action && C43) {
+            C43.handleMapActionTap(hit.v43Action, data, {
+              sfx,
+              saveGame,
+              updateHUD,
+              showToast,
+              payForBusiness,
+              openPopulationHub: () => {
+                if (M28 && el.metropolisModal) {
+                  M28.setMetroTab("population");
+                  M28.renderMetropolisModal(data, m28Helpers);
+                  el.metropolisModal.classList.remove("hidden");
+                }
+              },
+              openStationUpgrades: () => openUpgradesModal(false),
+              onRingPassengersArrived: (cnt) => {
+                marketQueue = Math.min(5, marketQueue + Math.max(1, cnt));
+                if (data.restaurantUnlocked && restaurantQueue.length < 5) {
+                  restaurantQueue.push(pickRestaurantDish());
+                }
+              }
+            });
+          } else if (hit.liveEvent && L37) {
             L37.handleMapEventTap(data, m28Helpers);
           } else if (hit.interior) {
             // 3B iç mekanda dokunma: odada kal
@@ -3891,7 +4013,34 @@
         done: data.billboardInstalled,
         cost: 2100,
         buy: () => (data.billboardInstalled = true)
-      }
+      },
+      ...(C43
+        ? (() => {
+            const v43 = C43.ensureV43(data);
+            return [
+              {
+                cat: "shop",
+                icon: "🫖",
+                title: "Hava-Su & Semaver Adası",
+                lvl: v43.samovarUnlocked ? v43.samovarLvl : 0,
+                max: 5,
+                unlocked: v43.samovarUnlocked,
+                benefit: v43.samovarUnlocked ? `+${115 + v43.samovarLvl * 52}₺ & +%24 Akın` : "Yeni 3B İkram Adası",
+                desc: "İstasyon girişine 3B Hava-Su kulesi ve Karadeniz Semaveri kurar; ikramla rakip Kaya Petrol'den araç çeker!",
+                done: v43.samovarUnlocked && v43.samovarLvl >= 5,
+                cost: !v43.samovarUnlocked ? 2400 : Math.round(2200 * Math.pow(1.5, v43.samovarLvl)),
+                buy: () => {
+                  if (!v43.samovarUnlocked) {
+                    v43.samovarUnlocked = true;
+                    v43.samovarLvl = 1;
+                  } else {
+                    v43.samovarLvl += 1;
+                  }
+                }
+              }
+            ];
+          })()
+        : [])
     ];
 
     const unlockedCnt = items.filter((i) => i.unlocked).length;
@@ -4059,6 +4208,25 @@
       { key: "cemil", cat: "facility", icon: "🔧", wage: 38 + Math.max(0, data.staff.cemil - 1) * 14, lvl: data.staff.cemil, max: 6, title: "Tamir Ustası Cemil", desc: "Tamirhane garajındaki araçları otomatik onarır.", done: data.staff.cemil >= 6, cost: data.staff.cemil === 0 ? 2100 : Math.round(850 * Math.pow(1.55, data.staff.cemil)) },
       { key: "osman", cat: "facility", icon: "⚖️", wage: 36 + Math.max(0, data.staff.osman - 1) * 13, lvl: data.staff.osman, max: 6, title: "Kantarcı Osman", desc: "Tır Kantarı'ndaki tırları otomatik tartar ve ücret alır.", done: data.staff.osman >= 6, cost: data.staff.osman === 0 ? 2250 : Math.round(880 * Math.pow(1.55, data.staff.osman)) },
       { key: "hasan", cat: "field", icon: "⛽", wage: 34 + Math.max(0, data.staff.hasan - 1) * 12, lvl: data.staff.hasan, max: 6, title: "3. Pompacı Hasan", desc: "9 pompalı dev istasyonda 3. pompacı olarak hız katar.", done: data.staff.hasan >= 6, cost: data.staff.hasan === 0 ? 3200 : Math.round(1050 * Math.pow(1.55, data.staff.hasan)) },
+      ...(C43
+        ? (() => {
+            const v43 = C43.ensureV43(data);
+            return [
+              {
+                key: "dursun",
+                cat: "field",
+                icon: "🫖",
+                wage: 26,
+                lvl: v43.dursunHired ? 1 : 0,
+                max: 1,
+                title: "Meydancı Dursun Usta",
+                desc: "3B Semaver çayı ve ücretsiz hava servisini kesintisiz otomatik yapar, bahşiş ve araç akını sağlar.",
+                done: v43.dursunHired,
+                cost: 3600
+              }
+            ];
+          })()
+        : []),
       { key: "manager", cat: "mgmt", icon: "👔", wage: 55, lvl: data.empire.managerHired ? 1 : 0, max: 1, vip: true, title: "İstasyon Müdürü Kemal Bey", desc: "İstasyonu tam otopilotta yönetir, rutin olayları çözer ve sadece kritik krizlerde seni arar!", done: data.empire.managerHired, cost: 4500 }
     ];
 
@@ -4151,6 +4319,12 @@
               data.dumanHired = true;
               data.security = clamp(data.security + 10, 0, 100);
               sfx.dogBark();
+            } else if (st.key === "dursun" && C43) {
+              const v43 = C43.ensureV43(data);
+              v43.dursunHired = true;
+              v43.samovarUnlocked = true;
+              sfx.perfectHit();
+              showToast("🫖 Meydancı Dursun Usta göreve başladı! Çay ve hava servisi artık otomatik.");
             } else if (st.key === "manager") {
               data.empire.managerHired = true;
               EMP.addManagerLog(data.empire, "👔 Kemal Bey: Merhaba patron! İstasyon emin ellerde, sen yeni arazilere rahatça odaklanabilirsin.");
@@ -4582,6 +4756,16 @@
   }
 
   // v28.0 — 🌐 Büyükşehir & İmparatorluk Merkezi (Tramvay, Motokurye, Belediye, 1+10 Şehir, Oto Pazarı, Kupa Vitrini)
+  if (el.popPillBtn && M28 && el.metropolisModal) {
+    el.popPillBtn.addEventListener("click", () => {
+      sfx.tap();
+      M28.setMetroTab("population");
+      M28.renderMetropolisModal(data, m28Helpers);
+      el.metropolisModal.classList.remove("hidden");
+      const box = el.metropolisModal.querySelector(".modal-box");
+      if (box) box.scrollTop = 0;
+    });
+  }
   if (el.metropolisBtn && M28) {
     el.metropolisBtn.addEventListener("click", () => {
       sfx.tap();

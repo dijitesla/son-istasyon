@@ -306,8 +306,30 @@ window.Engine3D = (function () {
     radarRotors: [],
     marketInteriorMat: null,
     restInteriorMat: null,
-    motelRoomMats: []
+    motelRoomMats: [],
+    sailFlags: [],
+    samovarSteam: []
   };
+
+  // v43.0 — Yaşayan Mahalle Konutları Grubu & Sıfır Tahsisli (InstancedMesh) 3B Oyun Hissi Efekt Havuzları!
+  let neighborhoodV43Group = null;
+  let lastV43HomesSig = "";
+  const v43Citizens = [];
+  let coinSparkInstMesh = null;
+  let foamBubbleInstMesh = null;
+  const COIN_SPARK_MAX = 48;
+  const FOAM_BUBBLE_MAX = 36;
+  const vfxCoinPool = [];
+  const vfxFoamPool = [];
+  let vfxCoinCursor = 0;
+  let vfxFoamCursor = 0;
+  let _vfxMat4 = null;
+  let _vfxPos = null;
+  let _vfxQuat = null;
+  let _vfxScale = null;
+  let _vfxEuler = null;
+  let _vfxCol = null;
+  let lastShadowSpan = 56;
 
   // v42.2 — Kararlı Kimlikli (UID) Sıfır Tahsisli Araç Havuzu (Sıfır Renk/Mesh Kayması & Sıfır Yanıp Sönme!)
   const vehiclePools = {};
@@ -1269,11 +1291,25 @@ window.Engine3D = (function () {
     return !!raycaster.ray.intersectPlane(groundPlane, outVec);
   }
 
-  function screenToWorldHit(clientX, clientY) {
+  function screenToWorldHit(clientX, clientY, gameData) {
     if (!ready || !canvasEl) return { landId: "station", x: 240, y: 310 };
     if (activeInteriorRoom) return { interior: activeInteriorRoom, landId: null, x: 240, y: 310 };
     const hit = new THREE.Vector3();
     if (intersectGround(clientX, clientY, hit)) {
+      // -1) v43.0 Harita üstü etkileşimli noktalar (Semaver & Hava-Su, Kira Sandığı, Tesisat Arızası, Ring Durağı)
+      if (elevIdx !== 3 && window.CityLifeV43 && window.CityLifeV43.getHitActionAtWorld && gameData) {
+        const v43Act = window.CityLifeV43.getHitActionAtWorld(hit.x, hit.z, gameData);
+        if (v43Act) {
+          return {
+            v43Action: v43Act,
+            landId: null,
+            x: 240,
+            y: 310,
+            wx: hit.x,
+            wz: hit.z
+          };
+        }
+      }
       // 0) Harita üstü canlı 3B şehir olayına dokunuldu mu? (Kaza, Yangın, Fırtına Teknesi, Şenlik)
       const activeEv = window.LivingCityV37 && window.LivingCityV37.getActiveMapEvent ? window.LivingCityV37.getActiveMapEvent() : null;
       if (activeEv && Math.hypot(hit.x - activeEv.wx, hit.z - activeEv.wz) <= 18.5) {
@@ -4381,275 +4417,475 @@ window.Engine3D = (function () {
   // =========================================================================
   // 1. ARAZİ — DETAYLI 3D İSTASYON DİORAMASI (BOŞLUKLU, TABELALI, GERÇEKÇİ!)
   // =========================================================================
-  function buildStationScene(group, data, stMeta) {
-    addCommonEnvironment(group, "station");
+  // Tek Çizim Çağrısında (1 Draw-Call) 1024x1024 İstasyon Ön Saha Asfalt, Şerit, Yön Oku ve VIP/EV/LPG Şablon Dokusu!
+  function createStationForecourtTex() {
+    const key = "station_forecourt_v43";
+    if (texCache[key]) return texCache[key];
+    const c = document.createElement("canvas");
+    c.width = 1024;
+    c.height = 1024;
+    const ctx = c.getContext("2d");
+    // Koyu kömür otoyol asfaltı + mikro agrega dokusu
+    ctx.fillStyle = "#222b38";
+    ctx.fillRect(0, 0, 1024, 1024);
+    for (let i = 0; i < 4200; i++) {
+      const gx = (i * 173) % 1024;
+      const gy = (i * 293) % 1024;
+      ctx.fillStyle = i % 3 === 0 ? "rgba(255,255,255,0.045)" : "rgba(9,13,24,0.16)";
+      ctx.fillRect(gx, gy, 2, 2);
+    }
+    // Pompa adaları altı açık gri derzli beton saha plakaları
+    ctx.fillStyle = "rgba(203, 213, 225, 0.16)";
+    ctx.fillRect(150, 130, 740, 165);
+    ctx.fillRect(80, 395, 800, 170);
 
-    // 1. Yaya Kaldırımı, Beyaz Yaya Geçidi (Zebra) ve Giriş/Çıkış Yol Çizgileri! (Market/Restoran/Motel ön cephesi y=474 ile servis bölmeleri y=460 arasındaki tam koridorda: y=468!)
-    const walkStrip = box(38.6, 0.12, 1.05, "#cbd5e1", { rough: 0.78, shadow: false });
-    walkStrip.position.set(0, 0.085, to3DZ(468));
-    group.add(walkStrip);
+    // Gerçekçi lastik izi aşınma şeritleri (Giriş -> Koridorlar -> Çıkış)
+    ctx.strokeStyle = "rgba(9, 13, 22, 0.32)";
+    ctx.lineWidth = 26;
+    ctx.beginPath();
+    ctx.moveTo(156, 40);
+    ctx.lineTo(156, 610);
+    ctx.lineTo(895, 610);
+    ctx.lineTo(895, 40);
+    ctx.stroke();
 
-    // Market / Restoran / Motel önü beyaz yaya geçidi çizgileri
-    const zebraMat = getMat("#f8fafc", { rough: 0.5, shadow: false });
-    [-13.1, -0.1, 13.0].forEach((zx) => {
-      for (let s = -1.0; s <= 1.0; s += 1.0) {
-        const st = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.03, 1.2), zebraMat);
-        st.position.set(zx + s, 0.095, to3DZ(454));
-        group.add(st);
+    // Kesikli beyaz sürüş koridor çizgileri
+    ctx.strokeStyle = "rgba(248, 250, 252, 0.62)";
+    ctx.lineWidth = 5;
+    ctx.setLineDash([28, 22]);
+    [305, 585, 860].forEach((ly) => {
+      ctx.beginPath();
+      ctx.moveTo(120, ly);
+      ctx.lineTo(920, ly);
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
+
+    // Sarı giriş/çıkış kılavuz çizgileri ve yön okları
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(128, 24, 8, 135);
+    ctx.fillRect(888, 24, 8, 135);
+
+    const drawArrow = (ax, ay, rot, col) => {
+      ctx.save();
+      ctx.translate(ax, ay);
+      ctx.rotate(rot);
+      ctx.fillStyle = col || "rgba(248,250,252,0.78)";
+      ctx.beginPath();
+      ctx.moveTo(22, 0);
+      ctx.lineTo(-8, -14);
+      ctx.lineTo(-8, -5);
+      ctx.lineTo(-24, -5);
+      ctx.lineTo(-24, 5);
+      ctx.lineTo(-8, 5);
+      ctx.lineTo(-8, 14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+    drawArrow(166, 95, Math.PI / 2, "#fde047");
+    drawArrow(858, 95, -Math.PI / 2, "#fde047");
+    [330, 560, 760].forEach((ax) => {
+      drawArrow(ax, 305, 0, "rgba(248,250,252,0.68)");
+      drawArrow(ax, 585, 0, "rgba(248,250,252,0.68)");
+    });
+
+    // VIP, LPG, EV ve KANTAR zemin şablon yazıları
+    ctx.font = "900 24px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(250, 204, 21, 0.78)";
+    ctx.fillText("★ VIP", 805, 248);
+    ctx.fillText("★ VIP", 780, 515);
+    ctx.fillStyle = "rgba(56, 189, 248, 0.8)";
+    ctx.fillText("LPG", 155, 515);
+    ctx.fillStyle = "rgba(34, 211, 238, 0.82)";
+    ctx.fillText("⚡ EV", 132, 765);
+    ctx.fillStyle = "rgba(250, 204, 21, 0.82)";
+    ctx.fillText("⚖️ TONAJ", 865, 765);
+
+    // Yaya geçidi (Zebra) çizgileri
+    ctx.fillStyle = "rgba(248, 250, 252, 0.85)";
+    [205, 512, 815].forEach((zx) => {
+      for (let s = -48; s <= 48; s += 24) {
+        ctx.fillRect(zx + s - 7, 888, 14, 48);
       }
     });
 
-    // Giriş / Çıkış sarı yön şeritleri
-    [to3DX(98), to3DX(412)].forEach((lx) => {
-      const stripe = box(0.24, 0.03, 10.5, "#facc15", { shadow: false });
-      stripe.position.set(lx, 0.09, to3DZ(110));
-      group.add(stripe);
-    });
+    const tex = new THREE.CanvasTexture(c);
+    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = 4;
+    tex.__cached = true;
+    texCache[key] = tex;
+    return tex;
+  }
 
-    // Otoyol Girişi Işıklı 3D Yakıt Fiyat Totemi (Canlı Fiyat + Özel Marka Adı!)
+  function buildStationScene(group, data, stMeta) {
+    addCommonEnvironment(group, "station");
+
     const M23 = window.MechanicsV23;
     const brandFull = M23 ? M23.ensureV23(data).brandName : "ŞEHİR PATRONU";
+    const brandShort = M23 ? M23.getBrandShort(data) : "SON";
     const neonObj = M23 ? M23.getNeonTheme(data) : { hex: "#facc15", glow: "#fde047", dark: "#991b1b" };
 
+    // 1. Tek Çizim Çağrılı (1 Draw-Call) Gerçekçi Asfalt Ön Saha + Kaldırım Bordürleri!
+    const fcTex = createStationForecourtTex();
+    const forecourtApron = box(41.8, 0.09, 39.2, "#ffffff", { map: fcTex, texKey: "station_forecourt_v43", rough: 0.72, metal: 0.08, shadow: false });
+    forecourtApron.position.set(0, 0.055, to3DZ(268));
+    forecourtApron.receiveShadow = true;
+    group.add(forecourtApron);
+
+    const walkStrip = box(40.2, 0.14, 1.25, "#dbe4ee", { rough: 0.72, shadow: false });
+    walkStrip.position.set(0, 0.09, to3DZ(468));
+    group.add(walkStrip);
+
+    // Giriş ve Çıkışta Rüzgarla Salınan Modern Yelken (Plaj/İstasyon) Bayraklar!
+    [
+      [to3DX(74), to3DZ(90), neonObj.hex],
+      [to3DX(430), to3DZ(90), "#22c55e"]
+    ].forEach(([fx, fz, fCol], fi) => {
+      const pole = cyl(0.05, 0.07, 3.6, 6, "#e2e8f0", { metal: 0.6, shadow: false });
+      pole.position.set(fx, 1.8, fz);
+      const pivot = new THREE.Group();
+      pivot.position.set(fx, 2.35, fz);
+      const cloth = box(0.75, 2.05, 0.05, fCol, { emissive: fCol, emInt: 0.38, rough: 0.45, shadow: false });
+      cloth.position.set(0.38, 0, 0);
+      pivot.add(cloth);
+      pivot.userData.phase = fi * 1.7;
+      animRefs.sailFlags.push(pivot);
+      group.add(pole, pivot);
+    });
+
+    // 2. Otoyol Girişi Işıklı Mimari Fiyat Totemi (Taş Kaide + Alüminyum Gövde + Canlı LED!)
     const totemGroup = new THREE.Group();
-    const tBase = box(1.8, 0.45, 1.2, "#334155");
-    tBase.position.y = 0.22;
+    const tPlinth = box(2.2, 0.52, 1.35, "#1e293b", { rough: 0.5, metal: 0.3 });
+    tPlinth.position.y = 0.26;
+    const tTrim = box(2.32, 0.1, 1.46, neonObj.hex, { emissive: neonObj.hex, emInt: 0.75, shadow: false });
+    tTrim.position.y = 0.54;
     const tTex = createTotemTexture(data);
     const tMat = new THREE.MeshStandardMaterial({
       map: tTex,
       emissive: new THREE.Color("#ffffff"),
       emissiveMap: tTex,
-      emissiveIntensity: 0.65,
-      roughness: 0.24
+      emissiveIntensity: 0.72,
+      roughness: 0.2
     });
-    const tSide = getMat("#0f172a", { metal: 0.5, rough: 0.35 });
-    const tPylon = new THREE.Mesh(new THREE.BoxGeometry(2.4, 5.2, 0.58), [tSide, tSide, tSide, tSide, tMat, tMat]);
-    tPylon.position.y = 3.0;
+    const tSide = getMat("#0f172a", { metal: 0.65, rough: 0.28 });
+    const tPylon = new THREE.Mesh(new THREE.BoxGeometry(2.55, 5.6, 0.64), [tSide, tSide, tSide, tSide, tMat, tMat]);
+    tPylon.position.y = 3.35;
     tPylon.castShadow = true;
-    totemGroup.add(tBase, tPylon);
-    totemGroup.position.set(to3DX(56), 0, to3DZ(92));
-    totemGroup.rotation.y = 0.35;
+    totemGroup.add(tPlinth, tTrim, tPylon);
+    totemGroup.position.set(to3DX(54), 0, to3DZ(92));
+    totemGroup.rotation.y = 0.32;
     group.add(totemGroup);
 
-    // 2. Otoyol Dev Işıklı Reklam Tabelası (Kendi Marka Adın & Neon Rengin!)
     if (data.billboardInstalled) {
       const bGroup = new THREE.Group();
-      const leg1 = cyl(0.16, 0.2, 4.4, 6, "#64748b", { metal: 0.5 });
-      leg1.position.set(-3.0, 2.2, 0);
-      const leg2 = cyl(0.16, 0.2, 4.4, 6, "#64748b", { metal: 0.5 });
-      leg2.position.set(3.0, 2.2, 0);
+      [-3.1, 3.1].forEach((bx) => {
+        const leg = cyl(0.18, 0.22, 4.6, 8, "#475569", { metal: 0.6 });
+        leg.position.set(bx, 2.3, 0);
+        bGroup.add(leg);
+      });
       const bTex = createSignTexture(`★ ${brandFull} ★`, neonObj.dark || "#991b1b", "#fef9c3", neonObj.hex);
-      const bMat = new THREE.MeshStandardMaterial({ map: bTex, emissive: new THREE.Color("#ffffff"), emissiveMap: bTex, emissiveIntensity: 0.58 });
-      const board = new THREE.Mesh(new THREE.BoxGeometry(8.2, 2.0, 0.42), bMat);
-      board.position.set(0, 4.9, 0);
+      const bMat = new THREE.MeshStandardMaterial({ map: bTex, emissive: new THREE.Color("#ffffff"), emissiveMap: bTex, emissiveIntensity: 0.64 });
+      const board = new THREE.Mesh(new THREE.BoxGeometry(8.6, 2.15, 0.45), bMat);
+      board.position.set(0, 5.05, 0);
       board.castShadow = true;
-      bGroup.add(leg1, leg2, board);
+      bGroup.add(board);
       bGroup.position.set(to3DX(255), 0, to3DZ(76));
       group.add(bGroup);
     }
 
-    group.add(createStreetLamp3D(128, 93));
-    group.add(createStreetLamp3D(382, 93));
-    group.add(createStreetLamp3D(34, 470));
-    group.add(createStreetLamp3D(446, 470));
+    group.add(createStreetLamp3D(126, 92));
+    group.add(createStreetLamp3D(384, 92));
+    group.add(createStreetLamp3D(34, 468));
+    group.add(createStreetLamp3D(446, 468));
 
-    // 3. 3D Yakıt Silosu + Canlı Seviye Çubuğu
+    // 3. 3D Endüstriyel Yakıt Silosu + Seviye Göstergesi
     const tankX = to3DX(stMeta.TANK_POS.x);
     const tankZ = to3DZ(stMeta.TANK_POS.y);
-    const tankBase = box(4.0, 0.3, 6.0, "#1e293b");
+    const tankBase = box(4.1, 0.32, 5.8, "#1e293b");
     tankBase.position.set(tankX, 0.16, tankZ);
     group.add(tankBase);
-    // Yakıt Silosu Koruma Dubaları (Sarı-Siyah Güvenlik Bariyerleri!)
-    [[-1.85, -2.8], [1.85, -2.8], [-1.85, 2.8], [1.85, 2.8]].forEach(([bx, bz]) => {
-      const bol = cyl(0.14, 0.15, 0.95, 8, "#facc15", { rough: 0.35 });
-      bol.position.set(tankX + bx, 0.52, tankZ + bz);
-      const tip = cyl(0.15, 0.15, 0.22, 8, "#0f172a");
-      tip.position.set(tankX + bx, 0.88, tankZ + bz);
-      group.add(bol, tip);
+    [[-1.85, -2.65], [1.85, -2.65], [-1.85, 2.65], [1.85, 2.65]].forEach(([bx, bz]) => {
+      const bol = cyl(0.13, 0.14, 0.92, 8, "#facc15", { rough: 0.35, shadow: false });
+      bol.position.set(tankX + bx, 0.5, tankZ + bz);
+      group.add(bol);
     });
-    // Gerçekçi Hafif Lastik İzi Sürüş Koridoru (Otoyol Girişinden Pompalara!)
-    const trackMat = getMat("#1e293b", { op: 0.22, rough: 0.92, shadow: false });
-    [[-0.7, 0], [0.7, 0]].forEach(([ox]) => {
-      const trV = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 22), trackMat);
-      trV.rotation.x = -Math.PI / 2;
-      trV.position.set(to3DX(98) + ox, 0.085, to3DZ(165));
-      group.add(trV);
-    });
-    const silo = cyl(1.25, 1.25, 5.0, 16, "#e2e8f0", { metal: 0.5, rough: 0.28 });
+    const silo = cyl(1.26, 1.26, 5.0, 16, "#f1f5f9", { metal: 0.58, rough: 0.24 });
     silo.position.set(tankX, 2.7, tankZ);
-    group.add(silo);
-    const band = cyl(1.28, 1.28, 0.85, 16, "#ef4444");
+    const band = cyl(1.3, 1.3, 0.85, 16, neonObj.dark || "#dc2626", { rough: 0.35 });
     band.position.set(tankX, 3.6, tankZ);
-    group.add(band);
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(1.25, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), getMat("#cbd5e1", { metal: 0.5 }));
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(1.26, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), getMat("#cbd5e1", { metal: 0.58 }));
     cap.position.set(tankX, 5.2, tankZ);
-    group.add(cap);
-    const gauge = box(0.42, 3.8, 0.42, "#22c55e", { emissive: "#4ade80", emInt: 0.9 });
-    gauge.position.set(tankX + 1.32, 2.5, tankZ);
+    const gauge = box(0.42, 3.8, 0.42, "#22c55e", { emissive: "#4ade80", emInt: 0.95, shadow: false });
+    gauge.position.set(tankX + 1.34, 2.5, tankZ);
     animRefs.fuelFillMesh = gauge;
-    group.add(gauge);
+    group.add(silo, band, cap, gauge);
 
-    // 4. 9 Adet 3D Yakıt Pompası + Şık İnce Neon Kanopiler
+    // 3B HAVA-SU KULESİ & KARADENİZ SEMAVER İKRAM ADASI (v43.0 — x=58, y=214)
+    const v43St = (data.empire && data.empire.v43) || {};
+    const samX = to3DX(58);
+    const samZ = to3DZ(214);
+    if (v43St.samovarUnlocked) {
+      const sPad = box(3.5, 0.24, 3.8, "#cbd5e1", { rough: 0.62 });
+      sPad.position.set(samX, 0.13, samZ);
+      const sCurb = box(3.66, 0.1, 3.96, "#10b981", { emissive: "#059669", emInt: 0.45, shadow: false });
+      sCurb.position.set(samX, 0.26, samZ);
+      // Dijital Yeşil HAVA-SU Kulesi
+      const airTower = box(0.68, 2.05, 0.52, "#059669", { metal: 0.35, rough: 0.28 });
+      airTower.position.set(samX - 0.95, 1.24, samZ - 0.85);
+      const airLcd = box(0.48, 0.42, 0.56, "#dcfce7", { emissive: "#34d399", emInt: 0.95, shadow: false });
+      airLcd.position.set(samX - 0.95, 1.72, samZ - 0.85);
+      // Bakır Karadeniz Semaveri & Ahşap İkram Tezgâhı + Tente
+      const teaCounter = box(1.55, 0.96, 0.92, "#78350f", { rough: 0.72 });
+      teaCounter.position.set(samX + 0.65, 0.7, samZ + 0.45);
+      const copperUrn = cyl(0.32, 0.26, 0.82, 12, "#d97706", { metal: 0.78, rough: 0.2, emissive: "#b45309", emInt: 0.28 });
+      copperUrn.position.set(samX + 0.65, 1.56, samZ + 0.45);
+      const chimney = cyl(0.08, 0.1, 0.46, 8, "#fbbf24", { metal: 0.8, rough: 0.2, shadow: false });
+      chimney.position.set(samX + 0.65, 2.15, samZ + 0.45);
+      const teaAwning = new THREE.Mesh(new THREE.ConeGeometry(1.55, 0.58, 8), getMat("#dc2626", { rough: 0.5 }));
+      teaAwning.position.set(samX + 0.65, 2.75, samZ + 0.45);
+      teaAwning.castShadow = true;
+      group.add(sPad, sCurb, airTower, airLcd, teaCounter, copperUrn, chimney, teaAwning);
+      for (let si = 0; si < 3; si++) {
+        const stPuff = new THREE.Mesh(
+          new THREE.SphereGeometry(0.22, 7, 7),
+          getMat("#f8fafc", { op: 0.42, shadow: false })
+        );
+        stPuff.position.set(samX + 0.65, 2.4 + si * 0.45, samZ + 0.45);
+        stPuff.userData = { baseX: samX + 0.65, baseZ: samZ + 0.45, phase: si * 0.33 };
+        animRefs.samovarSteam.push(stPuff);
+        group.add(stPuff);
+      }
+    } else {
+      const lockedSam = box(3.2, 0.12, 3.4, "#1e293b", { op: 0.58, shadow: false });
+      lockedSam.position.set(samX, 0.08, samZ);
+      group.add(lockedSam);
+    }
+
+    // 4. BÜTÜNLEŞİK MİMARİ OTOYOL KANOPİSİ (Kuzey P1..P5 Kanopisi + Güney LPG & P6..P9 Kanopisi + Cam Saçak!)
+    const buildUnifiedCanopyWing = (minX, maxX, rowZ, wingTitle, hasVipEnd) => {
+      const cx = (minX + maxX) * 0.5;
+      const cw = maxX - minX + 5.8;
+      const cd = 5.4;
+      const roofY = 4.32;
+
+      // İnci beyazı kompozit üst gövde + koyu antrasit iç çerçeve + 360° neon şerit
+      const deck = box(cw, 0.46, cd, "#f1f5f9", { metal: 0.38, rough: 0.26 });
+      deck.position.set(cx, roofY, rowZ + 0.35);
+      const darkBand = box(cw + 0.14, 0.24, cd + 0.14, "#0f172a", { metal: 0.55, rough: 0.3, shadow: false });
+      darkBand.position.set(cx, roofY + 0.12, rowZ + 0.35);
+      const ledBand = box(cw + 0.22, 0.14, cd + 0.22, neonObj.hex, {
+        emissive: neonObj.glow || neonObj.hex,
+        emInt: 1.15,
+        rough: 0.2,
+        shadow: false
+      });
+      ledBand.position.set(cx, roofY - 0.19, rowZ + 0.35);
+
+      // Kanopi ön/arka ışıklı marka alınlık tabelası
+      const cSignTex = createSignTexture(wingTitle, neonObj.dark || "#0f172a", "#fef9c3", hasVipEnd ? "#fde047" : neonObj.hex);
+      const cSignMat = new THREE.MeshStandardMaterial({
+        map: cSignTex,
+        emissive: new THREE.Color("#ffffff"),
+        emissiveMap: cSignTex,
+        emissiveIntensity: 0.68,
+        roughness: 0.24
+      });
+      const fasciaSign = new THREE.Mesh(new THREE.BoxGeometry(Math.min(cw * 0.52, 12.5), 0.76, 0.24), cSignMat);
+      fasciaSign.position.set(cx, roofY + 0.54, rowZ + 0.35 + cd * 0.5);
+      group.add(deck, darkBand, ledBand, fasciaSign);
+    };
+
+    buildUnifiedCanopyWing(to3DX(144), to3DX(368), to3DZ(142), `★ ${brandFull} ★`, data.pumpsUnlocked >= 5);
+    buildUnifiedCanopyWing(to3DX(data.lpgUnlocked ? 96 : 158), to3DX(356), to3DZ(262), `${brandShort} EXPRESS • AKARYAKIT`, data.pumpsUnlocked >= 9);
+
+    // Kanopileri Market Meydanına Bağlayan Yarı Saydam Çelik-Cam Yaya Saçağı
+    const walkCanopy = box(2.2, 0.12, 21.5, "#bae6fd", { metal: 0.65, rough: 0.14, op: 0.42, shadow: false });
+    walkCanopy.position.set(to3DX(122), 3.75, to3DZ(318));
+    group.add(walkCanopy);
+
+    // 9 Pompa Adası: Taşıyıcı V-Kolonlar + Dijital Çok Tabancalı Pompalar + Gömme Tavan LED'leri
     stMeta.PUMPS.forEach((p, idx) => {
       const px = to3DX(p.x);
       const pz = to3DZ(p.y);
       const unlocked = idx < data.pumpsUnlocked;
       const isVip = !!p.isVip;
 
+      // Kanopi taşıyıcı mimari kolon (yalnızca ada merkezine basar, sürüş şeritlerini kapatmaz!)
+      if (idx % 2 === 0 || idx === 4 || idx === 8) {
+        const plinth = box(0.62, 0.72, 0.62, "#1e293b", { rough: 0.55, shadow: false });
+        plinth.position.set(px - 1.65, 0.36, pz);
+        const col = cyl(0.2, 0.24, 3.85, 8, "#e2e8f0", { metal: 0.55, rough: 0.25 });
+        col.position.set(px - 1.65, 2.35, pz);
+        group.add(plinth, col);
+      }
+
       if (!unlocked) {
-        const slot = box(4.0, 0.12, 4.8, "#1e293b", { op: 0.55 });
-        slot.position.set(px, 0.08, pz + 1.0);
-        group.add(slot);
+        const slot = box(3.8, 0.14, 1.15, "#1e293b", { op: 0.65, shadow: false });
+        slot.position.set(px, 0.09, pz);
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.58, 8), getMat("#f97316", { rough: 0.45, shadow: false }));
+        cone.position.set(px, 0.38, pz);
+        group.add(slot, cone);
         return;
       }
 
-      const island = box(4.2, 0.28, 1.2, "#cbd5e1");
-      island.position.set(px, 0.16, pz);
-      // Pompa Adası Koruyucu Sarı Çelik Dubalar
-      const bL = cyl(0.11, 0.12, 0.78, 8, "#facc15", { rough: 0.35 });
-      bL.position.set(px - 2.02, 0.45, pz);
-      const bR = cyl(0.11, 0.12, 0.78, 8, "#facc15", { rough: 0.35 });
-      bR.position.set(px + 2.02, 0.45, pz);
-      group.add(island, bL, bR);
+      const island = box(4.3, 0.26, 1.28, "#e2e8f0", { rough: 0.55 });
+      island.position.set(px, 0.15, pz);
+      const islandRim = box(4.38, 0.08, 1.34, isVip ? "#facc15" : "#ef4444", { shadow: false });
+      islandRim.position.set(px, 0.25, pz);
+      const bL = cyl(0.1, 0.12, 0.78, 8, "#facc15", { rough: 0.32, shadow: false });
+      bL.position.set(px - 1.98, 0.46, pz);
+      const bR = cyl(0.1, 0.12, 0.78, 8, "#facc15", { rough: 0.32, shadow: false });
+      bR.position.set(px + 1.98, 0.46, pz);
 
-      const pumpBody = box(1.2, 1.65, 0.8, isVip ? "#eab308" : "#ef4444", { metal: 0.25, rough: 0.32 });
-      pumpBody.position.set(px, 1.08, pz);
-      const screen = box(0.85, 0.48, 0.86, "#e0f2fe", { emissive: "#38bdf8", emInt: 0.8 });
-      screen.position.set(px, 1.45, pz);
-      group.add(pumpBody, screen);
+      const pumpBody = box(1.28, 1.82, 0.76, isVip ? "#d97706" : "#dc2626", { metal: 0.32, rough: 0.26 });
+      pumpBody.position.set(px, 1.14, pz);
+      const pumpArch = box(1.42, 0.28, 0.84, "#f8fafc", { metal: 0.45, rough: 0.22, shadow: false });
+      pumpArch.position.set(px, 2.12, pz);
+      const screen = box(0.88, 0.5, 0.82, "#e0f2fe", { emissive: "#38bdf8", emInt: 0.9, shadow: false });
+      screen.position.set(px, 1.52, pz);
+      const nozzleG = box(0.12, 0.42, 0.8, "#22c55e", { shadow: false });
+      nozzleG.position.set(px - 0.52, 1.05, pz);
+      const nozzleY = box(0.12, 0.42, 0.8, "#facc15", { shadow: false });
+      nozzleY.position.set(px + 0.52, 1.05, pz);
+      const trashBin = cyl(0.2, 0.18, 0.62, 8, "#334155", { shadow: false });
+      trashBin.position.set(px + 1.35, 0.44, pz);
 
-      const p1 = cyl(0.11, 0.13, 3.5, 8, "#e2e8f0", { metal: 0.5 });
-      p1.position.set(px - 1.7, 1.85, pz);
-      const p2 = cyl(0.11, 0.13, 3.5, 8, "#e2e8f0", { metal: 0.5 });
-      p2.position.set(px + 1.7, 1.85, pz);
-      group.add(p1, p2);
-
-      const canopy = box(4.8, 0.36, 3.2, isVip ? "#92400e" : "#1e293b", { metal: 0.35, rough: 0.3 });
-      canopy.position.set(px, 3.7, pz + 0.3);
-      const neonStrip = box(4.92, 0.15, 3.32, isVip ? "#fde047" : neonObj.hex, {
-        emissive: isVip ? "#facc15" : neonObj.hex,
-        emInt: 1.25
-      });
-      neonStrip.position.set(px, 3.54, pz + 0.3);
-      // Kanopi altı sıcak LED aydınlatma + yer ışık halesi
+      // Gömme tavan LED paneli + zemin yumuşak ışık halesi (PointLight kullanmadan!)
+      const ceilLed = box(3.2, 0.06, 1.8, "#fefce8", { emissive: "#fef08a", emInt: 1.05, shadow: false });
+      ceilLed.position.set(px, 4.06, pz + 0.35);
       const underGlow = new THREE.Mesh(
-        new THREE.PlaneGeometry(4.2, 2.6),
-        getMat("#fef9c3", { emissive: "#fef08a", emInt: 0.45, op: 0.12, shadow: false })
+        new THREE.PlaneGeometry(4.4, 3.2),
+        getMat("#fef9c3", { emissive: "#fde047", emInt: 0.5, op: 0.13, shadow: false })
       );
       underGlow.rotation.x = -Math.PI / 2;
-      underGlow.position.set(px, 0.09, pz + 0.6);
-      group.add(canopy, neonStrip, underGlow);
+      underGlow.position.set(px, 0.095, pz + 0.8);
+      group.add(island, islandRim, bL, bR, pumpBody, pumpArch, screen, nozzleG, nozzleY, trashBin, ceilLed, underGlow);
     });
 
-    // 5. 🔵 3D LPG Adası
+    // 5. 🔵 3D LPG Adası & Basınçlı Beyaz Tank
     if (data.lpgUnlocked) {
       const lx = to3DX(stMeta.LPG_POS.x);
       const lz = to3DZ(stMeta.LPG_POS.y);
       const tx = to3DX(stMeta.LPG_POS.tankX);
       const tz = to3DZ(stMeta.LPG_POS.tankY);
 
-      const lpgTank = cyl(0.92, 0.92, 4.0, 14, "#f8fafc", { metal: 0.35, rough: 0.22 });
+      const lpgTank = cyl(0.92, 0.92, 4.0, 14, "#f8fafc", { metal: 0.42, rough: 0.2 });
       lpgTank.rotation.x = Math.PI / 2;
       lpgTank.position.set(tx, 1.15, tz);
-      const band = cyl(0.96, 0.96, 1.1, 14, "#0284c7", { emissive: "#0284c7", emInt: 0.35 });
-      band.rotation.x = Math.PI / 2;
-      band.position.set(tx, 1.15, tz);
-      group.add(lpgTank, band);
-
-      const lpgCan = box(4.4, 0.34, 2.9, "#0284c7", { emissive: "#0284c7", emInt: 0.4 });
-      lpgCan.position.set(lx, 3.55, lz + 0.3);
-      const lp1 = cyl(0.11, 0.11, 3.4, 6, "#e2e8f0");
-      lp1.position.set(lx - 1.6, 1.75, lz);
-      const lp2 = cyl(0.11, 0.11, 3.4, 6, "#e2e8f0");
-      lp2.position.set(lx + 1.6, 1.75, lz);
-      group.add(lpgCan, lp1, lp2);
+      const lpgBand = cyl(0.96, 0.96, 1.1, 14, "#0284c7", { emissive: "#0284c7", emInt: 0.42, shadow: false });
+      lpgBand.rotation.x = Math.PI / 2;
+      lpgBand.position.set(tx, 1.15, tz);
+      const lpgIsland = box(3.8, 0.24, 1.2, "#e2e8f0", { rough: 0.55 });
+      lpgIsland.position.set(lx, 0.14, lz);
+      const lpgDisp = box(1.1, 1.72, 0.74, "#0284c7", { metal: 0.35, rough: 0.26 });
+      lpgDisp.position.set(lx, 1.08, lz);
+      const lpgCol = cyl(0.18, 0.22, 3.85, 8, "#e2e8f0", { metal: 0.55 });
+      lpgCol.position.set(lx - 1.5, 2.35, lz);
+      group.add(lpgTank, lpgBand, lpgIsland, lpgDisp, lpgCol);
     }
 
-    // 6. 🚌 Otobüs Peronu & 🥖 Taş Fırın
+    // 6. 🚌 Otobüs Peronu & 🥖 Sıcak Taş Fırın
     if (data.busBakeryUnlocked) {
       const b = stMeta.BUS_BAY_POS;
       const bx = to3DX(b.x + b.w - 32);
       const bz = to3DZ(b.y + b.h / 2);
-      const oven = box(4.8, 2.3, 2.7, "#8a3717", { rough: 0.85 });
-      oven.position.set(bx, 1.15, bz);
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(1.25, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), getMat("#b45309", { rough: 0.78 }));
-      dome.position.set(bx - 0.9, 2.3, bz);
+      const shelter = box(7.4, 2.55, 2.2, "#0f172a", { metal: 0.5, rough: 0.32 });
+      shelter.position.set(to3DX(b.x + 62), 1.32, bz);
+      const shelterGlass = box(6.8, 1.85, 2.28, "#7dd3fc", { op: 0.36, rough: 0.12, shadow: false });
+      shelterGlass.position.set(to3DX(b.x + 62), 1.22, bz);
+      const oven = box(4.8, 2.35, 2.75, "#7c2d12", { rough: 0.82 });
+      oven.position.set(bx, 1.18, bz);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(1.28, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), getMat("#b45309", { rough: 0.75 }));
+      dome.position.set(bx - 0.9, 2.35, bz);
       const fire = new THREE.Mesh(
-        new THREE.SphereGeometry(0.45, 8, 8),
-        getMat("#f97316", { emissive: "#fb923c", emInt: 1.8, shadow: false })
+        new THREE.SphereGeometry(0.46, 8, 8),
+        getMat("#f97316", { emissive: "#fb923c", emInt: 1.85, shadow: false })
       );
-      fire.position.set(bx - 0.9, 0.7, bz + 1.25);
+      fire.position.set(bx - 0.9, 0.72, bz + 1.28);
       animRefs.fireMesh = fire;
-      group.add(oven, dome, fire);
+      group.add(shelter, shelterGlass, oven, dome, fire);
     }
 
-    // 7. Band 3 — 5 Servis Binası (Aralarında TEMİZ BOŞLUKLAR + Parapet + 3D Tabelalar!)
+    // 7. Band 3 — Modern Çatı Işıklıklı Sürüş Tüneli Servis Arkadı (EV • Yıkama • Tamir • Çekici • Kantar)
     const addServiceBay3D = (b, unlocked, wallCol, roofCol, accentCol, label, type) => {
       const cx = to3DX(b.x + b.w / 2);
       const cz = to3DZ(b.y + b.h / 2);
-      const bw = b.w * SCALE - 1.1; // Binalar arasında nefes alan boşluk!
-      const bd = b.h * SCALE - 1.0;
+      const bw = b.w * SCALE - 0.95;
+      const bd = b.h * SCALE - 0.95;
       if (!unlocked) {
-        const plot = box(bw, 0.14, bd, "#1e293b", { op: 0.55 });
+        const plot = box(bw, 0.14, bd, "#1e293b", { op: 0.52, shadow: false });
         plot.position.set(cx, 0.08, cz);
         group.add(plot);
         return;
       }
-      const floor = box(bw + 0.3, 0.16, bd + 0.3, "#1e293b", { shadow: false });
+      const floor = box(bw + 0.32, 0.16, bd + 0.32, "#1e293b", { rough: 0.78, shadow: false });
       floor.position.set(cx, 0.08, cz);
       group.add(floor);
 
-      const bayH = 2.65;
-      const lw = box(0.38, bayH, bd, wallCol, { rough: 0.6 });
-      lw.position.set(cx - bw / 2 + 0.2, bayH / 2 + 0.1, cz);
-      const rw = box(0.38, bayH, bd, wallCol, { rough: 0.6 });
-      rw.position.set(cx + bw / 2 - 0.2, bayH / 2 + 0.1, cz);
-      group.add(lw, rw);
+      const bayH = 2.95;
+      // Yan cephe çelik-cam tünel duvarları + sarı-siyah giriş portal çerçevesi
+      const lw = box(0.36, bayH, bd, "#1e293b", { metal: 0.45, rough: 0.42 });
+      lw.position.set(cx - bw / 2 + 0.18, bayH / 2 + 0.1, cz);
+      const rw = box(0.36, bayH, bd, "#1e293b", { metal: 0.45, rough: 0.42 });
+      rw.position.set(cx + bw / 2 - 0.18, bayH / 2 + 0.1, cz);
+      const glassBandL = box(0.42, 1.15, bd * 0.68, type === "wash" ? "#38bdf8" : "#93c5fd", {
+        op: type === "wash" ? 0.44 : 0.32,
+        rough: 0.12,
+        shadow: false
+      });
+      glassBandL.position.set(cx - bw / 2 + 0.18, 1.65, cz);
+      const portalTop = box(bw + 0.12, 0.24, 0.32, accentCol, { emissive: accentCol, emInt: 0.65, shadow: false });
+      portalTop.position.set(cx, bayH + 0.02, cz - bd / 2 + 0.16);
+      group.add(lw, rw, glassBandL, portalTop);
 
-      addDetailedRoof(group, cx, bayH + 0.2, cz, bw, bd, roofCol, accentCol, label, wallCol);
+      addDetailedRoof(group, cx, bayH + 0.22, cz, bw, bd, "#0f172a", accentCol, label, wallCol);
 
       if (type === "ev") {
-        const ch = box(0.62, 2.0, 0.62, "#e0f2fe", { emissive: "#22d3ee", emInt: 1.05 });
-        ch.position.set(cx - bw / 2 + 0.95, 1.05, cz);
-        const evPad = box(bw - 1.5, 0.05, bd - 1.5, "#10b981", { emissive: "#059669", emInt: 0.35, shadow: false });
+        const ch = box(0.72, 2.15, 0.68, "#f8fafc", { emissive: "#22d3ee", emInt: 0.85 });
+        ch.position.set(cx - bw / 2 + 0.92, 1.15, cz);
+        const evArch = box(bw - 1.1, 0.18, 0.45, "#22d3ee", { emissive: "#06b6d4", emInt: 0.95, shadow: false });
+        evArch.position.set(cx, 2.45, cz);
+        const evPad = box(bw - 1.4, 0.05, bd - 1.4, "#10b981", { emissive: "#059669", emInt: 0.42, shadow: false });
         evPad.position.set(cx, 0.18, cz);
-        group.add(ch, evPad);
+        group.add(ch, evArch, evPad);
       } else if (type === "wash") {
-        // Oto Yıkama Dönen Köpüklü Mavi Fırça Silindirleri!
         [-bw * 0.25, bw * 0.25].forEach((ox) => {
-          const roller = cyl(0.55, 0.55, 2.1, 10, "#38bdf8", { emissive: "#0ea5e9", emInt: 0.45, rough: 0.55 });
-          roller.position.set(cx + ox, 1.25, cz);
-          const core = cyl(0.16, 0.16, 2.35, 6, "#e2e8f0", { metal: 0.6 });
-          core.position.set(cx + ox, 1.25, cz);
+          const roller = cyl(0.56, 0.56, 2.25, 12, "#38bdf8", { emissive: "#0ea5e9", emInt: 0.5, rough: 0.5 });
+          roller.position.set(cx + ox, 1.32, cz);
+          const core = cyl(0.16, 0.16, 2.5, 6, "#e2e8f0", { metal: 0.6, shadow: false });
+          core.position.set(cx + ox, 1.32, cz);
           group.add(roller, core);
           animRefs.washRollers.push(roller);
         });
       } else if (type === "garage") {
-        // Tamirhane Sarı Hidrolik Lift Direkleri + Kırmızı Alet Dolabı!
         [-bw * 0.28, bw * 0.28].forEach((ox) => {
-          const lift = box(0.28, 2.2, 0.28, "#facc15", { metal: 0.45 });
-          lift.position.set(cx + ox, 1.15, cz);
+          const lift = box(0.3, 2.35, 0.3, "#facc15", { metal: 0.5 });
+          lift.position.set(cx + ox, 1.22, cz);
           group.add(lift);
         });
-        const chest = box(0.85, 0.95, 0.55, "#dc2626", { metal: 0.35 });
-        chest.position.set(cx, 0.55, cz + bd * 0.34);
+        const chest = box(0.92, 1.0, 0.58, "#dc2626", { metal: 0.4 });
+        chest.position.set(cx - bw * 0.26, 0.58, cz + bd * 0.32);
         group.add(chest);
       } else if (type === "scale") {
-        const plate = box(bw - 1.2, 0.22, bd - 1.4, "#facc15", { metal: 0.45 });
+        const plate = box(bw - 1.1, 0.24, bd - 1.2, "#eab308", { metal: 0.55, rough: 0.38 });
         plate.position.set(cx, 0.18, cz);
-        group.add(plate);
+        const kiosk = box(0.65, 1.75, 0.65, "#0f172a", { emissive: "#fde047", emInt: 0.45 });
+        kiosk.position.set(cx + bw * 0.3, 1.0, cz);
+        group.add(plate, kiosk);
       }
     };
 
-    addServiceBay3D(stMeta.EV_POS, data.evUnlocked, "#0c4a6e", "#1e293b", "#22d3ee", "⚡ EV", "ev");
-    addServiceBay3D(stMeta.WASH_POS, data.carWashUnlocked, "#0369a1", "#1e293b", "#38bdf8", "🚿 YIKAMA", "wash");
-    addServiceBay3D(stMeta.GARAGE_POS, data.garageUnlocked, "#4c1d95", "#1e293b", "#c084fc", "🔧 TAMİR", "garage");
-    addServiceBay3D(stMeta.TOW_POS, data.towUnlocked, "#92400e", "#1e293b", "#f59e0b", "🚜 ÇEKİCİ", "tow");
-    addServiceBay3D(stMeta.SCALE_POS, data.scaleUnlocked, "#78350f", "#1e293b", "#facc15", "⚖️ KANTAR", "scale");
+    addServiceBay3D(stMeta.EV_POS, data.evUnlocked, "#0c4a6e", "#0f172a", "#22d3ee", "⚡ EV ŞARJ", "ev");
+    addServiceBay3D(stMeta.WASH_POS, data.carWashUnlocked, "#0369a1", "#0f172a", "#38bdf8", "🚿 OTO YIKAMA", "wash");
+    addServiceBay3D(stMeta.GARAGE_POS, data.garageUnlocked, "#4c1d95", "#0f172a", "#c084fc", "🔧 TAMİRHANE", "garage");
+    addServiceBay3D(stMeta.TOW_POS, data.towUnlocked, "#92400e", "#0f172a", "#f59e0b", "🚜 7/24 ÇEKİCİ", "tow");
+    addServiceBay3D(stMeta.SCALE_POS, data.scaleUnlocked, "#78350f", "#0f172a", "#facc15", "⚖️ TIR KANTARI", "scale");
 
-    // 8. Band 4 — 3D Market, Restoran ve Mini Motel (Işıklı Cam Vitrinler + İç Kasa/Oda Işıkları + Taş Meydan!)
-    const patioTex = createPaverTexture("#475569", "rgba(15,23,42,0.38)", 16, 4, "station_front_patio");
-    const patioFloor = box(40.8, 0.11, 12.2, "#ffffff", { map: patioTex, texKey: "station_front_patio", rough: 0.8, shadow: false });
+    // 8. Band 4 — Yaya Meydanı, Süpermarket, Restoran & 2 Katlı Traverten-Ahşap Butik Motel!
+    const patioTex = createPaverTexture("#64748b", "rgba(15,23,42,0.34)", 16, 4, "station_front_patio_v43");
+    const patioFloor = box(40.8, 0.12, 12.2, "#ffffff", { map: patioTex, texKey: "station_front_patio_v43", rough: 0.76, shadow: false });
     patioFloor.position.set(0, 0.075, to3DZ(526));
     patioFloor.receiveShadow = true;
     group.add(patioFloor);
@@ -4657,36 +4893,81 @@ window.Engine3D = (function () {
     const buildFrontBuilding = (b, unlocked, wallHex, roofCol, neonCol, title, kind) => {
       const cx = to3DX(b.x + b.w / 2);
       const cz = to3DZ(b.y + b.h / 2);
-      const bw = b.w * SCALE - 1.4; // Binalar bitişik yapışmaz, aralarında şık yol görünür!
-      const bd = b.h * SCALE - 1.4;
+      const bw = b.w * SCALE - 1.35;
+      const bd = b.h * SCALE - 1.35;
       if (!unlocked) {
-        const plot = box(bw, 0.14, bd, "#1e293b", { op: 0.55 });
+        const plot = box(bw, 0.14, bd, "#1e293b", { op: 0.52, shadow: false });
         plot.position.set(cx, 0.08, cz);
         group.add(plot);
         return;
       }
-      const bh = kind === "motel" ? 4.9 : 3.5;
-      const winTex = createWindowFacadeTexture(wallHex, "#1e293b", "#fde68a", 4, kind === "motel" ? 2 : 1, true);
-      const sideMat = getMat(wallHex, { rough: 0.68 });
+
+      if (kind === "motel") {
+        // 2 Katlı Sıcak Traverten & Sedir Ahşap Panjurlu Butik Otel!
+        const bh = 5.4;
+        const plinth = box(bw + 0.35, 0.42, bd + 0.35, "#334155", { rough: 0.7 });
+        plinth.position.set(cx, 0.24, cz);
+        const lowerBody = box(bw, 2.45, bd, "#e7e5e4", { rough: 0.58 });
+        lowerBody.position.set(cx, 1.65, cz);
+        const upperBody = box(bw + 0.18, 2.55, bd + 0.12, "#f5f5f4", { rough: 0.52 });
+        upperBody.position.set(cx, 4.12, cz);
+        // Ahşap dikey güneş kırıcı paneller (Louver)
+        const frontZ = cz - bd / 2;
+        [-bw * 0.44, bw * 0.44].forEach((lx) => {
+          const woodPanel = box(0.85, bh - 0.3, 0.24, "#92400e", { rough: 0.65 });
+          woodPanel.position.set(cx + lx, bh / 2 + 0.25, frontZ - 0.06);
+          group.add(woodPanel);
+        });
+        // Cam Resepsiyon Girişi & Saçak
+        const lobbyGlass = box(bw * 0.58, 2.05, 0.2, "#bae6fd", { emissive: "#fde68a", emInt: 0.42, metal: 0.5, rough: 0.14 });
+        lobbyGlass.position.set(cx, 1.32, frontZ - 0.08);
+        const lobbyCanopy = box(bw * 0.66, 0.18, 1.35, "#0f172a", { metal: 0.55, rough: 0.28 });
+        lobbyCanopy.position.set(cx, 2.48, frontZ - 0.58);
+        const canopyTrim = box(bw * 0.68, 0.08, 1.4, "#f59e0b", { emissive: "#fbbf24", emInt: 0.85, shadow: false });
+        canopyTrim.position.set(cx, 2.42, frontZ - 0.58);
+        group.add(plinth, lowerBody, upperBody, lobbyGlass, lobbyCanopy, canopyTrim);
+
+        // 2. Kat 4 Balkonlu Misafir Odası (Doluluğa Göre Sıcak Altın Işık Yanar!)
+        for (let ri = 0; ri < 4; ri++) {
+          const rMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color("#1e293b"),
+            emissive: new THREE.Color("#0284c7"),
+            emissiveIntensity: 0.25,
+            roughness: 0.2,
+            metalness: 0.45
+          });
+          const rx = cx - bw * 0.3 + ri * (bw * 0.2);
+          const winMesh = new THREE.Mesh(getBoxGeo(bw * 0.14, 1.22, 0.22), rMat);
+          winMesh.position.set(rx, 3.92, frontZ - 0.1);
+          const balSlab = box(bw * 0.17, 0.12, 0.62, "#d6d3d1");
+          balSlab.position.set(rx, 3.24, frontZ - 0.32);
+          const balRail = box(bw * 0.17, 0.42, 0.06, "#1e293b", { metal: 0.6, shadow: false });
+          balRail.position.set(rx, 3.5, frontZ - 0.6);
+          group.add(winMesh, balSlab, balRail);
+          animRefs.motelRoomMats.push(rMat);
+        }
+        addDetailedRoof(group, cx, bh + 0.32, cz, bw + 0.2, bd + 0.2, "#7c2d12", "#fbbf24", `🏨 ${brandShort} BUTİK OTEL`, "#451a03");
+        group.add(createFlowerBush(cx - bw * 0.36, frontZ - 0.68, "#fbbf24"), createFlowerBush(cx + bw * 0.36, frontZ - 0.68, "#f43f5e"));
+        return;
+      }
+
+      const bh = 3.65;
+      const winTex = createWindowFacadeTexture(wallHex, "#1e293b", "#fde68a", 4, 1, true);
+      const sideMat = getMat(wallHex, { rough: 0.64 });
       const frontMat = new THREE.MeshStandardMaterial({
         map: winTex,
         emissive: new THREE.Color("#fde047"),
         emissiveMap: winTex,
-        emissiveIntensity: 0.25,
-        roughness: 0.38
+        emissiveIntensity: 0.28,
+        roughness: 0.35
       });
-
-      const mats = [sideMat, sideMat, sideMat, sideMat, frontMat, frontMat];
-      const body = new THREE.Mesh(getBoxGeo(bw, bh, bd), mats);
+      const body = new THREE.Mesh(getBoxGeo(bw, bh, bd), [sideMat, sideMat, sideMat, sideMat, frontMat, frontMat]);
       body.position.set(cx, bh / 2 + 0.1, cz);
       body.castShadow = true;
       body.receiveShadow = true;
       group.add(body);
 
-      // v27.0 Ön Cephe Şeffaf Işıklı Cam Vitrin & İç Kasa Görünümü (Müşteri Girince Parlar!)
       const frontZ = cz - bd / 2;
-      const frame = box(bw * 0.78, 2.25, 0.18, "#0f172a", { metal: 0.6, rough: 0.3 });
-      frame.position.set(cx, 1.25, frontZ - 0.06);
       const intMat = new THREE.MeshStandardMaterial({
         color: new THREE.Color("#bae6fd"),
         emissive: new THREE.Color("#fde68a"),
@@ -4696,93 +4977,12 @@ window.Engine3D = (function () {
       });
       const showcase = new THREE.Mesh(getBoxGeo(bw * 0.72, 1.95, 0.22), intMat);
       showcase.position.set(cx, 1.25, frontZ - 0.08);
-      // Vitrin önü iç kasa/tezgah silüeti ve kapı paspası
-      const counter = box(bw * 0.32, 0.78, 0.28, neonCol, { rough: 0.45 });
-      counter.position.set(cx - bw * 0.16, 0.52, frontZ - 0.12);
-      const doorMat = box(1.8, 0.05, 0.95, "#1e293b", { rough: 0.9, shadow: false });
-      doorMat.position.set(cx + bw * 0.12, 0.14, frontZ - 0.55);
-      group.add(frame, showcase, counter, doorMat);
-
+      group.add(showcase);
       if (kind === "market") animRefs.marketInteriorMat = intMat;
       if (kind === "restaurant") animRefs.restInteriorMat = intMat;
-
       addDetailedRoof(group, cx, bh + 0.22, cz, bw, bd, roofCol, neonCol, title, wallHex);
-
-      if (kind === "market") {
-        // Market önü içecek soğutucu dolabı + dondurma dolabı + çiçek saksıları!
-        const cooler = box(0.95, 1.55, 0.65, "#e0f2fe", { emissive: "#38bdf8", emInt: 0.65 });
-        cooler.position.set(cx + bw * 0.36, 0.85, frontZ - 0.38);
-        const iceBox = box(1.15, 0.75, 0.62, "#ef4444", { rough: 0.4 });
-        iceBox.position.set(cx - bw * 0.34, 0.48, frontZ - 0.38);
-        group.add(cooler, iceBox, createFlowerBush(cx - bw * 0.42, frontZ - 0.85, "#facc15"));
-        if (data.solarInstalled) {
-          for (let sx = -2.4; sx <= 2.4; sx += 2.4) {
-            const panel = box(1.9, 0.12, 2.8, "#0284c7", { metal: 0.78, rough: 0.16, emissive: "#0369a1", emInt: 0.35 });
-            panel.position.set(cx + sx, bh + 0.72, cz + 0.6);
-            panel.rotation.x = 0.22;
-            group.add(panel);
-          }
-        }
-      }
-      if (kind === "restaurant") {
-        for (let i = 0; i < 6; i++) {
-          const aw = box((bw - 0.6) / 6, 0.22, 1.35, i % 2 === 0 ? "#dc2626" : "#f8fafc");
-          aw.position.set(cx - (bw - 0.6) / 2 + ((bw - 0.6) / 6) * (i + 0.5), 2.6, frontZ - 0.58);
-          aw.rotation.x = 0.32;
-          group.add(aw);
-        }
-        // Restoran önü açık hava kafe masaları & kırmızı-beyaz şemsiyeler!
-        [-2.8, 2.8].forEach((ox) => {
-          const tbl = cyl(0.58, 0.58, 0.08, 10, "#f8fafc");
-          tbl.position.set(cx + ox, 0.72, frontZ - 1.55);
-          const leg = cyl(0.06, 0.08, 1.9, 6, "#cbd5e1");
-          leg.position.set(cx + ox, 1.0, frontZ - 1.55);
-          const umb = new THREE.Mesh(
-            new THREE.ConeGeometry(1.18, 0.46, 8),
-            getMat("#ef4444", { rough: 0.52 })
-          );
-          umb.position.set(cx + ox, 2.08, frontZ - 1.55);
-          umb.castShadow = true;
-          group.add(tbl, leg, umb);
-        });
-        // Çatı tuğla bacası
-        const chim = box(0.95, 1.5, 0.95, "#9a3412", { rough: 0.85 });
-        chim.position.set(cx + bw * 0.32, bh + 0.9, cz + bd * 0.22);
-        group.add(chim);
-      }
-      if (kind === "motel") {
-        // v27.0 Motel 2. Kat 4 Bağımsız Oda Penceresi (Dolu Oda Kadar Pencere Sıcak Sarı Yanar!)
-        for (let ri = 0; ri < 4; ri++) {
-          const rMat = new THREE.MeshStandardMaterial({
-            color: new THREE.Color("#1e293b"),
-            emissive: new THREE.Color("#0284c7"),
-            emissiveIntensity: 0.25,
-            roughness: 0.25,
-            metalness: 0.4
-          });
-          const rx = cx - bw * 0.33 + ri * (bw * 0.22);
-          const winMesh = new THREE.Mesh(getBoxGeo(bw * 0.16, 1.05, 0.22), rMat);
-          winMesh.position.set(rx, 3.55, frontZ - 0.08);
-          const sill = box(bw * 0.18, 0.12, 0.32, "#cbd5e1");
-          sill.position.set(rx, 2.98, frontZ - 0.12);
-          group.add(winMesh, sill);
-          animRefs.motelRoomMats.push(rMat);
-        }
-        // Motel çatı uydu çanağı + çiçekler
-        const dishPole = cyl(0.08, 0.1, 1.1, 6, "#cbd5e1", { metal: 0.6 });
-        dishPole.position.set(cx + bw * 0.3, bh + 0.75, cz + bd * 0.22);
-        const dish = new THREE.Mesh(
-          new THREE.SphereGeometry(0.68, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.45),
-          getMat("#f1f5f9", { metal: 0.5, rough: 0.3 })
-        );
-        dish.position.set(cx + bw * 0.3, bh + 1.35, cz + bd * 0.22);
-        dish.rotation.x = -0.65;
-        group.add(dishPole, dish, createFlowerBush(cx - bw * 0.38, frontZ - 0.55, "#f472b6"));
-      }
     };
 
-    const brandShort = M23 ? M23.getBrandShort(data) : "SON";
-    // v34.0: 1. Arazi Market & Restoran için özel 3B Süpermarket (bina_15) & Kafe/Restoran (bina_16) modelleri!
     const mCx = to3DX(stMeta.MARKET_POS.x + stMeta.MARKET_POS.w / 2);
     const mCz = to3DZ(stMeta.MARKET_POS.y + stMeta.MARKET_POS.h / 2);
     if (placeSPBuilding(group, group, "supermarket", mCx, 0.08, mCz, { scale: 0.78, signText: `${brandShort} MARKET` })) {
@@ -4805,7 +5005,274 @@ window.Engine3D = (function () {
     } else {
       buildFrontBuilding(stMeta.RESTAURANT_POS, data.restaurantUnlocked, "#6c2310", "#3b1c14", "#fb923c", "RESTORAN", "restaurant");
     }
-    buildFrontBuilding(stMeta.MOTEL_POS, data.motelUnlocked, "#4a1942", "#2d1444", "#f472b6", "MİNİ MOTEL", "motel");
+    buildFrontBuilding(stMeta.MOTEL_POS, data.motelUnlocked, "#e7e5e4", "#7c2d12", "#fbbf24", "MİNİ MOTEL", "motel");
+  }
+
+  // =========================================================================
+  // v43.0 — 3B YAŞAYAN MAHALLE SOKAKLARI, KONUTLAR, RİNG DURAĞI & OYUN HİSSİ VFX!
+  // =========================================================================
+  function createLivedInHome3D(wx, wz, floors, wallCol, roofCol) {
+    const g = new THREE.Group();
+    const w = floors >= 3 ? 6.4 : 4.8;
+    const d = floors >= 3 ? 5.6 : 4.4;
+    const h = floors * 2.15;
+    const base = box(w + 0.4, 0.35, d + 0.4, "#475569", { rough: 0.75, shadow: false });
+    base.position.y = 0.18;
+    const body = box(w, h, d, wallCol, { rough: 0.62 });
+    body.position.y = 0.35 + h / 2;
+    const roof = new THREE.Mesh(
+      new THREE.ConeGeometry(Math.max(w, d) * 0.76, 1.45, 4),
+      getMat(roofCol || "#9a3412", { rough: 0.72 })
+    );
+    roof.rotation.y = Math.PI / 4;
+    roof.position.y = 0.35 + h + 0.72;
+    roof.castShadow = true;
+    g.add(base, body, roof);
+    for (let f = 0; f < floors; f++) {
+      const wy = 1.25 + f * 2.1;
+      [-w * 0.24, w * 0.24].forEach((ox) => {
+        const win = box(0.78, 0.86, 0.12, "#fef3c7", { emissive: "#fbbf24", emInt: 0.45, shadow: false });
+        win.position.set(ox, wy, d / 2 + 0.04);
+        g.add(win);
+      });
+    }
+    g.position.set(wx, 0, wz);
+    return g;
+  }
+
+  function createNeighborhoodStop3D(wx, wz, unlocked) {
+    const g = new THREE.Group();
+    const pad = box(5.4, 0.16, 2.6, "#cbd5e1", { rough: 0.68, shadow: false });
+    pad.position.y = 0.08;
+    g.add(pad);
+    if (unlocked) {
+      const backGlass = box(4.4, 2.2, 0.14, "#38bdf8", { op: 0.38, rough: 0.12, shadow: false });
+      backGlass.position.set(0, 1.2, -0.85);
+      const roof = box(4.8, 0.18, 2.1, "#0f172a", { metal: 0.55, rough: 0.3 });
+      roof.position.set(0, 2.35, -0.15);
+      const trim = box(4.9, 0.08, 2.18, "#06b6d4", { emissive: "#22d3ee", emInt: 0.9, shadow: false });
+      trim.position.set(0, 2.28, -0.15);
+      const bench = box(2.8, 0.35, 0.52, "#92400e", { shadow: false });
+      bench.position.set(0, 0.42, -0.55);
+      g.add(backGlass, roof, trim, bench);
+    }
+    g.position.set(wx, 0, wz);
+    return g;
+  }
+
+  function rebuildNeighborhoodV43(homes, ringUnlocked) {
+    if (!neighborhoodV43Group) {
+      neighborhoodV43Group = new THREE.Group();
+      scene.add(neighborhoodV43Group);
+    }
+    clearGroup(neighborhoodV43Group);
+
+    // Bahçelievler (-141, -112) ve Çamlık (+141, -112) konut sokakları + başlangıç yerleşik evleri
+    [-141, 141].forEach((cx, ci) => {
+      const street = box(34, 0.1, 4.4, "#263142", { rough: 0.8, shadow: false });
+      street.position.set(cx, 0.05, -108.5);
+      const walk = box(34.6, 0.14, 1.2, "#cbd5e1", { rough: 0.75, shadow: false });
+      walk.position.set(cx, 0.07, -105.6);
+      neighborhoodV43Group.add(street, walk);
+      // Başlangıç 3 yerleşik mahalle evi + bahçe ağaçları
+      neighborhoodV43Group.add(createLivedInHome3D(cx - 11.5, -115.2, 1, ci === 0 ? "#fef3c7" : "#f1f5f9", "#9a3412"));
+      neighborhoodV43Group.add(createLivedInHome3D(cx, -115.6, 2, "#e2e8f0", "#7c2d12"));
+      neighborhoodV43Group.add(createLivedInHome3D(cx + 11.5, -115.2, 1, "#fde68a", "#b45309"));
+      neighborhoodV43Group.add(createPineTree(cx - 16.5, -114, 0.85), createPineTree(cx + 16.5, -114, 0.85));
+    });
+
+    // Ring Durakları
+    neighborhoodV43Group.add(createNeighborhoodStop3D(-136, -96.5, ringUnlocked));
+    neighborhoodV43Group.add(createNeighborhoodStop3D(136, -96.5, ringUnlocked));
+
+    // Oyuncunun satın aldığı ek ev, apartman, çocuk parkı ve sahil rezidansları!
+    const h = homes || {};
+    const walls = ["#fef3c7", "#e0f2fe", "#f1f5f9", "#ffedd5", "#dcfce7"];
+    for (let i = 0; i < (h.starterCottage || 0); i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const slot = Math.floor(i / 2);
+      neighborhoodV43Group.add(createLivedInHome3D(side * (126 + slot * 7.5), -101.4, 1, walls[i % walls.length], "#b45309"));
+    }
+    for (let i = 0; i < (h.twinFamily || 0); i++) {
+      const side = i % 2 === 0 ? 1 : -1;
+      const slot = Math.floor(i / 2);
+      neighborhoodV43Group.add(createLivedInHome3D(side * (125 + slot * 8.2), -122.8, 2, walls[(i + 2) % walls.length], "#9a3412"));
+    }
+    for (let i = 0; i < (h.mahalleApt || 0); i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const slot = Math.floor(i / 2);
+      neighborhoodV43Group.add(createLivedInHome3D(side * (162 + slot * 9.5), -114.5, 4, "#e2e8f0", "#7c2d12"));
+    }
+    for (let i = 0; i < (h.kidsPark || 0); i++) {
+      const px = (i % 2 === 0 ? -1 : 1) * (152 + Math.floor(i / 2) * 8);
+      const pz = -101.5;
+      const grass = box(5.4, 0.12, 4.4, "#16a34a", { rough: 0.88, shadow: false });
+      grass.position.set(px, 0.07, pz);
+      const slide = box(0.9, 1.4, 1.8, "#facc15", { rough: 0.4, shadow: false });
+      slide.position.set(px - 1.1, 0.78, pz);
+      const gazebo = new THREE.Mesh(new THREE.ConeGeometry(1.4, 0.8, 6), getMat("#dc2626", { rough: 0.55 }));
+      gazebo.position.set(px + 1.2, 2.0, pz);
+      neighborhoodV43Group.add(grass, slide, gazebo, createFlowerBush(px, pz + 1.6, "#f43f5e"));
+    }
+    for (let i = 0; i < (h.kordonApt || 0); i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const slot = Math.floor(i / 2);
+      neighborhoodV43Group.add(createLivedInHome3D(side * (176 + slot * 11), 62.5, 4, "#f8fafc", "#0369a1"));
+    }
+  }
+
+  function ensureVfxPools3D() {
+    if (coinSparkInstMesh || !THREE || typeof THREE.InstancedMesh !== "function") return;
+    _vfxMat4 = new THREE.Matrix4();
+    _vfxPos = new THREE.Vector3();
+    _vfxQuat = new THREE.Quaternion();
+    _vfxScale = new THREE.Vector3();
+    _vfxEuler = new THREE.Euler();
+    _vfxCol = new THREE.Color();
+
+    const coinGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.1, 10);
+    const coinMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xfbbf24,
+      emissiveIntensity: 0.55,
+      metalness: 0.75,
+      roughness: 0.2
+    });
+    coinSparkInstMesh = new THREE.InstancedMesh(coinGeo, coinMat, COIN_SPARK_MAX);
+    coinSparkInstMesh.frustumCulled = false;
+    scene.add(coinSparkInstMesh);
+
+    const foamGeo = new THREE.SphereGeometry(0.32, 7, 6);
+    const foamMat = new THREE.MeshStandardMaterial({
+      color: 0xe0f2fe,
+      emissive: 0xbae6fd,
+      emissiveIntensity: 0.35,
+      roughness: 0.35,
+      transparent: true,
+      opacity: 0.78
+    });
+    foamBubbleInstMesh = new THREE.InstancedMesh(foamGeo, foamMat, FOAM_BUBBLE_MAX);
+    foamBubbleInstMesh.frustumCulled = false;
+    scene.add(foamBubbleInstMesh);
+
+    _vfxScale.set(0, 0, 0);
+    _vfxMat4.compose(_vfxPos, _vfxQuat, _vfxScale);
+    for (let i = 0; i < COIN_SPARK_MAX; i++) {
+      vfxCoinPool.push({ life: 0, maxLife: 1, x: 0, y: -50, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, hex: 0xfacc15 });
+      coinSparkInstMesh.setMatrixAt(i, _vfxMat4);
+      if (coinSparkInstMesh.setColorAt) coinSparkInstMesh.setColorAt(i, _vfxCol.setHex(0xfacc15));
+    }
+    for (let i = 0; i < FOAM_BUBBLE_MAX; i++) {
+      vfxFoamPool.push({ life: 0, maxLife: 1, x: 0, y: -50, z: 0, vx: 0, vy: 0, vz: 0, s: 1 });
+      foamBubbleInstMesh.setMatrixAt(i, _vfxMat4);
+    }
+    coinSparkInstMesh.instanceMatrix.needsUpdate = true;
+    foamBubbleInstMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  function spawnCoinOrSparkBurst3D(ev) {
+    if (!coinSparkInstMesh) return;
+    const isSpark = ev.kind === "sparks";
+    const cnt = Math.min(12, ev.count || 7);
+    for (let i = 0; i < cnt; i++) {
+      const slot = vfxCoinPool[vfxCoinCursor];
+      vfxCoinCursor = (vfxCoinCursor + 1) % COIN_SPARK_MAX;
+      const ang = (i / cnt) * Math.PI * 2 + Math.random() * 0.5;
+      const spd = 1.6 + Math.random() * 2.2;
+      slot.life = 0.85 + Math.random() * 0.35;
+      slot.maxLife = slot.life;
+      slot.x = ev.wx + (Math.random() - 0.5) * 0.8;
+      slot.y = (ev.wy || 1.6) + Math.random() * 0.4;
+      slot.z = ev.wz + (Math.random() - 0.5) * 0.8;
+      slot.vx = Math.cos(ang) * spd;
+      slot.vy = 5.4 + Math.random() * 2.6;
+      slot.vz = Math.sin(ang) * spd;
+      slot.rot = Math.random() * 6.28;
+      slot.hex = isSpark ? (i % 2 === 0 ? 0x38bdf8 : 0xfde047) : 0xfacc15;
+    }
+  }
+
+  function stepVfxPools3D(dt, washingWorldPos, isBirdseye) {
+    ensureVfxPools3D();
+    if (!coinSparkInstMesh || !foamBubbleInstMesh) return;
+
+    if (window.CityLifeV43 && window.CityLifeV43.drainVfxEvents) {
+      const pending = window.CityLifeV43.drainVfxEvents();
+      for (let pi = 0; pi < pending.length; pi++) spawnCoinOrSparkBurst3D(pending[pi]);
+    }
+
+    if (washingWorldPos && !isBirdseye && Math.random() < 0.65) {
+      const fs = vfxFoamPool[vfxFoamCursor];
+      vfxFoamCursor = (vfxFoamCursor + 1) % FOAM_BUBBLE_MAX;
+      fs.life = 0.75;
+      fs.maxLife = 0.75;
+      fs.x = washingWorldPos.wx + (Math.random() - 0.5) * 2.6;
+      fs.y = 0.6 + Math.random() * 1.4;
+      fs.z = washingWorldPos.wz + (Math.random() - 0.5) * 3.4;
+      fs.vx = (Math.random() - 0.5) * 0.8;
+      fs.vy = 1.4 + Math.random() * 1.1;
+      fs.vz = (Math.random() - 0.5) * 0.8;
+      fs.s = 0.65 + Math.random() * 0.65;
+    }
+
+    let anyCoin = false;
+    for (let i = 0; i < COIN_SPARK_MAX; i++) {
+      const p = vfxCoinPool[i];
+      if (p.life > 0) {
+        anyCoin = true;
+        p.life -= dt;
+        p.vy -= 12.5 * dt;
+        p.x += p.vx * dt;
+        p.y = Math.max(0.25, p.y + p.vy * dt);
+        p.z += p.vz * dt;
+        p.rot += 9.5 * dt;
+        const sc = isBirdseye ? 0 : Math.min(1, p.life / 0.25);
+        _vfxPos.set(p.x, p.y, p.z);
+        _vfxEuler.set(Math.PI / 2, p.rot, 0.35);
+        _vfxQuat.setFromEuler(_vfxEuler);
+        _vfxScale.set(sc, sc, sc);
+        _vfxMat4.compose(_vfxPos, _vfxQuat, _vfxScale);
+        coinSparkInstMesh.setMatrixAt(i, _vfxMat4);
+        if (coinSparkInstMesh.setColorAt) {
+          coinSparkInstMesh.setColorAt(i, _vfxCol.setHex(p.hex));
+        }
+      } else if (p.y > -20) {
+        anyCoin = true;
+        p.y = -50;
+        _vfxScale.set(0, 0, 0);
+        _vfxMat4.compose(_vfxPos, _vfxQuat, _vfxScale);
+        coinSparkInstMesh.setMatrixAt(i, _vfxMat4);
+      }
+    }
+    if (anyCoin) {
+      coinSparkInstMesh.instanceMatrix.needsUpdate = true;
+      if (coinSparkInstMesh.instanceColor) coinSparkInstMesh.instanceColor.needsUpdate = true;
+    }
+
+    let anyFoam = false;
+    for (let i = 0; i < FOAM_BUBBLE_MAX; i++) {
+      const f = vfxFoamPool[i];
+      if (f.life > 0) {
+        anyFoam = true;
+        f.life -= dt;
+        f.x += f.vx * dt;
+        f.y += f.vy * dt;
+        f.z += f.vz * dt;
+        const sc = isBirdseye ? 0 : f.s * Math.sin((f.life / f.maxLife) * Math.PI);
+        _vfxPos.set(f.x, f.y, f.z);
+        _vfxQuat.identity();
+        _vfxScale.set(sc, sc, sc);
+        _vfxMat4.compose(_vfxPos, _vfxQuat, _vfxScale);
+        foamBubbleInstMesh.setMatrixAt(i, _vfxMat4);
+      } else if (f.y > -20) {
+        anyFoam = true;
+        f.y = -50;
+        _vfxScale.set(0, 0, 0);
+        _vfxMat4.compose(_vfxPos, _vfxQuat, _vfxScale);
+        foamBubbleInstMesh.setMatrixAt(i, _vfxMat4);
+      }
+    }
+    if (anyFoam) foamBubbleInstMesh.instanceMatrix.needsUpdate = true;
   }
 
   // =========================================================================
@@ -6687,7 +7154,8 @@ window.Engine3D = (function () {
       return `pt_${bSig}_${ySig}_${p24.unlocked}_${p24.craneLvl}_${p24.roroUnlocked}`;
     }
     if (activeLand === "station") {
-      return `st_${bSig}_${data.pumpsUnlocked}_${data.lpgUnlocked}_${data.towUnlocked}_${data.busBakeryUnlocked}_${data.evUnlocked}_${data.carWashUnlocked}_${data.garageUnlocked}_${data.scaleUnlocked}_${data.restaurantUnlocked}_${data.motelUnlocked}_${data.solarInstalled}_${data.billboardInstalled}`;
+      const v43 = (data.empire && data.empire.v43) || {};
+      return `st_${bSig}_${data.pumpsUnlocked}_${data.lpgUnlocked}_${data.towUnlocked}_${data.busBakeryUnlocked}_${data.evUnlocked}_${data.carWashUnlocked}_${data.garageUnlocked}_${data.scaleUnlocked}_${data.restaurantUnlocked}_${data.motelUnlocked}_${data.solarInstalled}_${data.billboardInstalled}_${!!v43.samovarUnlocked}_${v43.samovarLvl || 1}`;
     }
     if (activeLand === "land2") {
       const e = data.empire;
@@ -6748,7 +7216,9 @@ window.Engine3D = (function () {
       radarRotors: [],
       marketInteriorMat: null,
       restInteriorMat: null,
-      motelRoomMats: []
+      motelRoomMats: [],
+      sailFlags: [],
+      samovarSteam: []
     };
     landAnimRefs[lid] = animRefs;
     if (lid === "mansion") buildMansionScene(grp, data);
@@ -6932,12 +7402,21 @@ window.Engine3D = (function () {
 
     const isSkyOverview = elevIdx === 2 || elevIdx === 3 || camZoom > 1.75;
 
-    // v40.0 — Kuşbakışı Modda Gölge Geçişini Kapat + Texel-Snap İle Kaydırmada Sıfır Gölge Titremesi!
+    // v40.0 + v43.0 — Yakın Görünümde Dinamik Gölge Alanı Daraltma (3x Daha Keskin Gölge!) + Texel-Snap!
     sunLight.castShadow = !isSkyOverview;
+    const desiredShadowSpan = elevIdx <= 1 && camZoom < 1.35 ? 38 : 56;
+    if (desiredShadowSpan !== lastShadowSpan) {
+      lastShadowSpan = desiredShadowSpan;
+      sunLight.shadow.camera.left = -desiredShadowSpan;
+      sunLight.shadow.camera.right = desiredShadowSpan;
+      sunLight.shadow.camera.top = desiredShadowSpan;
+      sunLight.shadow.camera.bottom = -desiredShadowSpan;
+      sunLight.shadow.camera.updateProjectionMatrix();
+    }
     const sunArc = typeof phase.sunArc === "number" ? phase.sunArc : 0.35;
     const sunAngle = (sunArc - 0.5) * Math.PI * 0.82;
     const smSize = sunLight.shadow.mapSize.width || 1024;
-    const texel = 112 / smSize;
+    const texel = (lastShadowSpan * 2) / smSize;
     const snapX = Math.round(curLookAt.x / texel) * texel;
     const snapZ = Math.round(curLookAt.z / texel) * texel;
     const sunX = snapX + Math.sin(sunAngle) * 58;
@@ -7268,6 +7747,25 @@ window.Engine3D = (function () {
         if (ar1.fireMesh) ar1.fireMesh.scale.setScalar(0.85 + Math.sin(nowMs * 0.016) * 0.22);
         if (ar1.washRollers && ar1.washRollers.length > 0) {
           ar1.washRollers.forEach((r, idx) => (r.rotation.y += idx % 2 === 0 ? 0.12 : -0.12));
+        }
+        if (ar1.sailFlags && ar1.sailFlags.length > 0) {
+          for (let fi = 0; fi < ar1.sailFlags.length; fi++) {
+            const fl = ar1.sailFlags[fi];
+            fl.rotation.y = Math.sin(nowMs * 0.0042 + (fl.userData.phase || 0)) * 0.34;
+          }
+        }
+        if (ar1.samovarSteam && ar1.samovarSteam.length > 0) {
+          for (let si = 0; si < ar1.samovarSteam.length; si++) {
+            const sp = ar1.samovarSteam[si];
+            const cyc = (nowMs * 0.00055 + sp.userData.phase) % 1;
+            sp.position.set(
+              sp.userData.baseX + Math.sin(cyc * 5 + si) * 0.22,
+              2.25 + cyc * 1.45,
+              sp.userData.baseZ
+            );
+            sp.scale.setScalar(0.55 + cyc * 0.95);
+            sp.material.opacity = Math.sin(cyc * Math.PI) * 0.38;
+          }
         }
         // Market & Restoran İç Vitrin Işığı: İçeride müşteri varken sıcak altın parlar, boşken sakin mavi kalır!
         if (ar1.marketInteriorMat) {
@@ -8514,6 +9012,167 @@ window.Engine3D = (function () {
       }
     }
 
+    // v43.0 — YAŞAYAN ŞEHİR HALKI, MAHALLE KONUTLARI, KİRA/ARIZA BALONLARI, RİNG HATTI & SEMAVER ADASI!
+    if (window.CityLifeV43 && window.CityLifeV43.get3DRenderState && data) {
+      const s43 = window.CityLifeV43.get3DRenderState(data);
+      if (s43.homesSig !== lastV43HomesSig) {
+        lastV43HomesSig = s43.homesSig;
+        rebuildNeighborhoodV43(s43.homes, s43.ringUnlocked);
+      }
+      if (neighborhoodV43Group) neighborhoodV43Group.visible = !isBirdseye;
+
+      if (!isBirdseye) {
+        // 1) Semaver & Hava-Su İkram Adası Rozeti + Meydancı Dursun Usta
+        if (stationNear && !isSkyOverview) {
+          if (!s43.samovarUnlocked) {
+            overlayLabels.push({
+              wx: s43.samovarWorld.wx,
+              wz: s43.samovarWorld.wz,
+              h: 2.1,
+              text: "🔒 Hava-Su & Semaver (2.400₺)",
+              bg: "rgba(15, 23, 42, 0.85)",
+              brd: "#34d399"
+            });
+          } else if (s43.samovarReady && !s43.dursunHired) {
+            overlayLabels.push({
+              wx: s43.samovarWorld.wx,
+              wz: s43.samovarWorld.wz,
+              h: 3.4,
+              text: "🫖 ÇAY & HAVA İKRAM ET!",
+              bg: "rgba(180, 83, 9, 0.94)",
+              brd: "#fde047",
+              major: true
+            });
+          } else if (s43.samovarBuffActive) {
+            overlayLabels.push({
+              wx: s43.samovarWorld.wx,
+              wz: s43.samovarWorld.wz,
+              h: 3.2,
+              text: "🫖 Semaver Bereketi (+%24 Akın)",
+              bg: "rgba(6, 95, 70, 0.9)",
+              brd: "#6ee7b7"
+            });
+          }
+          if (s43.dursunHired) {
+            charList.push({
+              wx: s43.samovarWorld.wx + 0.9,
+              wz: s43.samovarWorld.wz + 0.9,
+              shirt: "#b45309",
+              hat: "#78350f",
+              moving: false,
+              isDog: false
+            });
+          }
+        }
+
+        // 2) Mahalle Kira Sandığı & Komşu Arıza Balonları
+        if (s43.faultCluster) {
+          overlayLabels.push({
+            wx: s43.faultCluster.wx,
+            wz: s43.faultCluster.wz,
+            h: 8.6,
+            text: "🔧 ARIZA ONAR! (+Bahşiş & Mutluluk)",
+            bg: "rgba(185, 28, 28, 0.94)",
+            brd: "#fde047",
+            major: true
+          });
+        } else if (s43.rentCluster) {
+          overlayLabels.push({
+            wx: s43.rentCluster.wx,
+            wz: s43.rentCluster.wz,
+            h: 8.4,
+            text: `💵 KİRA TOPLA (+${s43.rentPot.toLocaleString("tr-TR")}₺)!`,
+            bg: "rgba(5, 150, 105, 0.94)",
+            brd: "#fde047",
+            major: true
+          });
+        }
+
+        // 3) Mahalle Ring Minibüsü & Durakta Bekleyen Vatandaşlar
+        if (s43.ringUnlocked) {
+          const rs = s43.ringShuttle;
+          vehList.push({
+            uid: "v43_ring_bus_mesh",
+            wx: rs.wx,
+            wz: rs.wz,
+            angle: rs.dir > 0 ? Math.PI / 2 : -Math.PI / 2,
+            color: "#06b6d4",
+            shape: "dolmus"
+          });
+          if (rs.waitingCount >= 4 && Math.hypot(-136 - curLookAt.x, -96.5 - curLookAt.z) < 145) {
+            overlayLabels.push({
+              wx: -136,
+              wz: -96.5,
+              h: 4.2,
+              text: `🚐 RİNG HAZIR (${rs.waitingCount} Yolcu) • DOKUN!`,
+              bg: "rgba(8, 145, 178, 0.94)",
+              brd: "#fde047",
+              major: true
+            });
+          }
+          for (let qi = 0; qi < Math.min(4, rs.waitingCount); qi++) {
+            charList.push({
+              wx: -137.4 + qi * 0.95,
+              wz: -96.2,
+              shirt: ["#38bdf8", "#f59e0b", "#22c55e", "#ec4899"][qi % 4],
+              hat: "#1e293b",
+              moving: false,
+              isDog: false
+            });
+          }
+        }
+
+        // 4) Mahalle Sokaklarında Yürüyen Şehir Halkı + Site Müdürü Hüseyin
+        if (v43Citizens.length === 0) {
+          const cols = ["#38bdf8", "#ef4444", "#22c55e", "#f59e0b", "#ec4899", "#a855f7", "#14b8a6", "#fb923c"];
+          const routes = [
+            { fixed: -105.6, min: -156, max: -126, spd: 2.5 },
+            { fixed: -105.6, min: 126, max: 156, spd: 2.5 },
+            { fixed: 4.55, min: -175, max: 175, spd: 3.1 },
+            { fixed: 69.8, min: -170, max: 170, spd: 2.9 }
+          ];
+          for (let ci = 0; ci < 20; ci++) {
+            const rt = routes[ci % routes.length];
+            v43Citizens.push({
+              fixed: rt.fixed,
+              min: rt.min,
+              max: rt.max,
+              pos: rt.min + ((ci * 0.31) % 1) * (rt.max - rt.min),
+              dir: ci % 2 === 0 ? 1 : -1,
+              spd: rt.spd,
+              shirt: cols[ci % cols.length]
+            });
+          }
+        }
+        const maxPopVis = Math.min(v43Citizens.length, Math.max(8, Math.floor((s43.popStats.visiblePedestrians || 16) * 0.6)));
+        let visCnt = 0;
+        for (let pi = 0; pi < v43Citizens.length; pi++) {
+          const p = v43Citizens[pi];
+          p.pos += p.dir * p.spd * dt;
+          if (p.pos > p.max) { p.pos = p.max; p.dir = -1; }
+          if (p.pos < p.min) { p.pos = p.min; p.dir = 1; }
+          if (visCnt < maxPopVis && Math.hypot(p.pos - curLookAt.x, p.fixed - curLookAt.z) < 145) {
+            visCnt++;
+            charList.push({
+              wx: p.pos,
+              wz: p.fixed,
+              shirt: p.shirt,
+              hat: "#1e293b",
+              moving: true,
+              isDog: false
+            });
+          }
+        }
+        if (s43.siteManagerHired && Math.hypot(-141 - curLookAt.x, -108 - curLookAt.z) < 140) {
+          charList.push({ wx: -139 + Math.sin(nowMs * 0.0012) * 8, wz: -105.6, shirt: "#0f172a", hat: "#eab308", moving: true, isDog: false });
+        }
+      }
+
+      if (s43.floats) {
+        for (let fi = 0; fi < s43.floats.length; fi++) floats.push(s43.floats[fi]);
+      }
+    }
+
     // v42.2 — KARARLI KİMLİKLİ (UID) 3B ARAÇ HAVUZU: Her araç doğumundan çıkışına kadar AYNI 3B modeli kullanır (Sıfır Renk/Mesh Kayması, Sıfır Yanıp Sönme!)
     vehRenderFrame++;
     const isNightVeh = n > 0.34 && !isSkyOverview;
@@ -8706,6 +9365,19 @@ window.Engine3D = (function () {
         }
       }
     }
+
+    // v43.0 — Sıfır Tahsisli 3B Altın Para, Kıvılcım ve Oto Yıkama Köpüğü Efektleri!
+    let washingPos = null;
+    if (stationNear && !isSkyOverview && stMeta && stMeta.cars) {
+      for (let wi = 0; wi < stMeta.cars.length; wi++) {
+        const wc = stMeta.cars[wi];
+        if (wc.state === "washing") {
+          washingPos = { wx: stL.ox + to3DX(wc.x), wz: stL.oz + to3DZ(wc.y) };
+          break;
+        }
+      }
+    }
+    stepVfxPools3D(dt, washingPos, isBirdseye);
 
     if (perfMode === "smooth") {
       shadowFrameTick++;

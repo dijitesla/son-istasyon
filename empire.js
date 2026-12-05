@@ -587,7 +587,7 @@ window.EmpireSystem = (function () {
       bayIdx = chosen.idx;
       targetX = chosen.x;
       targetY = chosen.y;
-      finalAngle = chosen.row === 0 ? 0 : Math.PI;
+      finalAngle = chosen.row === 0 ? Math.PI : 0;
     } else {
       // 21..150 arası kapasitede katlı otopark platformuna park eder
       targetX = 140 + Math.random() * 200;
@@ -802,7 +802,8 @@ window.EmpireSystem = (function () {
         }
       }
 
-      const totalRent = Math.round(getMallTotalCycleRent(emp) * v16Mult);
+      const popMallBonus = window.CityLifeV43 ? window.CityLifeV43.calcPopulationStats(data).mallPopBonus : 0;
+      const totalRent = Math.round((getMallTotalCycleRent(emp) + popMallBonus) * v16Mult);
       if (totalRent > 0) {
         const cleanMult = mallNeedsCleaning ? 0.45 : 1.0;
         mallRentProgress += (dt2 / 7.5) * cleanMult;

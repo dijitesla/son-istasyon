@@ -3837,3 +3837,89 @@ html, body {
   -webkit-line-clamp: unset;
   display: block;
 }
+
+/* ============================================================================
+   v43.0 — CANLI NÜFUS & MUTLULUK KAPSÜLÜ + HAREKET & YÜZEY CİLASI
+   ============================================================================ */
+.hud-currencies {
+  gap: 5px;
+  min-width: 0;
+}
+
+.hud-pill.hud-pop {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 9px;
+  background: rgba(15, 25, 40, 0.88);
+  border: 1px solid rgba(110, 231, 183, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 10px rgba(2, 6, 23, 0.32);
+  cursor: pointer;
+  min-width: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hud-pill.hud-pop .hp-ico {
+  font-size: 12.5px;
+  filter: saturate(0.85);
+}
+
+.hud-pill.hud-pop .hp-pop-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.08;
+  min-width: 0;
+}
+
+.hud-pill.hud-pop .hp-lbl {
+  font-size: 8.6px;
+  font-weight: 700;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+.hud-pill.hud-pop .hp-lbl b {
+  color: #6ee7b7;
+  font-weight: 800;
+}
+
+.hud-pill.hud-pop .hp-val {
+  font-size: 11.2px;
+  font-weight: 800;
+  color: #f1f5f9;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hud-pill.hud-pop.pop-alert {
+  border-color: rgba(251, 191, 36, 0.65);
+  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.25), 0 4px 12px rgba(2, 6, 23, 0.36);
+}
+
+.v32-grid-2col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.modal-box,
+#upgradesList,
+#staffList,
+#metropolisBody,
+#realCityBody,
+#bankCenterBody {
+  overscroll-behavior: contain;
+}
+
+button:not(:disabled) {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 140ms ease-out, background-color 140ms ease-out, border-color 140ms ease-out;
+}
+
+button:not(:disabled):active {
+  transform: scale(0.96);
+}

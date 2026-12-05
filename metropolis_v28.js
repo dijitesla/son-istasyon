@@ -1629,6 +1629,12 @@ window.MetropolisV28 = (function () {
       ? R29.uiCard
       : (o) => `<div class="upgrade-card"><div class="up-info"><h3>${o.emoji || ""} ${o.title}</h3><p>${o.gain || ""} ${o.desc || ""}</p></div><button ${o.id ? `id="${o.id}"` : ""} class="up-buy-btn ${o.cls || ""}" ${o.attrs || ""} ${o.disabled || o.done ? "disabled" : ""}>${o.btnText}</button></div>`;
 
+    // SEKME: 👥 YAŞAYAN HALK, MAHALLE KONUTLARI & RİNG HATTI (v43.0!)
+    if (currentMetroTab === "population" && window.CityLifeV43) {
+      window.CityLifeV43.renderPopulationTabInto(body, data, helpers, () => renderMetropolisModal(data, helpers));
+      return;
+    }
+
     // SEKME: ⚖️ BELEDİYE MECLİSİ & İMAR / YÜKSEK KAT YASALARI (v38.0!)
     if (currentMetroTab === "council" && window.GameplayV38) {
       window.GameplayV38.renderCouncilTabInto(body, data, helpers, () => renderMetropolisModal(data, helpers));

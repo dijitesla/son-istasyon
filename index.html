@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./assets/app-icon.png" type="image/png" />
   <link rel="apple-touch-icon" href="./assets/app-icon.png" />
-  <link rel="stylesheet" href="./style.css?v=42.4" />
+  <link rel="stylesheet" href="./style.css?v=43.0" />
 </head>
 <body>
   <main class="phone-stage">
@@ -37,11 +37,11 @@
           ▶ OYUNA BAŞLA
         </button>
 
-        <div class="splash-meta">v42.0 Şehir Patronu • Foto-Gerçekçi Aerodinamik 3B Araçlar, Liman &amp; Sakin Arayüz • Dijitesla Studio</div>
+        <div class="splash-meta">v43.0 Şehir Patronu • Bütünleşik 3B İstasyon, Yaşayan Halk &amp; Ring Ekonomisi • Dijitesla Studio</div>
       </div>
     </section>
 
-    <!-- YENİ SADE YÜZEN ÜST ÇUBUK (2 ANA PARA + GÜN + HIZLI AYARLAR) -->
+    <!-- YENİ SADE YÜZEN ÜST ÇUBUK (2 ANA PARA + NÜFUS + GÜN + HIZLI AYARLAR) -->
     <header class="hud-bar">
       <div class="hud-currencies">
         <button id="cashPillBtn" class="hud-pill hud-cash" title="Şirket Kasası (Rapor için dokun)">
@@ -51,6 +51,13 @@
         <button id="personalPillBtn" class="hud-pill hud-personal" title="Şahsi Cüzdanın (Şehir için dokun)">
           <span class="hp-ico">💳</span>
           <span class="hp-val"><span id="personalCashTop">0</span>₺</span>
+        </button>
+        <button id="popPillBtn" class="hud-pill hud-pop" title="Şehir Nüfusu, Mahalle Evleri &amp; Ring Hattı">
+          <span class="hp-ico">👥</span>
+          <span class="hp-pop-stack">
+            <span class="hp-lbl">Nüfus • <b id="popHappyText">%70</b></span>
+            <span class="hp-val"><span id="popText">41,4B</span></span>
+          </span>
         </button>
       </div>
 
@@ -475,6 +482,7 @@
         </div>
         <div class="pill-tabs-scroll">
           <button class="metro28-tab-btn pill-tab active" data-mtab="mayor">🏛️ İlçe Makamı</button>
+          <button class="metro28-tab-btn pill-tab" data-mtab="population">👥 Halk &amp; Evler</button>
           <button class="metro28-tab-btn pill-tab" data-mtab="metro_hall">👑 Büyükşehir</button>
           <button class="metro28-tab-btn pill-tab" data-mtab="council">⚖️ Meclis &amp; İmar</button>
           <button class="metro28-tab-btn pill-tab" data-mtab="services">🚌 Kamu İşleri</button>
@@ -640,16 +648,17 @@
   <script src="./mechanics_v23.js?v=41.0"></script>
   <script src="./city_v24.js?v=42.2"></script>
   <script src="./metropolis_v28.js?v=42.2"></script>
-  <script src="./realcity_v29.js?v=42.3"></script>
-  <script src="./living_city_v37.js?v=42.2"></script>
-  <script src="./gameplay_v38.js?v=41.0"></script>
-  <script src="./realism_v39.js?v=42.2"></script>
-  <script src="./empire.js?v=42.4"></script>
-  <script src="./bank_v36.js?v=41.0"></script>
-  <script src="./models/ortak_parcalar.js?v=42.2"></script>
-  <script src="./models/modeller_82_paket.js?v=41.0"></script>
-  <script src="./custom_models3d.js?v=41.0"></script>
-  <script src="./engine3d.js?v=42.2"></script>
-  <script src="./game.js?v=42.3"></script>
+  <script src="./realcity_v29.js?v=43.0"></script>
+  <script src="./city_life_v43.js?v=43.0"></script>
+  <script src="./living_city_v37.js?v=43.0"></script>
+  <script src="./gameplay_v38.js?v=43.0"></script>
+  <script src="./realism_v39.js?v=43.0"></script>
+  <script src="./empire.js?v=43.0"></script>
+  <script src="./bank_v36.js?v=43.0"></script>
+  <script src="./models/ortak_parcalar.js?v=43.0"></script>
+  <script src="./models/modeller_82_paket.js?v=43.0"></script>
+  <script src="./custom_models3d.js?v=43.0"></script>
+  <script src="./engine3d.js?v=43.0"></script>
+  <script src="./game.js?v=43.0"></script>
 </body>
 </html>
