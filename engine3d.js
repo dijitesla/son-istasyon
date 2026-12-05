@@ -2511,7 +2511,7 @@ window.Engine3D = (function () {
       });
     });
 
-    // 5) Malikane Yokuşu, İlçe & Büyükşehir Protokol Yolları, Zirve Yolları & Yan Tesis Girişleri
+    // 5) Malikane Yokuşu, İlçe & Büyükşehir Protokol Yolları, Zirve Yolları, Yan Tesisler & Irmak Boyu Bulvarları
     [-86, -74].forEach((hz) => {
       addLamp(-3.8, hz, 0);
       addLamp(3.8, hz, Math.PI);
@@ -2526,6 +2526,11 @@ window.Engine3D = (function () {
     [-36, 26, 48, 64].forEach((fz) => {
       addLamp(203.2, fz, 0);
       if (fz !== 64) addLamp(-203.2, fz, Math.PI);
+    });
+    // Batı & Doğu Irmak Kordon Bulvarları (x = ±262) sokak lambaları
+    [44, -26, -88, -142, -205, -275, -344].forEach((vz) => {
+      addLamp(-265.2, vz, 0);
+      addLamp(265.2, vz, Math.PI);
     });
 
     const count = specs.length;
@@ -3286,7 +3291,20 @@ window.Engine3D = (function () {
       [-196, -172, 6.4, 6.2, false],[196, -172, 6.4, 6.2, false],
       [0, -172, 6.4, 5.8, false],   [0, -312, 6.2, 5.8, false],
       [-196, -238, 6.4, 6.2, false],[196, -238, 6.4, 6.2, false],
-      [-196, -312, 6.2, 6.2, false],[196, -312, 6.2, 6.2, false]
+      [-196, -312, 6.2, 6.2, false],[196, -312, 6.2, 6.2, false],
+      // Irmak Kordon Bulvarları (x = ±262) & İlçe Giriş (x = ±332) Köprü Kavşakları — Sıfır Kopukluk!
+      [-262, 73.5, 5.4, 5.8, false],[262, 73.5, 5.4, 5.8, false],
+      [-262, 9, 7.8, 5.8, false],   [262, 9, 7.8, 5.8, false],
+      [-262, -63, 7.8, 5.8, false], [262, -63, 7.8, 5.8, false],
+      [-262, -112, 6.2, 5.8, false],[262, -112, 6.2, 5.8, false],
+      [-262, -172, 6.4, 5.8, false],[262, -172, 6.4, 5.8, false],
+      [-262, -238, 6.4, 5.8, false],[262, -238, 6.4, 5.8, false],
+      [-262, -312, 6.2, 5.8, false],[262, -312, 6.2, 5.8, false],
+      [-262, -376, 6.4, 5.8, false],[262, -376, 6.4, 5.8, false],
+      [-332, 73.5, 5.4, 5.8, false],[332, 73.5, 5.4, 5.8, false],
+      [-332, -63, 7.8, 5.8, false], [332, -63, 7.8, 5.8, false],
+      [-332, -172, 6.4, 5.8, false],[332, -172, 6.4, 5.8, false],
+      [-332, -312, 6.2, 5.8, false],[332, -312, 6.2, 5.8, false]
     ].forEach(([ix, iz, rw, aw, sig]) => {
       createSignalizedIntersection3D(group, ix, iz, rw, aw, sig);
     });
@@ -3538,23 +3556,27 @@ window.Engine3D = (function () {
     };
     // Kavşak ve tesis giriş aralıkları: bordürler ve sarı kenar çizgileri hiçbir kavşağı veya protokol/mahalle yolunu kesmez!
     const curbSegsMain = [
-      [-262, -203], [-189, -147], [-133, -91], [-77, -36], [-20, 20],
-      [36, 77], [91, 133], [147, 189], [203, 262]
+      [-257, -203], [-189, -147], [-133, -91], [-77, -36], [-20, 20],
+      [36, 77], [91, 133], [147, 189], [203, 257]
     ];
     const curbSegsNorthSide = [
-      [-257, -203], [-189, -166], [-157, -130], [-118, -101], [-77, -54.5],
+      [-327, -267], [-257, -203], [-189, -166], [-157, -130], [-118, -101], [-77, -54.5],
       [-45.5, -36], [-20, -4.5], [4.5, 20], [36, 43.5], [52.5, 77],
-      [101, 158], [167, 189], [203, 257]
+      [101, 158], [167, 189], [203, 257], [267, 327]
+    ];
+    const curbSegsNorthSouthSide = [
+      [-327, -267], ...curbSegsMain, [267, 327]
     ];
     [-63, 9].forEach((rz) => {
-      const rSpan = rz === 9 ? 542 : 532; // Her iki ırmak köprüsünü (±244) ve ilçe kavşaklarını kesintisiz geçer!
+      // rz=9 tam ±262 Irmak Kordon Bulvarına kenetlenir; rz=-63 ise ±332 Enerji/Ticaret İlçe Takı kavşaklarına kadar uzanır!
+      const rSpan = rz === 9 ? 529.8 : 669.8;
       const road = new THREE.Mesh(getBoxGeo(rSpan, 0.18, 7.8), mainRoadMat);
       road.position.set(0, -0.02, rz);
       road.receiveShadow = true;
       group.add(road);
 
       const segsN = rz === -63 ? curbSegsNorthSide : curbSegsMain;
-      const segsS = curbSegsMain;
+      const segsS = rz === -63 ? curbSegsNorthSouthSide : curbSegsMain;
       segsN.forEach(([x1, x2]) => {
         const segLen = x2 - x1;
         const cx = (x1 + x2) * 0.5;
@@ -3574,8 +3596,10 @@ window.Engine3D = (function () {
         group.add(curbS, e2);
       });
 
-      for (let dx = -228; dx <= 228; dx += 6.0) {
-        if ([-196, -161.5, -140, -96, -84, -50, -28, 0, 28, 48, 84, 96, 140, 162.5, 196].some((ax) => Math.abs(dx - ax) < 7.8)) continue;
+      const dashLim = rz === 9 ? 252 : 322;
+      for (let dx = -dashLim; dx <= dashLim; dx += 6.0) {
+        if (Math.abs(Math.abs(dx) - 244) < 11) continue;
+        if ([-332, -262, -196, -161.5, -140, -96, -84, -50, -28, 0, 28, 48, 84, 96, 140, 162.5, 196, 262, 332].some((ax) => Math.abs(dx - ax) < 7.8)) continue;
         pushDash(dx, 0.08, rz, 2.8, 0.24);
       }
 
@@ -3704,7 +3728,7 @@ window.Engine3D = (function () {
     seaMesh.position.set(0, -0.06, 362);
     group.add(seaMesh);
 
-    // 🛣️ İLÇELER ARASI KESİNTİSİZ BÖLGESEL DUBLE OTOYOLLAR (11 İlçenin Tamamı Birbirine Sıfır Kopuklukla Bağlı!)
+    // 🛣️ İLÇELER ARASI KESİNTİSİZ BÖLGESEL DUBLE OTOYOLLAR (11 İlçenin Tamamı & Tüm 16 Irmak Köprüsü Sıfır Kopuklukla Bağlı!)
     const buildInterDistrictRoad = (cx, cz, w, d, isX) => {
       const r = new THREE.Mesh(getBoxGeo(w, 0.14, d), mainRoadMat);
       r.position.set(cx, -0.035, cz);
@@ -3714,38 +3738,43 @@ window.Engine3D = (function () {
       for (let t = -len / 2 + 7; t <= len / 2 - 7; t += 12) {
         const px = isX ? cx + t : cx;
         const pz = isX ? cz : cz + t;
-        if (Math.abs(Math.abs(px) - 244) < 12) continue;
+        if (isX && (Math.abs(Math.abs(px) - 244) < 12 || Math.abs(Math.abs(px) - 262) < 6 || Math.abs(Math.abs(px) - 196) < 6)) continue;
+        if (!isX && [73.5, 9, -63, -112, -172, -238, -312, -376].some((bz) => Math.abs(pz - bz) < 6.5)) continue;
         pushDash(px, 0.045, pz, isX ? 3.8 : 0.24, isX ? 0.24 : 3.8);
       }
     };
-    // 1) Ana Kuzey-Güney Vadi Ekspres Otoyolları (x = ±196, z = -376 .. -63; hiç engele çarpmadan 6 tünelden geçer!)
+    // 1) Ana Kuzey-Güney Vadi Ekspres Otoyolları (x = ±196, z = -376 .. -63; 6 tünelden geçer)
     buildInterDistrictRoad(-196, -219.5, 6.2, 315, false);
     buildInterDistrictRoad(196, -219.5, 6.2, 315, false);
-    // 2) Sahil İlçeleri (city2 & city7) Güney + D-010 Ana Bulvar (z=9 -> z=22) Bağlantıları + Kuzey Vadi Köprü Kolları
+    // 2) Batı & Doğu Irmak Kordon Otoyolları (x = ±262, z = +73.5 Sahil Yolundan z = -376 Kuzey Zirve'ye KESİNTİSİZ uzanır — 16 köprünün tamamını bağlar!)
+    buildInterDistrictRoad(-262, -151.4, 5.8, 455.2, false);
+    buildInterDistrictRoad(262, -151.4, 5.8, 455.2, false);
+    // 3) Sahil İlçeleri (city2 & city7: ±332, +22) Güney Giriş Takı + Irmak Kordon (z=22) Bağlantıları
     buildInterDistrictRoad(-332, 65.0, 5.8, 18, false);
     buildInterDistrictRoad(332, 65.0, 5.8, 18, false);
-    buildInterDistrictRoad(-268.5, 15.5, 6.2, 19.5, false);
-    buildInterDistrictRoad(268.5, 15.5, 6.2, 19.5, false);
-    buildInterDistrictRoad(-262, -87.5, 5.8, 52, false);
-    buildInterDistrictRoad(262, -87.5, 5.8, 52, false);
-    // 3) Enerji (city8) & Ticaret (city9) Köprü Bağlantıları (z = -112, tam ilçe bulvarına birleşir!)
-    buildInterDistrictRoad(-235.5, -112, 81, 6.2, true);
-    buildInterDistrictRoad(235.5, -112, 81, 6.2, true);
-    // 4) Orta Vadi & Tünel Ekspres Otoyolu (z = -172, her iki ırmak köprüsünü ve 2 doğu-batı tünelini bağlar!)
-    buildInterDistrictRoad(0, -172, 526, 6.4, true);
-    // 5) Fındık (city4, wz=-242) — Yenişehir (city10, wz=-238) — Sanayi (city3, wz=-242) Kesintisiz Otoyolu!
-    buildInterDistrictRoad(-166, -238, 208, 6.4, true);
-    buildInterDistrictRoad(166, -238, 208, 6.4, true);
-    buildInterDistrictRoad(-267.5, -240, 9.5, 10.8, false);
-    buildInterDistrictRoad(267.5, -240, 9.5, 10.8, false);
-    // 6) Yayla Geçidi Otoyolu (z = -312) + Merkez Omurga Otoyolu (z=-172 <-> Yenişehir city10 <-> z=-312 <-> Termal city5!)
-    buildInterDistrictRoad(0, -312, 524, 6.2, true);
-    buildInterDistrictRoad(0, -187.5, 5.8, 34, false);
-    buildInterDistrictRoad(0, -292.5, 5.8, 42, false);
-    buildInterDistrictRoad(0, -327.5, 5.8, 33, false);
-    // 7) Kampüs (city6) — Termal (city5) — Yayla (city1) Kuzey Zirve Otoyolu (z = -376)
-    buildInterDistrictRoad(-159, -376, 196, 6.4, true);
-    buildInterDistrictRoad(159, -376, 196, 6.4, true);
+    buildInterDistrictRoad(-266.0, 22.0, 13.8, 6.2, true);
+    buildInterDistrictRoad(266.0, 22.0, 13.8, 6.2, true);
+    // 4) Enerji (city8: -332, -112) & Ticaret (city9: +332, -112) Köprü Bulvarı + Güney Giriş Takı (z=-63 -> -77) Bağlantıları!
+    buildInterDistrictRoad(-233.5, -112, 79, 6.2, true);
+    buildInterDistrictRoad(233.5, -112, 79, 6.2, true);
+    buildInterDistrictRoad(-332, -70.0, 5.8, 16, false);
+    buildInterDistrictRoad(332, -70.0, 5.8, 16, false);
+    // 5) Orta Vadi & Tünel Ekspres Otoyolu (z = -172, tam ±332'ye kadar uzanır ve Fındık/Sanayi Güney Giriş Takına bağlanır!)
+    buildInterDistrictRoad(0, -172, 669.8, 6.4, true);
+    buildInterDistrictRoad(-332, -187.5, 5.8, 33, false);
+    buildInterDistrictRoad(332, -187.5, 5.8, 33, false);
+    // 6) Fındık (city4: -332, -238) — Yenişehir (city10: 0, -238) — Sanayi (city3: +332, -238) Düz Hat Otoyolu!
+    buildInterDistrictRoad(-166.5, -238, 211, 6.4, true);
+    buildInterDistrictRoad(166.5, -238, 211, 6.4, true);
+    buildInterDistrictRoad(0, -187.5, 5.8, 33, false);
+    // 7) Yayla Geçidi Otoyolu (z = -312, tam ±332'ye uzanır ve Kampüs/Yayla + Termal Güney Giriş Takına bağlanır!)
+    buildInterDistrictRoad(0, -312, 669.8, 6.2, true);
+    buildInterDistrictRoad(-332, -326.5, 5.8, 31, false);
+    buildInterDistrictRoad(332, -326.5, 5.8, 31, false);
+    buildInterDistrictRoad(0, -326.5, 5.8, 31, false);
+    // 8) Kampüs (city6: -332, -376) — Termal (city5: 0, -376) — Yayla (city1: +332, -376) Kuzey Zirve Otoyolu!
+    buildInterDistrictRoad(-166.5, -376, 211, 6.4, true);
+    buildInterDistrictRoad(166.5, -376, 211, 6.4, true);
 
     // v43.1 — Tüm Şehir Caddeleri, Sahil Kordonu & Mahalle Sokak Lambaları (4 Draw Call, 0 PointLight!)
     buildCityStreetLampNetwork3D(group);
@@ -4135,29 +4164,68 @@ window.Engine3D = (function () {
     basePad.position.set(0, 0.02, 0);
     dGrp.add(basePad);
 
-    // İlçe Çerçeve Bordürü (Kilit açılabilir durumdaysa altın sarısı parlar!)
+    // İlçe Çerçeve Bordürü (Güney Giriş Takı ve Otoyol Girişlerinde Açık Kapılı!)
     const rimCol = unlocked ? "#38bdf8" : canUnlockNow ? "#facc15" : "#475569";
-    const rimN = box(127, 0.35, 0.9, rimCol, { emissive: rimCol, emInt: canUnlockNow && !unlocked ? 1.1 : 0.3, shadow: false });
-    rimN.position.set(0, 0.2, -35);
-    const rimS = box(127, 0.35, 0.9, rimCol, { emissive: rimCol, emInt: canUnlockNow && !unlocked ? 1.1 : 0.3, shadow: false });
-    rimS.position.set(0, 0.2, 35);
-    dGrp.add(rimN, rimS);
+    const rimEm = canUnlockNow && !unlocked ? 1.1 : 0.3;
+    const rimNL = box(59.6, 0.35, 0.9, rimCol, { emissive: rimCol, emInt: rimEm, shadow: false });
+    rimNL.position.set(-33.7, 0.2, -35);
+    const rimNR = box(59.6, 0.35, 0.9, rimCol, { emissive: rimCol, emInt: rimEm, shadow: false });
+    rimNR.position.set(33.7, 0.2, -35);
+    const rimSL = box(59.6, 0.35, 0.9, rimCol, { emissive: rimCol, emInt: rimEm, shadow: false });
+    rimSL.position.set(-33.7, 0.2, 35);
+    const rimSR = box(59.6, 0.35, 0.9, rimCol, { emissive: rimCol, emInt: rimEm, shadow: false });
+    rimSR.position.set(33.7, 0.2, 35);
+    dGrp.add(rimNL, rimNR, rimSL, rimSR);
 
-    // İlçe İçi Ana Bulvar, Kavşakla Çakışmayan Kaldırımlar & Merkez Dönel Kavşak (Göbek)
-    const inRoad = box(122, 0.16, 6.4, unlocked ? "#27272a" : "#1e293b", { rough: 0.9, shadow: false });
+    // İlçe İçi Tam Bağlı Ada Çevre Sokakları + Ana Bulvar + Güney Giriş Takı Caddesi (Çayıra Çıkan Kör Uç Yok!)
+    const dRoadHex = unlocked ? "#27272a" : "#1e293b";
+    const inRoad = box(126.4, 0.16, 6.4, dRoadHex, { rough: 0.9, shadow: false });
     inRoad.position.set(0, 0.14, 0);
-    dGrp.add(inRoad);
-    [[-34.5, 47], [34.5, 47]].forEach(([wx, ww]) => {
+    // Kuzey/Güney/Doğu/Batı Ada Çevre Sokakları -> cx=-30 ve cx=+30 sokaklarını kendi içinde tam halka olarak kapatır!
+    const ringN = box(122.4, 0.15, 4.2, dRoadHex, { rough: 0.9, shadow: false });
+    ringN.position.set(0, 0.135, -31.2);
+    const ringS = box(122.4, 0.15, 4.2, dRoadHex, { rough: 0.9, shadow: false });
+    ringS.position.set(0, 0.135, 31.2);
+    const ringW = box(4.2, 0.15, 66.6, dRoadHex, { rough: 0.9, shadow: false });
+    ringW.position.set(-59.2, 0.135, 0);
+    const ringE = box(4.2, 0.15, 66.6, dRoadHex, { rough: 0.9, shadow: false });
+    ringE.position.set(59.2, 0.135, 0);
+    dGrp.add(inRoad, ringN, ringS, ringW, ringE);
+
+    [[-34.5, 44], [34.5, 44]].forEach(([wx, ww]) => {
       const inWalkN = box(ww, 0.2, 1.15, unlocked ? "#cbd5e1" : "#334155", { rough: 0.78, shadow: false });
       inWalkN.position.set(wx, 0.15, -3.8);
       const inWalkS = box(ww, 0.2, 1.15, unlocked ? "#cbd5e1" : "#334155", { rough: 0.78, shadow: false });
       inWalkS.position.set(wx, 0.15, 3.8);
       dGrp.add(inWalkN, inWalkS);
     });
-    [-30, 0, 30].forEach((cx) => {
-      const cross = box(4.8, 0.15, 66, unlocked ? "#27272a" : "#1e293b", { rough: 0.9, shadow: false });
-      cross.position.set(cx, 0.135, 0);
+    [-30, 30].forEach((cx) => {
+      const cross = box(4.6, 0.15, 62.6, dRoadHex, { rough: 0.9, shadow: false });
+      cross.position.set(cx, 0.138, 0);
       dGrp.add(cross);
+    });
+    // Merkez protokol & giriş bulvarı: Kuzey Belediye Meydanından (-35) Güney İlçe Giriş Takı otoyoluna (+35.4) kesintisiz bağlanır!
+    const centerBlvd = box(5.4, 0.155, 70.8, dRoadHex, { rough: 0.9, shadow: false });
+    centerBlvd.position.set(0, 0.14, 0.2);
+    dGrp.add(centerBlvd);
+
+    // İlçe içi beyaz şerit çizgileri
+    const dDashMat = getMat(unlocked ? "#e2e8f0" : "#64748b", { rough: 0.55, shadow: false });
+    [-46, -15, 15, 46].forEach((dx) => {
+      const dm = new THREE.Mesh(getBoxGeo(3.2, 0.03, 0.22), dDashMat);
+      dm.position.set(dx, 0.23, 0);
+      const dmN = new THREE.Mesh(getBoxGeo(2.8, 0.03, 0.18), dDashMat);
+      dmN.position.set(dx, 0.22, -31.2);
+      const dmS = new THREE.Mesh(getBoxGeo(2.8, 0.03, 0.18), dDashMat);
+      dmS.position.set(dx, 0.22, 31.2);
+      dGrp.add(dm, dmN, dmS);
+    });
+    [-18, 18].forEach((dz) => {
+      [-30, 0, 30].forEach((cx) => {
+        const vd = new THREE.Mesh(getBoxGeo(0.2, 0.03, 2.8), dDashMat);
+        vd.position.set(cx, 0.225, dz);
+        dGrp.add(vd);
+      });
     });
     if (unlocked) {
       createRoundabout3D(dGrp, 0, 0, 2.55, cDef.wz > -40 ? "anchor" : "hazelnut", false);
