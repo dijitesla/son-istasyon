@@ -548,18 +548,18 @@
           <strong style="color:#f1f5f9; font-size:13px;">👥 YAŞAYAN ŞEHİR NÜFUSU &amp; MAHALLE EKONOMİSİ</strong>
           <span class="up-lvl-pill" style="color:${happyCol}; border-color:${happyCol};">😊 Mutluluk %${stats.happiness}</span>
         </div>
-        <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; text-align:center; font-size:11px;">
-          <div style="background:rgba(9,14,26,0.72); padding:6px; border-radius:8px; border:1px solid rgba(148,163,184,0.14);">
-            <div style="color:#94a3b8; font-size:9.5px;">TOPLAM NÜFUS</div>
-            <strong style="color:#f8fafc; font-size:13px;">${stats.pop.toLocaleString("tr-TR")}</strong>
+        <div style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; text-align:center; font-size:10.5px;">
+          <div style="background:rgba(9,14,26,0.72); padding:5px 4px; border-radius:8px; border:1px solid rgba(148,163,184,0.14); min-width:0;">
+            <div style="color:#94a3b8; font-size:8.8px; line-height:1.15;">TOPLAM NÜFUS</div>
+            <strong style="color:#f8fafc; font-size:12px; display:block; overflow-wrap:anywhere;">${stats.pop.toLocaleString("tr-TR")}</strong>
           </div>
-          <div style="background:rgba(9,14,26,0.72); padding:6px; border-radius:8px; border:1px solid rgba(148,163,184,0.14);">
-            <div style="color:#94a3b8; font-size:9.5px;">MAHALLE KİRASI</div>
-            <strong style="color:#6ee7b7; font-size:13px;">+${stats.mahalleRentCycle.toLocaleString("tr-TR")} ₺</strong>
+          <div style="background:rgba(9,14,26,0.72); padding:5px 4px; border-radius:8px; border:1px solid rgba(148,163,184,0.14); min-width:0;">
+            <div style="color:#94a3b8; font-size:8.8px; line-height:1.15;">MAHALLE KİRASI</div>
+            <strong style="color:#6ee7b7; font-size:12px; display:block; overflow-wrap:anywhere;">+${stats.mahalleRentCycle.toLocaleString("tr-TR")} ₺</strong>
           </div>
-          <div style="background:rgba(9,14,26,0.72); padding:6px; border-radius:8px; border:1px solid rgba(148,163,184,0.14);">
-            <div style="color:#94a3b8; font-size:9.5px;">MÜŞTERİ ETKİSİ</div>
-            <strong style="color:#93c5fd; font-size:13px;">${boostPct >= 0 ? `+${boostPct}%` : `${boostPct}%`} Akış</strong>
+          <div style="background:rgba(9,14,26,0.72); padding:5px 4px; border-radius:8px; border:1px solid rgba(148,163,184,0.14); min-width:0;">
+            <div style="color:#94a3b8; font-size:8.8px; line-height:1.15;">MÜŞTERİ ETKİSİ</div>
+            <strong style="color:#93c5fd; font-size:12px; display:block; overflow-wrap:anywhere;">${boostPct >= 0 ? `+${boostPct}%` : `${boostPct}%`} Akış</strong>
           </div>
         </div>
       </div>
@@ -626,7 +626,7 @@
       })}
     `;
 
-    body.innerHTML = `<div class="v32-grid-2col">${html}</div>`;
+    body.innerHTML = html;
 
     const payBiz = (cost, label, cb) => {
       if (helpers && helpers.payForBusiness) {

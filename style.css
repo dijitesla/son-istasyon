@@ -3839,29 +3839,73 @@ html, body {
 }
 
 /* ============================================================================
-   v43.0 — CANLI NÜFUS & MUTLULUK KAPSÜLÜ + HAREKET & YÜZEY CİLASI
+   v43.0 + v43.1 — CANLI NÜFUS KAPSÜLÜ & SIFIR YAZI TAŞMASI (HUD • SEKME • KART)
    ============================================================================ */
+.hud-bar {
+  padding: calc(env(safe-area-inset-top, 4px) + 5px) 6px 5px;
+  gap: 4px;
+}
+
 .hud-currencies {
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
+  flex: 1 1 auto;
+}
+
+.hud-pill {
+  padding: 3px 6px;
+  gap: 3px;
+  font-size: 11px;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.hud-pill .hp-ico {
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.hud-pill .hp-val {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud-right-cluster {
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.shift-pill {
+  padding: 4px 7px;
+  font-size: 10.4px;
+  letter-spacing: -0.02em;
+}
+
+.icon-btn.settings-btn {
+  width: 30px;
+  height: 30px;
+  font-size: 13px;
 }
 
 .hud-pill.hud-pop {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 7px;
+  gap: 3px;
+  padding: 2px 6px;
   border-radius: 9px;
   background: rgba(15, 25, 40, 0.88);
   border: 1px solid rgba(110, 231, 183, 0.28);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 10px rgba(2, 6, 23, 0.32);
   cursor: pointer;
   min-width: 0;
+  flex-shrink: 0;
   -webkit-tap-highlight-color: transparent;
 }
 
 .hud-pill.hud-pop .hp-ico {
-  font-size: 12.5px;
+  font-size: 11.5px;
   filter: saturate(0.85);
 }
 
@@ -3869,12 +3913,12 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  line-height: 1.08;
+  line-height: 1.05;
   min-width: 0;
 }
 
 .hud-pill.hud-pop .hp-lbl {
-  font-size: 8.6px;
+  font-size: 8px;
   font-weight: 700;
   color: #94a3b8;
   white-space: nowrap;
@@ -3886,7 +3930,7 @@ html, body {
 }
 
 .hud-pill.hud-pop .hp-val {
-  font-size: 11.2px;
+  font-size: 10.4px;
   font-weight: 800;
   color: #f1f5f9;
   font-variant-numeric: tabular-nums;
@@ -3896,6 +3940,155 @@ html, body {
 .hud-pill.hud-pop.pop-alert {
   border-color: rgba(251, 191, 36, 0.65);
   box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.25), 0 4px 12px rgba(2, 6, 23, 0.36);
+}
+
+/* Sağ Kenar FAB Butonları & Harita Altı Yüzen İpucu — Sıfır Kırpılma! */
+.fab-btn {
+  width: 46px;
+  padding: 4px 3px 3px;
+}
+.fab-btn .fab-lbl {
+  font-size: 7.8px;
+  letter-spacing: -0.02em;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.floating-hint-pill {
+  left: 42px;
+  right: 52px;
+  border-radius: 14px;
+  padding: 4px 9px;
+  font-size: 10.2px;
+  line-height: 1.22;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Tüm Kategori & Alt Sekme Çubukları (Hem Doğrudan Çocuk Hem İç İçe #upCatTabs / #staffCatTabs!) */
+.pill-tabs-scroll,
+.modal-box > .pill-tabs-scroll {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 5px !important;
+  overflow: visible !important;
+  padding: 7px 10px !important;
+}
+
+#staffCatTabs.pill-tabs-scroll {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+
+.pill-tab,
+.pill-tabs-scroll > button,
+.modal-box > .pill-tabs-scroll > button {
+  min-width: 0 !important;
+  width: 100% !important;
+  min-height: 34px !important;
+  height: auto !important;
+  padding: 5px 4px !important;
+  font-size: 10.3px !important;
+  line-height: 1.16 !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  word-break: break-word;
+  text-align: center;
+}
+
+.subtab-row,
+.modal-box > .subtab-row {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)) !important;
+  gap: 4px !important;
+  padding: 6px 10px !important;
+}
+
+.modal-box > .subtab-row:has(> :nth-child(5)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
+.city-tab-btn, .phone-nav-btn, .hub-tab-btn, .metro28-tab-btn,
+.bank36-tab-btn, .rc29-tab-btn, .arena38-tab-btn, .cmd23-tab-btn, .dist24-tab-btn, .dir-main-tab {
+  min-width: 0 !important;
+  width: 100%;
+  height: auto;
+  min-height: 32px;
+  padding: 5px 3px !important;
+  font-size: 10.2px !important;
+  line-height: 1.15 !important;
+  white-space: normal !important;
+  word-break: break-word;
+  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Modal Başlık ve Kasa Rozeti — Dar Ekranda Taşmaz */
+.modal-header {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.modal-header h2 {
+  font-size: 14.8px;
+}
+.modal-header > span {
+  font-size: 11.8px !important;
+  padding: 3px 8px;
+  max-width: 100%;
+}
+
+/* 2 Sütunlu Kare Kartlarda Başlık, Rozet ve Buton Yazıları Asla Kesilmez! */
+.v32-title,
+.up-info h3,
+.mall-shop-card .shop-title {
+  font-size: 11.8px;
+  line-height: 1.24;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  -webkit-line-clamp: 3;
+}
+
+.v32-desc,
+.up-info p,
+.mall-shop-card > div:not(.shop-top-row):not(.shop-btn-row) {
+  font-size: 10.5px !important;
+  line-height: 1.3 !important;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 3;
+}
+
+.v32-pill,
+.up-lvl-pill,
+.mall-shop-card .shop-status-tag,
+.up-benefit-chip,
+.up-wage-chip {
+  font-size: 9.2px;
+  line-height: 1.18;
+  padding: 2px 5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  max-width: 100%;
+  text-align: center;
+}
+
+.v32-card > .v32-btn,
+.upgrade-card > .up-buy-btn,
+.mall-shop-card .shop-action-btn {
+  height: auto !important;
+  min-height: 33px;
+  padding: 6px 5px !important;
+  font-size: 10.6px !important;
+  line-height: 1.18 !important;
+  white-space: normal !important;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
 .v32-grid-2col {

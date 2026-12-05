@@ -423,14 +423,28 @@
 
     ctx.fillStyle = textColor || "#ffffff";
     const lines = String(text).split("\n");
-    const fontSize = opts.fontSize || Math.round(h * (lines.length > 1 ? 0.32 : 0.46));
-    ctx.font = "bold " + fontSize + "px Arial, sans-serif";
+    const maxLineW = w * (opts.trStrip ? 0.80 : 0.91);
+    let fontSize = opts.fontSize || Math.round(h * (lines.length > 1 ? 0.32 : 0.45));
+    const minFont = Math.max(14, Math.round(h * 0.21));
+    while (fontSize > minFont) {
+      ctx.font = "bold " + fontSize + "px -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif";
+      let fits = true;
+      for (let li = 0; li < lines.length; li++) {
+        if (ctx.measureText(lines[li]).width > maxLineW) {
+          fits = false;
+          break;
+        }
+      }
+      if (fits) break;
+      fontSize -= 2;
+    }
+    ctx.font = "bold " + fontSize + "px -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const centerX = opts.trStrip ? w * 0.56 : w * 0.5;
     lines.forEach(function (line, i) {
       const y = lines.length === 1 ? h * 0.53 : (h / (lines.length + 1)) * (i + 1);
-      ctx.fillText(line, centerX, y, w * (opts.trStrip ? 0.80 : 0.92));
+      ctx.fillText(line, centerX, y, maxLineW);
     });
 
     const tex = tagCached(new THREE.CanvasTexture(canvas));
