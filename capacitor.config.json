@@ -1,7 +1,7 @@
 {
-  "appId": "com.dijitesla.sonistasyon",
+  "appId": "com.dijitesla.sehirpatronu",
   "appName": "Şehir Patronu",
-  "webDir": ".",
+  "webDir": "www",
   "bundledWebRuntime": false,
   "server": {
     "androidScheme": "https"
