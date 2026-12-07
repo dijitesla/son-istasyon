@@ -245,6 +245,7 @@ window.EmpireSystem = (function () {
       v29: window.RealCityV29 ? window.RealCityV29.createDefaultV29() : null,
       v37: window.LivingCityV37 ? window.LivingCityV37.createDefaultV37() : null,
       v38: window.GameplayV38 ? window.GameplayV38.createDefaultV38() : null,
+      v43: window.CityLifeV43 ? window.CityLifeV43.createDefaultV43() : null,
 
       // Çok Kaynaklı Şahsi Maaş Sistemi!
       personalCash: 0,
@@ -329,6 +330,9 @@ window.EmpireSystem = (function () {
     }
     if (window.GameplayV38) {
       out.v38 = window.GameplayV38.mergeV38(saved.v38);
+    }
+    if (window.CityLifeV43) {
+      out.v43 = window.CityLifeV43.ensureV43({ empire: { v43: saved.v43, v29: out.v29 } });
     }
 
     out.electronics = Object.assign({}, saved.electronics || {});

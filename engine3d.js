@@ -474,7 +474,7 @@ window.Engine3D = (function () {
   const PERF_STORAGE_KEY = "sehir_patronu_perf_mode";
   const isTouchMobile =
     typeof window !== "undefined" &&
-    (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || "") || window.innerWidth <= 520);
+    ((typeof navigator !== "undefined" && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || "")) || window.innerWidth <= 520);
   let perfMode =
     (typeof localStorage !== "undefined" && localStorage.getItem(PERF_STORAGE_KEY)) ||
     (isTouchMobile ? "smooth" : "high");
@@ -5429,10 +5429,10 @@ window.Engine3D = (function () {
     animRefs.fuelFillMesh = gauge;
     group.add(silo, band, cap, gauge);
 
-    // 3B HAVA-SU KULESİ & KARADENİZ SEMAVER İKRAM ADASI (v43.0 — x=58, y=214)
+    // 3B HAVA-SU KULESİ & KARADENİZ SEMAVER İKRAM ADASI (v43.4 — Sağ Ön Saha x=420, y=228 — Tankla Çakışmaz!)
     const v43St = (data.empire && data.empire.v43) || {};
-    const samX = to3DX(58);
-    const samZ = to3DZ(214);
+    const samX = to3DX(420);
+    const samZ = to3DZ(228);
     if (v43St.samovarUnlocked) {
       const sPad = box(3.5, 0.24, 3.8, "#cbd5e1", { rough: 0.62 });
       sPad.position.set(samX, 0.13, samZ);

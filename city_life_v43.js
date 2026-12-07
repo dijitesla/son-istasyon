@@ -76,9 +76,9 @@
   };
   const RING_STOP_WEST = { wx: -136, wz: -96.5 };
   const RING_STOP_EAST = { wx: 136, wz: -96.5 };
-  // 1. İstasyon içi Hava-Su & Semaver Adası (x=58, y=214 -> stL.ox=-112, stL.oz=-36)
-  const SAMOVAR_LOCAL = { x: 58, y: 214, w: 34, h: 36 };
-  const SAMOVAR_WORLD = { wx: -112 + (58 - 240) * 0.1, wz: -36 + (214 - 310) * 0.1 };
+  // 1. İstasyon içi Hava-Su & Semaver Adası (Sağ ön saha x=420, y=228 -> Tank ve LPG'den tamamen ayrı!)
+  const SAMOVAR_LOCAL = { x: 420, y: 228, w: 34, h: 36 };
+  const SAMOVAR_WORLD = { wx: -112 + (420 - 240) * 0.1, wz: -36 + (228 - 310) * 0.1 };
 
   // Canlı 60 FPS durum değişkenleri (Sıfır bellek sızıntısı)
   let rentTimer = 14;
@@ -147,9 +147,9 @@
     return cur;
   }
 
-  function getHomePackCost(pack, ownedCount) {
+  function getHomePackCost(pack, ownedCount, data) {
     const archMult = window.RealCityV29 && window.RealCityV29.getArchitectCostMult
-      ? window.RealCityV29.getArchitectCostMult({ empire: {} })
+      ? window.RealCityV29.getArchitectCostMult(data || { empire: {} })
       : 1.0;
     return Math.round(pack.baseCost * Math.pow(pack.costGrowth, ownedCount || 0) * archMult);
   }
@@ -265,7 +265,7 @@
     const cl = HOME_CLUSTERS[v43.rentReadyCluster || "west"] || HOME_CLUSTERS.west;
     const payout = Math.max(260, Math.round((v43.rentPot || 220 + stats.mahalleRentCycle * 1.6) * stats.customerMult));
     data.cash = (data.cash || 0) + payout;
-    if (data.daily) data.daily.cityBizIncome = (data.daily.cityBizIncome || 0) + payout;
+    if (data.daily) data.daily.neighborhoodIncome = (data.daily.neighborhoodIncome || 0) + payout;
     v43.totalRentCollected = (v43.totalRentCollected || 0) + payout;
     v43.rentReadyCluster = null;
     v43.rentPot = 0;
@@ -289,7 +289,7 @@
     const cl = HOME_CLUSTERS[v43.faultCluster] || HOME_CLUSTERS.east;
     const tip = Math.round(220 + stats.pop / 240);
     data.cash = (data.cash || 0) + tip;
-    if (data.daily) data.daily.cityBizIncome = (data.daily.cityBizIncome || 0) + tip;
+    if (data.daily) data.daily.neighborhoodIncome = (data.daily.neighborhoodIncome || 0) + tip;
     v43.happyBoost = Math.min(12, (v43.happyBoost || 0) + 3);
     if (data.empire && data.empire.v29) {
       data.empire.v29.publicSupport = Math.min(98, (data.empire.v29.publicSupport || 14) + 1.5);
@@ -325,7 +325,7 @@
     const chiefMult = v43.ringChiefHired ? 1.25 : 1.0;
     const spend = Math.round((175 + v43.ringLvl * 65 + (stats.pop / 1000) * 5.2) * (stats.happiness / 70) * chiefMult);
     data.cash = (data.cash || 0) + spend;
-    if (data.daily) data.daily.cityBizIncome = (data.daily.cityBizIncome || 0) + spend;
+    if (data.daily) data.daily.neighborhoodIncome = (data.daily.neighborhoodIncome || 0) + spend;
     if (window.RealCityV29 && window.RealCityV29.addMunicipalRevenue) {
       window.RealCityV29.addMunicipalRevenue(data, 95, "transit");
     }
@@ -368,7 +368,10 @@
     const tip = Math.round((115 + v43.samovarLvl * 52) * stats.customerMult);
     data.cash = (data.cash || 0) + tip;
     data.reputation = Math.min(100, (data.reputation || 50) + (isAuto ? 0.4 : 1.2));
-    if (data.daily) data.daily.serviceIncome = (data.daily.serviceIncome || 0) + tip;
+    if (data.daily) {
+      data.daily.samovarIncome = (data.daily.samovarIncome || 0) + tip;
+      data.daily.samovarServed = (data.daily.samovarServed || 0) + 1;
+    }
     v43.totalTeaServed = (v43.totalTeaServed || 0) + 1;
     v43.happyBoost = Math.min(12, (v43.happyBoost || 0) + 1);
     samovarBuffTimer = 28;
@@ -414,7 +417,7 @@
       const passiveCut = Math.round(stats.mahalleRentCycle * 0.55);
       if (passiveCut > 0) {
         data.cash = (data.cash || 0) + passiveCut;
-        if (data.daily) data.daily.cityBizIncome = (data.daily.cityBizIncome || 0) + passiveCut;
+        if (data.daily) data.daily.neighborhoodIncome = (data.daily.neighborhoodIncome || 0) + passiveCut;
       }
       // Belediye nüfus vergisi katkısı
       if (window.RealCityV29 && window.RealCityV29.addMunicipalRevenue && stats.muniTaxBonus > 0) {
@@ -569,7 +572,7 @@
     NEIGHBORHOOD_HOME_PACKS.forEach((pk) => {
       const cnt = v43.homes[pk.key] || 0;
       const done = cnt >= pk.max;
-      const cost = getHomePackCost(pk, cnt);
+      const cost = getHomePackCost(pk, cnt, data);
       html += cardFn({
         id: `v43HomeBtn_${pk.key}`,
         emoji: pk.emoji,
@@ -643,7 +646,7 @@
       const btn = document.getElementById(`v43HomeBtn_${pk.key}`);
       const cnt = v43.homes[pk.key] || 0;
       if (!btn || cnt >= pk.max) return;
-      const cost = getHomePackCost(pk, cnt);
+      const cost = getHomePackCost(pk, cnt, data);
       btn.addEventListener("click", () => {
         payBiz(cost, pk.title, () => {
           v43.homes[pk.key] = cnt + 1;
@@ -718,23 +721,25 @@
 
   function getHitActionAtWorld(wx, wz, data) {
     const v43 = ensureV43(data);
-    // 1. Semaver & Hava-Su Adası (1. İstasyon)
-    if (Math.hypot(wx - SAMOVAR_WORLD.wx, wz - SAMOVAR_WORLD.wz) <= 4.2) {
+    // 1. Semaver & Hava-Su Adası (1. İstasyon sağ ön saha — yalnız doğrudan üzerine dokunulunca!)
+    const samDist = Math.hypot(wx - SAMOVAR_WORLD.wx, wz - SAMOVAR_WORLD.wz);
+    if ((v43.samovarUnlocked && samDist <= 2.9) || (!v43.samovarUnlocked && samDist <= 2.0)) {
       return "samovar_island";
     }
     // 2. Mahalle Kira veya Arıza Balonu
     if (v43.faultCluster) {
       const fc = HOME_CLUSTERS[v43.faultCluster];
-      if (fc && Math.hypot(wx - fc.wx, wz - fc.wz) <= 18.5) return "home_fault";
+      if (fc && Math.hypot(wx - fc.wx, wz - fc.wz) <= 14.5) return "home_fault";
     }
     if (v43.rentReadyCluster) {
       const rc = HOME_CLUSTERS[v43.rentReadyCluster];
-      if (rc && Math.hypot(wx - rc.wx, wz - rc.wz) <= 18.5) return "home_rent";
+      if (rc && Math.hypot(wx - rc.wx, wz - rc.wz) <= 14.5) return "home_rent";
     }
-    // 3. Mahalle Ring Durağı
+    // 3. Mahalle Ring Durağı (yalnızca Ring hattı açıldıysa)
     if (
-      Math.hypot(wx - RING_STOP_WEST.wx, wz - RING_STOP_WEST.wz) <= 8.5 ||
-      Math.hypot(wx - RING_STOP_EAST.wx, wz - RING_STOP_EAST.wz) <= 8.5
+      v43.ringUnlocked &&
+      (Math.hypot(wx - RING_STOP_WEST.wx, wz - RING_STOP_WEST.wz) <= 5.5 ||
+        Math.hypot(wx - RING_STOP_EAST.wx, wz - RING_STOP_EAST.wz) <= 5.5)
     ) {
       return "ring_stop";
     }

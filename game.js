@@ -49,6 +49,9 @@
       motelIncome: 0,
       scaleIncome: 0,
       busBakeryIncome: 0,
+      samovarIncome: 0,
+      samovarServed: 0,
+      neighborhoodIncome: 0,
       parkingIncome: 0,
       parkingCount: 0,
       mallIncome: 0,
@@ -1725,6 +1728,7 @@
     const lpgRev = d.lpgIncome || 0;
     const towRev = d.towIncome || 0;
     const busRev = d.busBakeryIncome || 0;
+    const samovarRev = d.samovarIncome || 0;
 
     // 1. Arazi (İstasyon) Alt Toplamı
     const stationSubTotal =
@@ -1739,6 +1743,7 @@
       d.motelIncome +
       d.scaleIncome +
       busRev +
+      samovarRev +
       d.eventIncome;
 
     // 2. Arazi (Otopark + Otoyol AVM + Lojistik & Plaza) Alt Toplamı
@@ -1788,8 +1793,9 @@
     const flipRev = d.carFlipIncome || 0;
     const multiCityRev = d.multiCityIncome || 0;
     const realCityRev = d.realCityIncome || 0;
+    const neighborhoodRev = d.neighborhoodIncome || 0;
     let bankLendRev = d.bankLoanIncome || 0;
-    let metroExtraRev = courierRev + franRev + flipRev + multiCityRev + realCityRev + bankLendRev;
+    let metroExtraRev = courierRev + franRev + flipRev + multiCityRev + realCityRev + neighborhoodRev + bankLendRev;
     let muniRepSummary = null;
     let totalRev =
       stationSubTotal +
@@ -1889,6 +1895,7 @@
         <div class="rep-row"><span>🏨 Mini Motel (${d.motelGuests} oda)</span><span class="val-pos">+${Math.round(d.motelIncome)} ₺</span></div>
         <div class="rep-row"><span>🚛 Tır Kantarı (${d.trucksWeighed} tır)</span><span class="val-pos">+${Math.round(d.scaleIncome)} ₺</span></div>
         <div class="rep-row"><span>🚌 Otobüs Peronu &amp; 🥖 Fırın (${d.busesServed || 0} otobüs)</span><span class="val-pos">+${Math.round(busRev)} ₺</span></div>
+        ${samovarRev > 0 ? `<div class="rep-row"><span>🫖 Hava-Su &amp; Karadeniz Semaveri (${d.samovarServed || 0} ikram)</span><span class="val-pos">+${Math.round(samovarRev)} ₺</span></div>` : ""}
         <div class="rep-row"><span>🕵️ Özel Olay Ödülleri</span><span class="val-pos">+${Math.round(d.eventIncome)} ₺</span></div>
       </div>
 
@@ -1920,6 +1927,7 @@
         ${flipRev > 0 ? `<div class="rep-row"><span>🚗 2. El Oto Pazarı Al-Sat Kârı</span><span class="val-pos">+${Math.round(flipRev)} ₺</span></div>` : ""}
         ${multiCityRev > 0 ? `<div class="rep-row"><span>🌍 Çevre Şehirler (1+10 Harita)</span><span class="val-pos">+${Math.round(multiCityRev)} ₺</span></div>` : ""}
         ${realCityRev > 0 ? `<div class="rep-row"><span>🏪 Çarşı, Müteahhitlik, Sahil &amp; Uçuş</span><span class="val-pos">+${Math.round(realCityRev)} ₺</span></div>` : ""}
+        ${neighborhoodRev > 0 ? `<div class="rep-row"><span>🏘️ Mahalle Kiraları, Ring &amp; Arıza İkramiyesi</span><span class="val-pos">+${Math.round(neighborhoodRev)} ₺</span></div>` : ""}
         ${bankLendRev > 0 ? `<div class="rep-row"><span>🏦 Kendi Kredi Bankan Tahsilatı</span><span class="val-pos">+${Math.round(bankLendRev)} ₺</span></div>` : ""}
         ${d.vaultInterest > 0 ? `<div class="rep-row"><span>🔐 Merkez Bankası Vadeli Kasa Faizi (+%4)</span><span class="val-pos">+${Math.round(d.vaultInterest)} ₺</span></div>` : ""}
         ${rivalRev > 0 ? `<div class="rep-row" style="border-top:1px solid #334155; padding-top:4px; margin-top:4px;"><span>🏆 Devralınan Rakip Holdingler</span><span class="val-pos">+${Math.round(rivalRev)} ₺</span></div>` : ""}
@@ -5611,6 +5619,17 @@
       emp.v37.commodityPrices.hazelnut = 4680;
       emp.v37.termsWon = 1;
       L37.syncNeighborhoodVotes(data);
+    }
+    if (C43) {
+      emp.v43 = C43.createDefaultV43();
+      emp.v43.homes = { starterCottage: 4, twinFamily: 4, mahalleApt: 3, kidsPark: 2, kordonApt: 3 };
+      emp.v43.ringUnlocked = true;
+      emp.v43.ringLvl = 4;
+      emp.v43.ringChiefHired = true;
+      emp.v43.siteManagerHired = true;
+      emp.v43.samovarUnlocked = true;
+      emp.v43.samovarLvl = 4;
+      emp.v43.dursunHired = true;
     }
     saveGame(true);
   }

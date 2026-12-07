@@ -1,6 +1,6 @@
 {
   "appId": "com.dijitesla.sonistasyon",
-  "appName": "Son İstasyon",
+  "appName": "Şehir Patronu",
   "webDir": ".",
   "bundledWebRuntime": false,
   "server": {
