@@ -48,6 +48,7 @@ class SoundEngine {
   vibrate(ms = 15) {
     try {
       if (!this._hasGesture || typeof navigator === "undefined" || !navigator.vibrate || this.muted) return;
+      if (navigator.userActivation && !navigator.userActivation.isActive) return;
       navigator.vibrate(ms);
     } catch (_) {}
   }

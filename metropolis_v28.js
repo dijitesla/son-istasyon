@@ -1961,7 +1961,7 @@ window.MetropolisV28 = (function () {
             emoji: "🗣️",
             title: rq.who,
             gain: `+%${rq.support} Halk Oyu`,
-            sub: `+${rq.reward} ₺ Katkı`,
+            sub: `+${Math.round(rq.reward).toLocaleString("tr-TR")} ₺ Katkı`,
             desc: rq.text,
             done: rq.done,
             muni: mStatus.elected,

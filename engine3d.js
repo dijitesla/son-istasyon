@@ -258,7 +258,7 @@ window.Engine3D = (function () {
     { name: "İzometrik 3D", dist: 92, height: 74, radius: 118, pitch: 0.68, lookZ: 0.5 },
     { name: "Yakın Sokak 3D", dist: 62, height: 44, radius: 76, pitch: 0.61, lookZ: 2.0 },
     { name: "1. İlçe Görünümü", dist: 272, height: 214, radius: 346, pitch: 0.67, lookZ: -2.0 },
-    { name: "🦅 11 İlçe Kuşbakışı", dist: 960, height: 920, radius: 1160, pitch: 1.15, lookZ: 0.0 }
+    { name: "🦅 11 İlçe Kuşbakışı", dist: 1080, height: 1040, radius: 1320, pitch: 1.16, lookZ: 0.0 }
   ];
   let elevIdx = 0;
   let yawIndex = 0; // 0..3 -> 4 İzometrik köşe (veya 360° serbest açı!)
@@ -8268,7 +8268,9 @@ window.Engine3D = (function () {
       fog.density = isBirdseye ? 0.00014 : 0.00055;
     }
 
-    const portraitFit = camera.aspect < 0.8 ? Math.min(1.48, 0.8 / Math.max(0.46, camera.aspect)) : 1.0;
+    const portraitFit = camera.aspect < 0.8
+      ? Math.min(isBirdseye ? 1.66 : 1.48, (isBirdseye ? 0.88 : 0.8) / Math.max(0.46, camera.aspect))
+      : 1.0;
     if (streetModeOn) {
       // 🚶 SOKAK SEVİYESİNDE GEZME MODU: Yaya/Sürücü göz hizasından caddelere ve binalara bakış!
       const streetDist = 26 * camZoom;
@@ -9561,14 +9563,18 @@ window.Engine3D = (function () {
             let pBg = "rgba(15, 23, 42, 0.9)";
             let pBrd = "#38bdf8";
             let pH = 6.5;
+            const fmtPlotCost = (val) =>
+              val >= 1000000
+                ? `${(val / 1000000).toFixed(2).replace(".", ",")}M₺`
+                : `${Math.round(val / 1000).toLocaleString("tr-TR")}B₺`;
             if (!pSt.owned) {
               if (pSt.rivalOwner) {
-                pTxt = `⚔️ ${pSt.rivalOwner} (${Math.round(pCost / 1000)}B₺)`;
+                pTxt = `⚔️ ${pSt.rivalOwner} (${fmtPlotCost(pCost)})`;
                 pBg = "rgba(153, 27, 27, 0.94)";
                 pBrd = "#fde047";
                 pH = 10.2;
               } else {
-                pTxt = `🔑 ARSA ${pi + 1} (${Math.round(pCost / 1000)}B₺)`;
+                pTxt = `🔑 ARSA ${pi + 1} (${fmtPlotCost(pCost)})`;
                 pBg = "rgba(21, 128, 61, 0.92)";
                 pBrd = "#fef08a";
                 pH = 5.2;

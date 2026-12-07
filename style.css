@@ -2544,7 +2544,10 @@ html, body {
   display: none !important;
 }
 .phone-stage:has(#birdseyeProvinceBanner:not(.hidden)) .toast-banner {
-  top: 108px !important;
+  top: 158px !important;
+}
+.phone-stage:has(#activeEffectBar:not(.hidden)) .toast-banner {
+  top: 126px;
 }
 .birdseye-province-banner.unlock-ready {
   border-color: #fef08a;
@@ -2627,7 +2630,13 @@ html, body {
   box-shadow: 0 6px 20px rgba(220, 38, 38, 0.45);
 }
 .map-wrapper:has(#bossDriveHud:not(.hidden)) .live-map-event-bar {
-  bottom: 114px;
+  bottom: 148px;
+}
+.map-wrapper:has(#onboardingGuide:not(.hidden)) .live-map-event-bar {
+  bottom: 132px;
+}
+.map-wrapper:has(#bossDriveHud:not(.hidden)) .live-hint-pill {
+  display: none !important;
 }
 #holdingHubBody > .upgrade-card:only-child,
 #holdingHubBody > .v32-card:only-child {

@@ -1021,12 +1021,15 @@ window.LivingCityV37 = (function () {
       if (campaignBus.timer <= 0) campaignBus = null;
     }
 
-    // 2) Harita Üstü Canlı Şehir Olayları
+    // 2) Harita Üstü Canlı Şehir Olayları (1. Gün ilk eğitim adımlarında oyuncuyu bölmesin!)
+    const inDay1Tutorial = (data.dayNumber || 1) <= 1 && (data.totalServed || 0) < 5;
     if (!activeMapEvent) {
-      mapEventCooldown -= dt;
-      if (mapEventCooldown <= 0 && !activeInterior) {
-        mapEventCooldown = 48 + Math.random() * 28;
-        spawnRandomMapEvent(data);
+      if (!inDay1Tutorial) {
+        mapEventCooldown -= dt;
+        if (mapEventCooldown <= 0 && !activeInterior) {
+          mapEventCooldown = 48 + Math.random() * 28;
+          spawnRandomMapEvent(data);
+        }
       }
     } else if (activeMapEvent.resolvingTimer > 0) {
       activeMapEvent.resolvingTimer -= dt;
