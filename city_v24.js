@@ -586,12 +586,12 @@ window.CityV24 = (function () {
 
     if (toggleBtn && boxEl) {
       boxEl.classList.toggle("collapsed", radarCollapsed);
-      toggleBtn.textContent = radarCollapsed ? "🗺️" : "✕";
+      toggleBtn.textContent = radarCollapsed ? "📡" : "✕";
       toggleBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         radarCollapsed = !radarCollapsed;
         boxEl.classList.toggle("collapsed", radarCollapsed);
-        toggleBtn.textContent = radarCollapsed ? "🗺️" : "✕";
+        toggleBtn.textContent = radarCollapsed ? "📡" : "✕";
       });
     }
 

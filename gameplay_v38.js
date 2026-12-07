@@ -266,9 +266,9 @@ window.GameplayV38 = (function () {
   function cyclePilotMode(data, helpers) {
     ensureV38(data);
     if (!pilotState.mode) {
-      startPilotMode("boat", data, helpers);
-    } else if (pilotState.mode === "boat") {
       startPilotMode("heli", data, helpers);
+    } else if (pilotState.mode === "heli") {
+      startPilotMode("boat", data, helpers);
     } else {
       stopPilotMode(helpers);
     }
@@ -277,9 +277,14 @@ window.GameplayV38 = (function () {
 
   function startPilotMode(mode, data, helpers) {
     ensureV38(data);
-    // Kara sürüşü veya 3B iç mekan açıksa kapat
+    // Kara sürüşü, sokak kamerası veya 3B iç mekan açıksa kapat
     if (window.MechanicsV23 && window.MechanicsV23.isDriving && window.MechanicsV23.isDriving()) {
       window.MechanicsV23.stopDriving();
+    }
+    if (window.Engine3D && window.Engine3D.setStreetViewMode && window.Engine3D.isStreetViewMode && window.Engine3D.isStreetViewMode()) {
+      window.Engine3D.setStreetViewMode(false);
+      const stBtn = document.getElementById("btnStreetView");
+      if (stBtn) stBtn.classList.remove("street-on");
     }
     if (window.LivingCityV37 && window.LivingCityV37.getActiveInterior && window.LivingCityV37.getActiveInterior()) {
       window.LivingCityV37.exitInterior();
@@ -293,7 +298,7 @@ window.GameplayV38 = (function () {
     if (mode === "boat") {
       pilotState.wx = 0;
       pilotState.wy = 0.2;
-      pilotState.wz = 114;
+      pilotState.wz = 122;
       pilotState.angle = Math.PI / 2;
       if (helpers && helpers.sfx && helpers.sfx.shipHorn) helpers.sfx.shipHorn();
       if (helpers && helpers.showToast) {
@@ -320,6 +325,10 @@ window.GameplayV38 = (function () {
     const prev = pilotState.mode;
     pilotState.mode = null;
     pilotState.speed = 0;
+    if (prev === "boat") {
+      pilotState.wx = 0;
+      pilotState.wz = 122;
+    }
     syncPilotHudDOM(null);
     if (prev && helpers && helpers.showToast) {
       helpers.showToast(prev === "heli" ? "🚁 Helikopter piste güvenli iniş yaptı." : "⚓ Tekne limana demirledi.");
@@ -1302,9 +1311,12 @@ window.GameplayV38 = (function () {
       pilotState.wz -= Math.cos(pilotState.angle) * pilotState.speed * dt;
 
       if (pilotState.mode === "boat") {
-        // Karadeniz su koridorunda kal (kıyıya oturmasın!)
+        // Karadeniz açık su koridorunda kal (kıyıya ve iskeleye çıkmasın!)
         pilotState.wx = Math.max(-230, Math.min(230, pilotState.wx));
-        pilotState.wz = Math.max(92, Math.min(156, pilotState.wz));
+        pilotState.wz = Math.max(94, Math.min(156, pilotState.wz));
+        if (Math.abs(pilotState.wx) < 48 && pilotState.wz < 116) {
+          pilotState.wz = 116;
+        }
       } else {
         // Helikopter tüm 11 ilçenin üstünde özgürce uçar!
         pilotState.wx = Math.max(-375, Math.min(375, pilotState.wx));

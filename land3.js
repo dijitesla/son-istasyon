@@ -349,13 +349,16 @@ window.Land3System = (function () {
         }
       }
 
-      // Havuz kenarında gezen tatilciler
+      // Havuz kenarındaki ahşap güvertede gezen tatilciler (suyun içine girmez!)
       if (getResortCounts(l3).rented > 0 && resortGuests.length < 6 && Math.random() < dt * 0.9) {
+        const leftDeck = Math.random() < 0.5;
+        const gx = leftDeck ? 164 + Math.random() * 18 : 298 + Math.random() * 18;
+        const tx = leftDeck ? 164 + Math.random() * 18 : 298 + Math.random() * 18;
         resortGuests.push({
-          x: 185 + Math.random() * 110,
-          y: 410 + Math.random() * 120,
-          tx: 185 + Math.random() * 110,
-          ty: 410 + Math.random() * 120,
+          x: gx,
+          y: 412 + Math.random() * 116,
+          tx,
+          ty: 412 + Math.random() * 116,
           shirt: ["#38bdf8", "#f472b6", "#facc15", "#4ade80"][Math.floor(Math.random() * 4)],
           phase: Math.random() * 6,
           life: 5 + Math.random() * 4

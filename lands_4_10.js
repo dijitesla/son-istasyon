@@ -444,7 +444,7 @@ window.ExtraLandsSystem = (function () {
     {
       key: "mixedtower",
       cat: "prestige",
-      name: "Özel Karma Gökdelen (Kat Kat Tasarla!)",
+      name: "Özel Karma Gökdelen • Kat Kat Tasarla",
       short: "KARMA KULE",
       emoji: "🏗️",
       buildCost: 132000,
@@ -1437,11 +1437,11 @@ window.ExtraLandsSystem = (function () {
         </div>
         <div class="mall-stat-pill">
           <span class="lbl">💰 İŞLEM BAŞI</span>
-          <span class="val" style="color:#4ade80;">+${curPay} ₺</span>
+          <span class="val" style="color:#4ade80;">+${Math.round(curPay).toLocaleString("tr-TR")} ₺</span>
         </div>
         <div class="mall-stat-pill">
           <span class="lbl">💼 ŞAHSİ MAAŞ</span>
-          <span class="val" style="color:#38bdf8;">+${st.salary} ₺</span>
+          <span class="val" style="color:#38bdf8;">+${Math.round(st.salary || 0).toLocaleString("tr-TR")} ₺</span>
         </div>
       </div>
 
@@ -1670,7 +1670,7 @@ window.ExtraLandsSystem = (function () {
         <h4>💳 BU ARAZİDEN ŞAHSİ MAAŞ BAĞLA</h4>
         <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:6px;">
           ${salPresets
-            .map((amt) => `<button class="sal-btn ext-sal-btn ${st.salary === amt ? "active" : ""}" data-amt="${amt}">${amt} ₺</button>`)
+            .map((amt) => `<button class="sal-btn ext-sal-btn ${st.salary === amt ? "active" : ""}" data-amt="${amt}">${amt.toLocaleString("tr-TR")} ₺</button>`)
             .join("")}
         </div>
       </div>
@@ -1696,7 +1696,7 @@ window.ExtraLandsSystem = (function () {
         st.salary = Number(btn.dataset.amt);
         helpers.sfx.tap();
         helpers.saveGame();
-        helpers.showToast(`💼 ${lDef.num}. Arazi şahsi maaşın ${st.salary} ₺/gün yapıldı!`);
+        helpers.showToast(`💼 ${lDef.num}. Arazi şahsi maaşın ${st.salary.toLocaleString("tr-TR")} ₺/gün yapıldı!`);
         renderExtraLandModal(data, helpers);
       });
     });
@@ -1755,7 +1755,7 @@ window.ExtraLandsSystem = (function () {
       land2: {
         id: "land2",
         title: "🛍️ 2. Arazi — Otopark & Grand AVM",
-        status: data.empire.land2Owned ? "TAPULU ✓" : `SATILIK (${window.EmpireSystem.LAND2_COST} ₺)`,
+        status: data.empire.land2Owned ? "TAPULU ✓" : `SATILIK (${window.EmpireSystem.LAND2_COST.toLocaleString("tr-TR")} ₺)`,
         owned: data.empire.land2Owned,
         built: isCoreLandBuilt(data, "land2"),
         desc: "Ücretli Otopark, 8 Dükkanlı AVM, Lojistik & Plaza"
@@ -1763,7 +1763,7 @@ window.ExtraLandsSystem = (function () {
       land3: {
         id: "land3",
         title: "🎡 3. Arazi — Park, Filo & Tatil Köyü",
-        status: data.empire.land3 && data.empire.land3.owned ? "TAPULU ✓" : `SATILIK (${window.Land3System.LAND3_COST} ₺)`,
+        status: data.empire.land3 && data.empire.land3.owned ? "TAPULU ✓" : `SATILIK (${window.Land3System.LAND3_COST.toLocaleString("tr-TR")} ₺)`,
         owned: !!(data.empire.land3 && data.empire.land3.owned),
         built: isCoreLandBuilt(data, "land3"),
         desc: "Go-Kart, Dönme Dolap, Rafineri, 10 Tır & Bungalov"

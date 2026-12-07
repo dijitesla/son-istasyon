@@ -767,7 +767,7 @@ window.MechanicsV23 = (function () {
     rivalBidCooldown = 6.5;
 
     if (helpers && helpers.showToast) {
-      helpers.showToast(`🔨 YENİ DEV İHALE: ${def.emoji} ${def.name}! ⚡ Komuta'dan teklif ver!`);
+      helpers.showToast(`🔨 YENİ DEV İHALE: ${def.emoji} ${def.name}! 🧭 Menüler → Komuta'dan teklif ver!`);
     }
     syncCommandFabBadge(data);
   }

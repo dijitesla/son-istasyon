@@ -1601,7 +1601,19 @@ window.MetropolisV28 = (function () {
     const badge = document.getElementById("metropolisBadge");
     if (!body) return;
 
-    const wMode = WEATHER_MODES[v28.weatherKey] || WEATHER_MODES.sunny;
+    const rawWMode = WEATHER_MODES[v28.weatherKey] || WEATHER_MODES.sunny;
+    const seasonKey = data.empire && data.empire.v29 ? data.empire.v29.season : "spring";
+    const gameHr = typeof data.gameHour === "number" ? data.gameHour : 12;
+    const isNightNow = gameHr >= 20 || gameHr < 6;
+    const wMode =
+      seasonKey === "winter"
+        ? {
+            ...rawWMode,
+            badge: rawWMode.key === "rain" ? "🌨️ Kar Yağışı" : isNightNow ? "❄️ Ayaz Gece" : "❄️ Kış Soğuğu"
+          }
+        : isNightNow && rawWMode.key !== "rain"
+        ? { ...rawWMode, badge: "🌙 Açık Gece" }
+        : rawWMode;
     if (badge) badge.textContent = wMode.badge;
 
     // Eski sekme adları için otomatik yönlendirme (yalnızca belediye sekmeleri kalır!)

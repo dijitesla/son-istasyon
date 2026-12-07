@@ -705,7 +705,18 @@ window.RealCityV29 = (function () {
   // 🚶 #40 — SOKAK SEVİYESİNDE GEZME MODU
   // =========================================================================
   function toggleStreetView(helpers) {
+    if (window.Engine3D && window.Engine3D.isStreetViewMode) {
+      streetViewActive = !!window.Engine3D.isStreetViewMode();
+    }
     streetViewActive = !streetViewActive;
+    if (streetViewActive) {
+      if (window.GameplayV38 && window.GameplayV38.isPiloting && window.GameplayV38.isPiloting()) {
+        window.GameplayV38.stopPilotMode();
+      }
+      if (window.MechanicsV23 && window.MechanicsV23.isDriving && window.MechanicsV23.isDriving()) {
+        window.MechanicsV23.stopDriving();
+      }
+    }
     const btn = document.getElementById("btnStreetView");
     if (btn) btn.classList.toggle("street-on", streetViewActive);
     if (window.Engine3D && window.Engine3D.setStreetViewMode) {

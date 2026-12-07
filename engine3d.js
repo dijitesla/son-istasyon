@@ -1300,6 +1300,28 @@ window.Engine3D = (function () {
   function screenToWorldHit(clientX, clientY, gameData) {
     if (!ready || !canvasEl) return { landId: "station", x: 240, y: 310 };
     if (activeInteriorRoom) return { interior: activeInteriorRoom, landId: null, x: 240, y: 310 };
+    // -2) Kuşbakışı İl Haritasında (elevIdx === 3) 2B ilçe tabelalarına (kilitli veya açık) doğrudan ekran koordinatıyla tıklamayı yakala!
+    if (elevIdx === 3 && window.MetropolisV28 && Array.isArray(window.MetropolisV28.SURROUNDING_CITIES)) {
+      const rect = canvasEl.getBoundingClientRect();
+      const lx = clientX - rect.left;
+      const ly = clientY - rect.top;
+      const cities = window.MetropolisV28.SURROUNDING_CITIES;
+      for (let ci = 0; ci < cities.length; ci++) {
+        const c = cities[ci];
+        const proj = worldPosToScreen(c.wx, 18, c.wz);
+        if (proj && Math.abs(lx - proj.x) <= 74 && Math.abs(ly - proj.y) <= 22) {
+          return {
+            districtId: c.id,
+            plotIdx: -1,
+            landId: null,
+            x: 240,
+            y: 310,
+            wx: c.wx,
+            wz: c.wz
+          };
+        }
+      }
+    }
     const hit = new THREE.Vector3();
     if (intersectGround(clientX, clientY, hit)) {
       // -1) v43.0 Harita üstü etkileşimli noktalar (Semaver & Hava-Su, Kira Sandığı, Tesisat Arızası, Ring Durağı)
@@ -1522,6 +1544,9 @@ window.Engine3D = (function () {
   }
 
   function focusWorldPoint(wx, wz) {
+    streetModeOn = false;
+    const stBtn = document.getElementById("btnStreetView");
+    if (stBtn) stBtn.classList.remove("street-on");
     if (elevIdx === 2 || elevIdx === 3) {
       elevIdx = 0;
       targetPitch = ELEV_PRESETS[0].pitch;
@@ -1534,6 +1559,9 @@ window.Engine3D = (function () {
   }
 
   function focusLand(landId, instant = false) {
+    streetModeOn = false;
+    const stBtn = document.getElementById("btnStreetView");
+    if (stBtn) stBtn.classList.remove("street-on");
     const L = LAND_LAYOUT[landId] || LAND_LAYOUT.station;
     targetPanX = L.ox;
     targetPanZ = L.oz;
@@ -4332,7 +4360,16 @@ window.Engine3D = (function () {
     const bushCols = ["#f43f5e", "#facc15", "#c084fc", "#fb923c"];
     for (let tx = -212; tx <= 212; tx += 15) {
       const idx = Math.abs(Math.round(tx));
-      if (Math.abs(tx) > 40 && Math.abs(Math.abs(tx) - 96) > 24 && Math.abs(Math.abs(tx) - 196) > 8) {
+      const clearNorthDriveway =
+        Math.abs(tx) > 40 &&
+        Math.abs(tx - -50) > 8 &&
+        Math.abs(tx - 48) > 9 &&
+        Math.abs(tx - -124) > 9 &&
+        Math.abs(tx - -161.5) > 7 &&
+        Math.abs(tx - 162.5) > 7 &&
+        Math.abs(Math.abs(tx) - 96) > 24 &&
+        Math.abs(Math.abs(tx) - 196) > 8;
+      if (clearNorthDriveway) {
         group.add(idx % 3 === 0 ? createBroadleafTree(tx, -72.5, 1.15, altTints[idx % 4]) : createPineTree(tx, -72.5, 1.15));
       }
       if (Math.abs(tx) > 46 && Math.abs(Math.abs(tx) - 150) > 12 && Math.abs(Math.abs(tx) - 84) > 8) {
@@ -8188,6 +8225,9 @@ window.Engine3D = (function () {
     }
     if (livedInWinMat) {
       livedInWinMat.emissiveIntensity = 0.26 + lampFactor * 1.95;
+    }
+    if (window.SP3D && window.SP3D.setNightWindowIntensity) {
+      window.SP3D.setNightWindowIntensity(0.08 + lampFactor * 1.28);
     }
     if (matCache.headlightBeamMat) {
       matCache.headlightBeamMat.opacity = 0.14 + lampFactor * 0.22;

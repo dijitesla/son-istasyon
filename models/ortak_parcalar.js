@@ -323,6 +323,13 @@
     return mat;
   }
 
+  SP.setNightWindowIntensity = function (val) {
+    const v = Math.max(0.05, Math.min(2.2, Number(val) || 0.08));
+    for (const k in facadeTexCache) {
+      if (facadeTexCache[k]) facadeTexCache[k].emissiveIntensity = v;
+    }
+  };
+
   SP.register = function (id, meta, factory) {
     global.SEHIR_PATRONU_ASSETS[id] = {
       id: id,

@@ -1352,9 +1352,12 @@
           ? "0₺ Rafineri!"
           : `Doldur (${formatCompactMoney(tCost)}₺)`;
       const staffKeys = ["ali", "murat", "hasan", "zeynep", "mehmet", "kerem", "selin", "osman", "kadir", "cemil"];
+      const hasDursun = !!(data.empire && data.empire.v43 && data.empire.v43.dursunHired);
+      const totalStaffSlots = C43 ? 13 : 12;
       const hiredCount =
         staffKeys.reduce((acc, k) => acc + (data.staff[k] > 0 ? 1 : 0), 0) +
         (data.dumanHired ? 1 : 0) +
+        (C43 && hasDursun ? 1 : 0) +
         (data.empire.managerHired ? 1 : 0);
       return {
         badge: "⛽ 1. ARAZİ • İSTASYON",
@@ -1362,7 +1365,7 @@
         accent: "station",
         slot1: { emoji: "🚛", title: "Tanker", sub: fuelSub, warn: data.fuelStock < maxFuelCapacity() * 0.18 },
         slot2: { emoji: "🏗️", title: "İstasyon", sub: `Sv.${stationLevel()}` },
-        slot3: { emoji: "👷", title: "Ekip & Müdür", sub: `${hiredCount}/12 Ekip` }
+        slot3: { emoji: "👷", title: "Ekip & Müdür", sub: `${hiredCount}/${totalStaffSlots} Ekip` }
       };
     }
 
@@ -1484,13 +1487,19 @@
         };
       }
       const hasAuto = !!(st.staff && (st.staff.manager || (st.staff.clerk && st.staff.cleaner)));
+      const curLvl = st.floorsLvl || st.level || 1;
+      const ownedCount =
+        1 +
+        (data.empire.land2Owned ? 1 : 0) +
+        (data.empire.land3 && data.empire.land3.owned ? 1 : 0) +
+        Object.keys(data.empire.extraLands || {}).filter((k) => data.empire.extraLands[k] && data.empire.extraLands[k].owned).length;
       return {
         badge: `${pDef.emoji} ${num}. ARAZİ • ${pDef.name.toLocaleUpperCase("tr-TR")}`,
-        hint: `Seviye ${st.level || 1} işletme yönetimi`,
+        hint: curLvl >= 5 ? "Maks. 5 Kat • Tam Kapasite" : `Seviye ${curLvl} işletme yönetimi`,
         accent: "extra",
-        slot1: { emoji: pDef.emoji, title: "Tesisi Yönet", sub: `Sv.${st.level || 1} Yükselt` },
+        slot1: { emoji: pDef.emoji, title: "Tesisi Yönet", sub: curLvl >= 5 ? "Sv.5 Maks ✓" : `Sv.${curLvl} Yükselt` },
         slot2: { emoji: "👷", title: "Arsa Ekibi", sub: hasAuto ? "Otopilot ✓" : "Eleman Al" },
-        slot3: { emoji: "🌍", title: "Tüm Arsalar", sub: `${num}/16 Harita` }
+        slot3: { emoji: "🌍", title: "Tüm Arsalar", sub: `${ownedCount}/16 Harita` }
       };
     }
 
@@ -1773,7 +1782,7 @@
         if ((st && st.owned) || earned > 0) {
           const pDef = st && st.projectKey ? XL.getProjectDef(st.projectKey) : null;
           const lbl = pDef ? `${pDef.emoji} ${l.num}. Arazi (${pDef.name})` : `🏞️ ${l.num}. Arazi (Boş Tapu)`;
-          extraLinesHtml += `<div class="rep-row"><span>${lbl}</span><span class="val-pos">+${Math.round(earned)} ₺</span></div>`;
+          extraLinesHtml += `<div class="rep-row"><span>${lbl}</span><span class="val-pos">+${Math.round(earned).toLocaleString("tr-TR")} ₺</span></div>`;
         }
       });
     }
@@ -1850,7 +1859,19 @@
 
       el.repModalTitle.textContent = `📊 Gün ${data.dayNumber} Ayrıntılı Kazanç Raporu`;
       el.repModalBadge.textContent = "Vardiya Kapandı";
-      el.closeDayReportBtn.textContent = `GÜN ${data.dayNumber + 1}'E BAŞLA ➔`;
+      const nextDayNum = data.dayNumber + 1;
+      const last1 = nextDayNum % 10;
+      const last2 = nextDayNum % 100;
+      let trSuf = "E";
+      if (last1 === 6) trSuf = "YA";
+      else if (last1 === 9) trSuf = "A";
+      else if (last1 === 2 || last1 === 7) trSuf = "YE";
+      else if (last1 === 0) {
+        if (last2 === 10 || last2 === 30 || last2 === 40 || last2 === 60 || last2 === 90) trSuf = "A";
+        else if (last2 === 20 || last2 === 50) trSuf = "YE";
+        else trSuf = "E";
+      }
+      el.closeDayReportBtn.textContent = `GÜN ${nextDayNum}'${trSuf} BAŞLA ➔`;
     } else {
       paidSalary = sal.total;
       el.repModalTitle.textContent = `📊 Gün ${data.dayNumber} Ayrıntılı Canlı Bilanço`;
@@ -1866,100 +1887,101 @@
     const totalCost = preTaxCost + corpTax;
     const net = totalRev - totalCost;
 
+    const fmtTR = (val) => Math.round(Number(val) || 0).toLocaleString("tr-TR");
     // AVM Dükkanlarının Tek Tek Kira Dökümü
     const shopIncomes = d.mallShopIncomes || {};
     const mallShopLines = EMP.MALL_SHOPS
       .filter((sh) => (data.empire.mallShops[sh.key] && data.empire.mallShops[sh.key].rented) || shopIncomes[sh.key])
-      .map((sh) => `<div class="rep-row" style="font-size:12.5px; color:#cbd5e1; padding-left:10px;"><span>↳ ${sh.emoji} ${sh.name}</span><span class="val-pos">+${Math.round(shopIncomes[sh.key] || 0)} ₺</span></div>`)
+      .map((sh) => `<div class="rep-row" style="font-size:12.5px; color:#cbd5e1; padding-left:10px;"><span>↳ ${sh.emoji} ${sh.name}</span><span class="val-pos">+${fmtTR(shopIncomes[sh.key] || 0)} ₺</span></div>`)
       .join("");
 
     const wageLines =
       wages.breakdown.length > 0
         ? wages.breakdown
-            .map((b) => `<div class="rep-row"><span>• ${b.label}</span><span class="val-neg">-${b.amount} ₺</span></div>`)
+            .map((b) => `<div class="rep-row"><span>• ${b.label}</span><span class="val-neg">-${fmtTR(b.amount)} ₺</span></div>`)
             .join("")
         : `<div class="rep-row"><span>• Çalışan maaşı yok (Tek çalışıyorsun)</span><span>0 ₺</span></div>`;
 
     el.dayReportContent.innerHTML = `
       <!-- 1. ARAZİ DÖKÜMÜ -->
       <div class="rep-section">
-        <h4>⛽ 1. ARAZİ — İSTASYON GELİRLERİ (+${Math.round(stationSubTotal)} ₺)</h4>
-        <div class="rep-row"><span>⛽ Benzin &amp; Mazot (${d.carsServed} araç)</span><span class="val-pos">+${Math.round(d.fuelIncome)} ₺</span></div>
-        <div class="rep-row"><span>🔵 LPG / Otogaz (${d.lpgServed || 0} araç)</span><span class="val-pos">+${Math.round(lpgRev)} ₺</span></div>
-        <div class="rep-row"><span>⚡ EV Hızlı Şarj (${d.evServed} araç)</span><span class="val-pos">+${Math.round(d.evIncome)} ₺</span></div>
-        <div class="rep-row"><span>🚜 7/24 Oto Çekici (${d.towRescues || 0} kurtarma)</span><span class="val-pos">+${Math.round(towRev)} ₺</span></div>
-        <div class="rep-row"><span>🚿 Oto Yıkama (${d.washServed || 0} araç)</span><span class="val-pos">+${Math.round(washRev)} ₺</span></div>
-        <div class="rep-row"><span>🔧 Tamirhane (${d.garageServed || 0} onarım)</span><span class="val-pos">+${Math.round(garageRev)} ₺</span></div>
-        <div class="rep-row"><span>🏪 7/24 Market (${d.marketServed} satış)</span><span class="val-pos">+${Math.round(d.marketIncome)} ₺</span></div>
-        <div class="rep-row"><span>🍽️ Yol Restoranı (${d.dishesServed} porsiyon)</span><span class="val-pos">+${Math.round(d.restaurantIncome)} ₺</span></div>
-        <div class="rep-row"><span>🏨 Mini Motel (${d.motelGuests} oda)</span><span class="val-pos">+${Math.round(d.motelIncome)} ₺</span></div>
-        <div class="rep-row"><span>🚛 Tır Kantarı (${d.trucksWeighed} tır)</span><span class="val-pos">+${Math.round(d.scaleIncome)} ₺</span></div>
-        <div class="rep-row"><span>🚌 Otobüs Peronu &amp; 🥖 Fırın (${d.busesServed || 0} otobüs)</span><span class="val-pos">+${Math.round(busRev)} ₺</span></div>
-        ${samovarRev > 0 ? `<div class="rep-row"><span>🫖 Hava-Su &amp; Karadeniz Semaveri (${d.samovarServed || 0} ikram)</span><span class="val-pos">+${Math.round(samovarRev)} ₺</span></div>` : ""}
-        <div class="rep-row"><span>🕵️ Özel Olay Ödülleri</span><span class="val-pos">+${Math.round(d.eventIncome)} ₺</span></div>
+        <h4>⛽ 1. ARAZİ — İSTASYON GELİRLERİ (+${fmtTR(stationSubTotal)} ₺)</h4>
+        <div class="rep-row"><span>⛽ Benzin &amp; Mazot (${d.carsServed} araç)</span><span class="val-pos">+${fmtTR(d.fuelIncome)} ₺</span></div>
+        <div class="rep-row"><span>🔵 LPG / Otogaz (${d.lpgServed || 0} araç)</span><span class="val-pos">+${fmtTR(lpgRev)} ₺</span></div>
+        <div class="rep-row"><span>⚡ EV Hızlı Şarj (${d.evServed} araç)</span><span class="val-pos">+${fmtTR(d.evIncome)} ₺</span></div>
+        <div class="rep-row"><span>🚜 7/24 Oto Çekici (${d.towRescues || 0} kurtarma)</span><span class="val-pos">+${fmtTR(towRev)} ₺</span></div>
+        <div class="rep-row"><span>🚿 Oto Yıkama (${d.washServed || 0} araç)</span><span class="val-pos">+${fmtTR(washRev)} ₺</span></div>
+        <div class="rep-row"><span>🔧 Tamirhane (${d.garageServed || 0} onarım)</span><span class="val-pos">+${fmtTR(garageRev)} ₺</span></div>
+        <div class="rep-row"><span>🏪 7/24 Market (${d.marketServed} satış)</span><span class="val-pos">+${fmtTR(d.marketIncome)} ₺</span></div>
+        <div class="rep-row"><span>🍽️ Yol Restoranı (${d.dishesServed} porsiyon)</span><span class="val-pos">+${fmtTR(d.restaurantIncome)} ₺</span></div>
+        <div class="rep-row"><span>🏨 Mini Motel (${d.motelGuests} oda)</span><span class="val-pos">+${fmtTR(d.motelIncome)} ₺</span></div>
+        <div class="rep-row"><span>🚛 Tır Kantarı (${d.trucksWeighed} tır)</span><span class="val-pos">+${fmtTR(d.scaleIncome)} ₺</span></div>
+        <div class="rep-row"><span>🚌 Otobüs Peronu &amp; 🥖 Fırın (${d.busesServed || 0} otobüs)</span><span class="val-pos">+${fmtTR(busRev)} ₺</span></div>
+        ${samovarRev > 0 ? `<div class="rep-row"><span>🫖 Hava-Su &amp; Karadeniz Semaveri (${d.samovarServed || 0} ikram)</span><span class="val-pos">+${fmtTR(samovarRev)} ₺</span></div>` : ""}
+        <div class="rep-row"><span>🕵️ Özel Olay Ödülleri</span><span class="val-pos">+${fmtTR(d.eventIncome)} ₺</span></div>
       </div>
 
       <!-- 2. ARAZİ DÖKÜMÜ -->
       <div class="rep-section" style="border-color:#38bdf8;">
-        <h4>🛍️ 2. ARAZİ — OTOPARK &amp; AVM GELİRLERİ (+${Math.round(land2SubTotal)} ₺)</h4>
-        <div class="rep-row"><span>🅿️ Ücretli Otopark Gişesi (${d.parkingCount || 0} araç)</span><span class="val-pos">+${Math.round(parkingRev)} ₺</span></div>
-        <div class="rep-row"><span>🏬 Otoyol AVM Toplam Kira</span><span class="val-pos">+${Math.round(mallRev)} ₺</span></div>
+        <h4>🛍️ 2. ARAZİ — OTOPARK &amp; AVM GELİRLERİ (+${fmtTR(land2SubTotal)} ₺)</h4>
+        <div class="rep-row"><span>🅿️ Ücretli Otopark Gişesi (${d.parkingCount || 0} araç)</span><span class="val-pos">+${fmtTR(parkingRev)} ₺</span></div>
+        <div class="rep-row"><span>🏬 Otoyol AVM Toplam Kira</span><span class="val-pos">+${fmtTR(mallRev)} ₺</span></div>
         ${mallShopLines}
-        <div class="rep-row"><span>📦 E-Ticaret Lojistik Deposu</span><span class="val-pos">+${Math.round(logisticsRev + towersFallback)} ₺</span></div>
-        <div class="rep-row"><span>🏢 İş Merkezi &amp; Plaza Kulesi</span><span class="val-pos">+${Math.round(officeRev)} ₺</span></div>
+        <div class="rep-row"><span>📦 E-Ticaret Lojistik Deposu</span><span class="val-pos">+${fmtTR(logisticsRev + towersFallback)} ₺</span></div>
+        <div class="rep-row"><span>🏢 İş Merkezi &amp; Plaza Kulesi</span><span class="val-pos">+${fmtTR(officeRev)} ₺</span></div>
       </div>
 
       <!-- 3. ARAZİ DÖKÜMÜ -->
       <div class="rep-section" style="border-color:#a855f7;">
-        <h4>🎡 3. ARAZİ — PARK, FİLO &amp; TATİL KÖYÜ (+${Math.round(land3SubTotal)} ₺)</h4>
-        <div class="rep-row"><span>🏎️ Go-Kart &amp; 🎡 Lunapark Biletleri</span><span class="val-pos">+${Math.round(l3ThemeRev)} ₺</span></div>
-        <div class="rep-row"><span>🛢️ Yakıt Rafinerisi (${hasFreeRefinery() ? "Tanker 0₺!" : "Kapalı"})</span><span class="val-pos">+${Math.round(l3RefRev)} ₺</span></div>
-        <div class="rep-row"><span>🚛 Kendi Tır Filomuz (${d.land3FleetTrips || 0} sefer)</span><span class="val-pos">+${Math.round(l3FleetRev)} ₺</span></div>
-        <div class="rep-row"><span>🏖️ Bungalov &amp; Termal Köy Kiraları</span><span class="val-pos">+${Math.round(l3ResortRev)} ₺</span></div>
+        <h4>🎡 3. ARAZİ — PARK, FİLO &amp; TATİL KÖYÜ (+${fmtTR(land3SubTotal)} ₺)</h4>
+        <div class="rep-row"><span>🏎️ Go-Kart &amp; 🎡 Lunapark Biletleri</span><span class="val-pos">+${fmtTR(l3ThemeRev)} ₺</span></div>
+        <div class="rep-row"><span>🛢️ Yakıt Rafinerisi (${hasFreeRefinery() ? "Tanker 0₺!" : "Kapalı"})</span><span class="val-pos">+${fmtTR(l3RefRev)} ₺</span></div>
+        <div class="rep-row"><span>🚛 Kendi Tır Filomuz (${d.land3FleetTrips || 0} sefer)</span><span class="val-pos">+${fmtTR(l3FleetRev)} ₺</span></div>
+        <div class="rep-row"><span>🏖️ Bungalov &amp; Termal Köy Kiraları</span><span class="val-pos">+${fmtTR(l3ResortRev)} ₺</span></div>
       </div>
 
       <!-- 4..16 ARAZİLER & ÖZEL HOLDİNG GELİRLERİ DÖKÜMÜ -->
       <div class="rep-section" style="border-color:#facc15;">
-        <h4>🗺️ 4.–16. ARAZİLER &amp; ŞEHİR TİCARETİ (+${Math.round(extraSubTotal + metroExtraRev)} ₺)</h4>
+        <h4>🗺️ 4.–16. ARAZİLER &amp; ŞEHİR TİCARETİ (+${fmtTR(extraSubTotal + metroExtraRev)} ₺)</h4>
         ${extraLinesHtml}
-        ${courierRev > 0 ? `<div class="rep-row" style="border-top:1px solid #334155; padding-top:4px; margin-top:4px;"><span>🛵 3D Motokurye &amp; Paket Servis Ağı</span><span class="val-pos">+${Math.round(courierRev)} ₺</span></div>` : ""}
-        ${franRev > 0 ? `<div class="rep-row"><span>⛽ Ülke Çapında Bayilik (Franchise)</span><span class="val-pos">+${Math.round(franRev)} ₺</span></div>` : ""}
-        ${flipRev > 0 ? `<div class="rep-row"><span>🚗 2. El Oto Pazarı Al-Sat Kârı</span><span class="val-pos">+${Math.round(flipRev)} ₺</span></div>` : ""}
-        ${multiCityRev > 0 ? `<div class="rep-row"><span>🌍 Çevre Şehirler (1+10 Harita)</span><span class="val-pos">+${Math.round(multiCityRev)} ₺</span></div>` : ""}
-        ${realCityRev > 0 ? `<div class="rep-row"><span>🏪 Çarşı, Müteahhitlik, Sahil &amp; Uçuş</span><span class="val-pos">+${Math.round(realCityRev)} ₺</span></div>` : ""}
-        ${neighborhoodRev > 0 ? `<div class="rep-row"><span>🏘️ Mahalle Kiraları, Ring &amp; Arıza İkramiyesi</span><span class="val-pos">+${Math.round(neighborhoodRev)} ₺</span></div>` : ""}
-        ${bankLendRev > 0 ? `<div class="rep-row"><span>🏦 Kendi Kredi Bankan Tahsilatı</span><span class="val-pos">+${Math.round(bankLendRev)} ₺</span></div>` : ""}
-        ${d.vaultInterest > 0 ? `<div class="rep-row"><span>🔐 Merkez Bankası Vadeli Kasa Faizi (+%4)</span><span class="val-pos">+${Math.round(d.vaultInterest)} ₺</span></div>` : ""}
-        ${rivalRev > 0 ? `<div class="rep-row" style="border-top:1px solid #334155; padding-top:4px; margin-top:4px;"><span>🏆 Devralınan Rakip Holdingler</span><span class="val-pos">+${Math.round(rivalRev)} ₺</span></div>` : ""}
-        ${tenderRev > 0 ? `<div class="rep-row"><span>🔨 Kazanılan İhale Sözleşmeleri</span><span class="val-pos">+${Math.round(tenderRev)} ₺</span></div>` : ""}
-        ${emergRev > 0 ? `<div class="rep-row"><span>🚑 Şehir Acil Müdahale Ödülleri</span><span class="val-pos">+${Math.round(emergRev)} ₺</span></div>` : ""}
-        ${taxiRev > 0 ? `<div class="rep-row"><span>🚕 Şehir İçi Taksi &amp; Dolmuş Hattı</span><span class="val-pos">+${Math.round(taxiRev)} ₺</span></div>` : ""}
-        ${portRev > 0 ? `<div class="rep-row"><span>⚓ Uluslararası Liman &amp; Kruvaziyer</span><span class="val-pos">+${Math.round(portRev)} ₺</span></div>` : ""}
-        ${clubRev > 0 ? `<div class="rep-row"><span>⚽ Futbol Kulübü Maç &amp; Yayın Geliri</span><span class="val-pos">+${Math.round(clubRev)} ₺</span></div>` : ""}
+        ${courierRev > 0 ? `<div class="rep-row" style="border-top:1px solid #334155; padding-top:4px; margin-top:4px;"><span>🛵 3D Motokurye &amp; Paket Servis Ağı</span><span class="val-pos">+${fmtTR(courierRev)} ₺</span></div>` : ""}
+        ${franRev > 0 ? `<div class="rep-row"><span>⛽ Ülke Çapında Bayilik (Franchise)</span><span class="val-pos">+${fmtTR(franRev)} ₺</span></div>` : ""}
+        ${flipRev > 0 ? `<div class="rep-row"><span>🚗 2. El Oto Pazarı Al-Sat Kârı</span><span class="val-pos">+${fmtTR(flipRev)} ₺</span></div>` : ""}
+        ${multiCityRev > 0 ? `<div class="rep-row"><span>🌍 Çevre Şehirler (1+10 Harita)</span><span class="val-pos">+${fmtTR(multiCityRev)} ₺</span></div>` : ""}
+        ${realCityRev > 0 ? `<div class="rep-row"><span>🏪 Çarşı, Müteahhitlik, Sahil &amp; Uçuş</span><span class="val-pos">+${fmtTR(realCityRev)} ₺</span></div>` : ""}
+        ${neighborhoodRev > 0 ? `<div class="rep-row"><span>🏘️ Mahalle Kiraları, Ring &amp; Arıza İkramiyesi</span><span class="val-pos">+${fmtTR(neighborhoodRev)} ₺</span></div>` : ""}
+        ${bankLendRev > 0 ? `<div class="rep-row"><span>🏦 Kendi Kredi Bankan Tahsilatı</span><span class="val-pos">+${fmtTR(bankLendRev)} ₺</span></div>` : ""}
+        ${d.vaultInterest > 0 ? `<div class="rep-row"><span>🔐 Merkez Bankası Vadeli Kasa Faizi (+%4)</span><span class="val-pos">+${fmtTR(d.vaultInterest)} ₺</span></div>` : ""}
+        ${rivalRev > 0 ? `<div class="rep-row" style="border-top:1px solid #334155; padding-top:4px; margin-top:4px;"><span>🏆 Devralınan Rakip Holdingler</span><span class="val-pos">+${fmtTR(rivalRev)} ₺</span></div>` : ""}
+        ${tenderRev > 0 ? `<div class="rep-row"><span>🔨 Kazanılan İhale Sözleşmeleri</span><span class="val-pos">+${fmtTR(tenderRev)} ₺</span></div>` : ""}
+        ${emergRev > 0 ? `<div class="rep-row"><span>🚑 Şehir Acil Müdahale Ödülleri</span><span class="val-pos">+${fmtTR(emergRev)} ₺</span></div>` : ""}
+        ${taxiRev > 0 ? `<div class="rep-row"><span>🚕 Şehir İçi Taksi &amp; Dolmuş Hattı</span><span class="val-pos">+${fmtTR(taxiRev)} ₺</span></div>` : ""}
+        ${portRev > 0 ? `<div class="rep-row"><span>⚓ Uluslararası Liman &amp; Kruvaziyer</span><span class="val-pos">+${fmtTR(portRev)} ₺</span></div>` : ""}
+        ${clubRev > 0 ? `<div class="rep-row"><span>⚽ Futbol Kulübü Maç &amp; Yayın Geliri</span><span class="val-pos">+${fmtTR(clubRev)} ₺</span></div>` : ""}
       </div>
 
       ${data.empire.v28 && data.empire.v28.mayor && data.empire.v28.mayor.elected && data.empire.v29 ? `
       <!-- BELEDİYE KAMU BÜTÇESİ (ŞİRKET KASASINDAN AYRI!) -->
       <div class="rep-section" style="border-color:#c084fc;">
         <h4>🏛️ BELEDİYE BÜTÇESİ &amp; VERGİ HAZİNESİ (Ayrı Kamu Kasası)</h4>
-        <div class="rep-row"><span>🏛️ Güncel Belediye Hazinesi</span><strong style="color:#fde047;">${Math.round(data.empire.v29.municipal.budget || 0).toLocaleString("tr-TR")} ₺</strong></div>
-        <div class="rep-row"><span>🏠 Toplanan Emlak &amp; Esnaf Vergileri</span><span class="val-pos">+${Math.round(muniRepSummary ? muniRepSummary.taxIn : data.empire.v29.municipal.dailyTaxIn || 0).toLocaleString("tr-TR")} ₺</span></div>
-        <div class="rep-row"><span>🎫 Tramvay, Otobüs, Köprü &amp; Su Geliri</span><span class="val-pos">+${Math.round((muniRepSummary ? muniRepSummary.transitIn : data.empire.v29.municipal.dailyTransitIn || 0) + tramRev).toLocaleString("tr-TR")} ₺</span></div>
-        ${muniRepSummary && muniRepSummary.stateGrant > 0 ? `<div class="rep-row"><span>🏛️ İller Bankası Nüfus Ödeneği</span><span class="val-pos">+${Math.round(muniRepSummary.stateGrant).toLocaleString("tr-TR")} ₺</span></div>` : ""}
+        <div class="rep-row"><span>🏛️ Güncel Belediye Hazinesi</span><strong style="color:#fde047;">${fmtTR(data.empire.v29.municipal.budget || 0)} ₺</strong></div>
+        <div class="rep-row"><span>🏠 Toplanan Emlak &amp; Esnaf Vergileri</span><span class="val-pos">+${fmtTR(muniRepSummary ? muniRepSummary.taxIn : data.empire.v29.municipal.dailyTaxIn || 0)} ₺</span></div>
+        <div class="rep-row"><span>🎫 Tramvay, Otobüs, Köprü &amp; Su Geliri</span><span class="val-pos">+${fmtTR((muniRepSummary ? muniRepSummary.transitIn : data.empire.v29.municipal.dailyTransitIn || 0) + tramRev)} ₺</span></div>
+        ${muniRepSummary && muniRepSummary.stateGrant > 0 ? `<div class="rep-row"><span>🏛️ İller Bankası Nüfus Ödeneği</span><span class="val-pos">+${fmtTR(muniRepSummary.stateGrant)} ₺</span></div>` : ""}
       </div>
       ` : ""}
 
       <!-- GİDERLER -->
       <div class="rep-section">
-        <h4>📉 ŞİRKET GİDERLERİ (-${Math.round(totalCost).toLocaleString("tr-TR")} ₺)</h4>
-        <div class="rep-row"><span>🚛 Tanker Yakıt Alımı${hasFreeRefinery() ? " (Rafineri Bedava!)" : ""}</span><span class="val-neg">-${Math.round(d.tankerCost).toLocaleString("tr-TR")} ₺</span></div>
-        <div class="rep-row"><span>⚡ Elektrik &amp; Tesis Gideri${data.solarInstalled ? " (Güneş %45 İnd.)" : ""}</span><span class="val-neg">-${Math.round(utility).toLocaleString("tr-TR")} ₺</span></div>
-        ${corpTax > 0 ? `<div class="rep-row"><span>🏛️ Kurumsal KDV &amp; Maliye Stopajı (%8)</span><span class="val-neg">-${corpTax.toLocaleString("tr-TR")} ₺</span></div>` : ""}
-        ${loanPayAmt > 0 ? `<div class="rep-row"><span>🏦 Kurumsal Banka Kredi Taksiti</span><span class="val-neg">-${Math.round(loanPayAmt).toLocaleString("tr-TR")} ₺</span></div>` : ""}
-        <div class="rep-row"><span>❌ Olay / Ceza Kayıpları</span><span class="val-neg">-${Math.round(d.eventLoss).toLocaleString("tr-TR")} ₺</span></div>
+        <h4>📉 ŞİRKET GİDERLERİ (-${fmtTR(totalCost)} ₺)</h4>
+        <div class="rep-row"><span>🚛 Tanker Yakıt Alımı${hasFreeRefinery() ? " (Rafineri Bedava!)" : ""}</span><span class="val-neg">-${fmtTR(d.tankerCost)} ₺</span></div>
+        <div class="rep-row"><span>⚡ Elektrik &amp; Tesis Gideri${data.solarInstalled ? " (Güneş %45 İnd.)" : ""}</span><span class="val-neg">-${fmtTR(utility)} ₺</span></div>
+        ${corpTax > 0 ? `<div class="rep-row"><span>🏛️ Kurumsal KDV &amp; Maliye Stopajı (%8)</span><span class="val-neg">-${fmtTR(corpTax)} ₺</span></div>` : ""}
+        ${loanPayAmt > 0 ? `<div class="rep-row"><span>🏦 Kurumsal Banka Kredi Taksiti</span><span class="val-neg">-${fmtTR(loanPayAmt)} ₺</span></div>` : ""}
+        <div class="rep-row"><span>❌ Olay / Ceza Kayıpları</span><span class="val-neg">-${fmtTR(d.eventLoss)} ₺</span></div>
         <div class="rep-row" style="margin-top:4px; border-top:1px solid #334155; padding-top:5px;">
           <span><strong>👷 Eleman &amp; Müdür Maaşları (${isDayEnd ? "Ödendi" : "Gün Sonu"})</strong></span>
-          <span class="val-neg">-${Math.round(wages.total).toLocaleString("tr-TR")} ₺</span>
+          <span class="val-neg">-${fmtTR(wages.total)} ₺</span>
         </div>
         ${wageLines}
       </div>
@@ -1967,23 +1989,23 @@
       <!-- ŞAHSİ CÜZDAN -->
       <div class="rep-section" style="border-color:#22c55e;">
         <h4>💳 PATRON ŞAHSİ CÜZDAN (${isDayEnd ? "Yatırıldı!" : "Gün Sonu Yatar"})</h4>
-        <div class="rep-row"><span>⛽ 1. İstasyon Maaşın</span><span class="val-pos">+${sal.stationSal} ₺</span></div>
-        <div class="rep-row"><span>🅿️ Ücretli Otopark Maaşın</span><span class="val-pos">+${sal.parkingSal} ₺</span></div>
-        <div class="rep-row"><span>🏬 2. Arazi &amp; AVM Maaşın</span><span class="val-pos">+${sal.land2Sal} ₺</span></div>
-        <div class="rep-row"><span>🎡 3. Arazi Maaşın</span><span class="val-pos">+${sal.land3Sal || 0} ₺</span></div>
-        <div class="rep-row"><span>🗺️ 4.–16. Araziler Maaşın</span><span class="val-pos">+${sal.extraSal || 0} ₺</span></div>
-        <div class="rep-row"><span>🏠 Emlak, VIP Yat &amp; SONH Temettü</span><span class="val-pos">+${dailyRent} ₺</span></div>
+        <div class="rep-row"><span>⛽ 1. İstasyon Maaşın</span><span class="val-pos">+${fmtTR(sal.stationSal)} ₺</span></div>
+        <div class="rep-row"><span>🅿️ Ücretli Otopark Maaşın</span><span class="val-pos">+${fmtTR(sal.parkingSal)} ₺</span></div>
+        <div class="rep-row"><span>🏬 2. Arazi &amp; AVM Maaşın</span><span class="val-pos">+${fmtTR(sal.land2Sal)} ₺</span></div>
+        <div class="rep-row"><span>🎡 3. Arazi Maaşın</span><span class="val-pos">+${fmtTR(sal.land3Sal || 0)} ₺</span></div>
+        <div class="rep-row"><span>🗺️ 4.–16. Araziler Maaşın</span><span class="val-pos">+${fmtTR(sal.extraSal || 0)} ₺</span></div>
+        <div class="rep-row"><span>🏠 Emlak, VIP Yat &amp; SONH Temettü</span><span class="val-pos">+${fmtTR(dailyRent)} ₺</span></div>
         <div class="rep-row" style="border-top:1px solid #334155; padding-top:4px; margin-top:3px;">
           <span><strong>💼 Toplam Yatırılan Maaş</strong></span>
-          <span class="val-pos">+${paidSalary} ₺</span>
+          <span class="val-pos">+${fmtTR(paidSalary)} ₺</span>
         </div>
-        <div class="rep-row"><span><strong>💳 Güncel Şahsi Cüzdanın</strong></span><span class="val-pos">${Math.round(data.empire.personalCash)} ₺</span></div>
+        <div class="rep-row"><span><strong>💳 Güncel Şahsi Cüzdanın</strong></span><span class="val-pos">${fmtTR(data.empire.personalCash)} ₺</span></div>
       </div>
 
       <div class="rep-net-box ${net < 0 ? "loss" : ""}">
-        ${net >= 0 ? `📈 ŞİRKET NET KÂR: +${Math.round(net)} ₺` : `📉 ŞİRKET NET ZARAR: ${Math.round(net)} ₺`}
+        ${net >= 0 ? `📈 ŞİRKET NET KÂR: +${fmtTR(net)} ₺` : `📉 ŞİRKET NET ZARAR: ${fmtTR(net)} ₺`}
         <div style="font-size:12px; font-weight:700; color:#e2e8f0; margin-top:4px;">
-          Şirket Kasası: ${Math.round(data.cash)} ₺ • ⭐ İtibar: ${Math.round(data.reputation)} • 🛡️ Güvenlik: ${Math.round(data.security)}
+          Şirket Kasası: ${fmtTR(data.cash)} ₺ • ⭐ İtibar: ${fmtTR(data.reputation)} • 🛡️ Güvenlik: ${fmtTR(data.security)}
         </div>
       </div>
     `;
@@ -4247,7 +4269,7 @@
       <div class="shop-kpi-strip">
         <div class="shop-kpi-pill">
           <span>👷 AKTİF EKİP</span>
-          <strong style="color:#4ade80;">${hiredCnt}/12</strong>
+          <strong style="color:#4ade80;">${hiredCnt}/${staffDefs.length}</strong>
         </div>
         <div class="shop-kpi-pill">
           <span>💸 GÜNLÜK MAAŞ</span>
@@ -4541,6 +4563,11 @@
 
   function switchLand(land) {
     if (M23 && M23.isDriving()) M23.stopDriving();
+    if (G38 && G38.isPiloting && G38.isPiloting()) G38.stopPilotMode();
+    if (E3D && E3D.isStreetViewMode && E3D.isStreetViewMode() && E3D.setStreetViewMode) {
+      E3D.setStreetViewMode(false);
+      if (el.btnStreetView) el.btnStreetView.classList.remove("street-on");
+    }
     const prevLand = activeLand;
     activeLand = land;
     sfx.tap();
