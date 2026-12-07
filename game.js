@@ -5678,6 +5678,31 @@
       launchIntoMap("✅ Son ilerlemen açıldı! Üstten '🏬 2'ye dokunup arsayı alabilirsin!");
     } else if (data.totalServed > 0 || data.pumpsUnlocked > 1 || data.dayNumber > 1 || (data.empire && data.empire.land2Owned)) {
       el.startGameBtn.textContent = "▶ KALDIĞIN YERDEN DEVAM ET";
+      const resetSplashBtn = document.getElementById("resetSaveSplashBtn");
+      if (resetSplashBtn) {
+        resetSplashBtn.classList.remove("hidden");
+        let armed = false;
+        let armTimer = null;
+        resetSplashBtn.addEventListener("click", () => {
+          sfx.tap();
+          if (!armed) {
+            armed = true;
+            resetSplashBtn.textContent = "⚠️ Emin misin? Tekrar dokun (Gün 1'e döner)";
+            if (armTimer) clearTimeout(armTimer);
+            armTimer = setTimeout(() => {
+              armed = false;
+              resetSplashBtn.textContent = "🔄 Sıfırdan Yeni Oyun Başlat";
+            }, 4500);
+            return;
+          }
+          try {
+            localStorage.removeItem(SAVE_KEY);
+            LEGACY_KEYS.forEach((lk) => localStorage.removeItem(lk));
+            localStorage.removeItem("sehir_patronu_perf_mode");
+          } catch (_) {}
+          window.location.reload();
+        });
+      }
     }
   } catch (_) {}
 })();

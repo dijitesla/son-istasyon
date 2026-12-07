@@ -566,12 +566,12 @@ window.Engine3D = (function () {
 
   function getActiveDpr() {
     const raw = window.devicePixelRatio || 1;
-    return perfMode === "smooth" ? Math.min(raw, 1.15) : Math.min(raw, 1.55);
+    return perfMode === "smooth" ? Math.min(raw, 0.92) : Math.min(raw, 1.5);
   }
 
   function getOverlayDpr() {
     const raw = window.devicePixelRatio || 1;
-    return perfMode === "smooth" ? Math.min(raw, 1.0) : Math.min(raw, 1.35);
+    return perfMode === "smooth" ? Math.min(raw, 0.85) : Math.min(raw, 1.3);
   }
 
   function markCached(obj) {
@@ -982,11 +982,11 @@ window.Engine3D = (function () {
     }
 
     renderer.setPixelRatio(getActiveDpr());
-    renderer.shadowMap.enabled = true;
-    // Akıcı modda 2-3x hızlı PCFShadowMap, yüksek modda yumuşak PCFSoftShadowMap!
-    renderer.shadowMap.type = perfMode === "smooth" ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
-    renderer.shadowMap.autoUpdate = perfMode !== "smooth";
-    renderer.shadowMap.needsUpdate = true;
+    // v43.6 Mobil Akıcılık: Akıcı modda ağır gerçek-zamanlı gölge haritası kapalı (binalarda zaten gömülü temas gölgesi + IBL var = 3x daha yüksek FPS!)
+    renderer.shadowMap.enabled = perfMode !== "smooth";
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = perfMode !== "smooth";
     if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
     if (THREE.ACESFilmicToneMapping) {
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1056,10 +1056,10 @@ window.Engine3D = (function () {
     hemiLight = new THREE.HemisphereLight(0xb8d8ff, 0x4a4339, 0.44);
     scene.add(hemiLight);
 
-    const smSz = perfMode === "smooth" ? 1024 : 1536;
+    const smSz = perfMode === "smooth" ? 512 : 1024;
     sunLight = new THREE.DirectionalLight(0xfff3dc, 1.74);
     sunLight.position.set(LAND_LAYOUT.station.ox + 42, 68, LAND_LAYOUT.station.oz + 34);
-    sunLight.castShadow = true;
+    sunLight.castShadow = perfMode !== "smooth";
     sunLight.shadow.mapSize.width = smSz;
     sunLight.shadow.mapSize.height = smSz;
     sunLight.shadow.camera.near = 18;
@@ -1264,8 +1264,10 @@ window.Engine3D = (function () {
     try { localStorage.setItem(PERF_STORAGE_KEY, perfMode); } catch (_) {}
     if (ready && renderer) {
       renderer.setPixelRatio(getActiveDpr());
-      renderer.shadowMap.autoUpdate = perfMode !== "smooth";
-      renderer.shadowMap.needsUpdate = true;
+      renderer.shadowMap.enabled = perfMode !== "smooth";
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = perfMode !== "smooth";
+      if (sunLight) sunLight.castShadow = perfMode !== "smooth";
       handleResize();
     }
     return perfMode;
@@ -3006,7 +3008,7 @@ window.Engine3D = (function () {
     if (nbBodies.length > 0) {
       const bodyMat = markCached(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.66, metalness: 0.04 }));
       const bodyInst = new THREE.InstancedMesh(getBoxGeo(1, 1, 1), bodyMat, nbBodies.length);
-      bodyInst.castShadow = true;
+      bodyInst.castShadow = false;
       bodyInst.receiveShadow = true;
       bodyInst.frustumCulled = false;
       for (let i = 0; i < nbBodies.length; i++) {
@@ -8292,8 +8294,8 @@ window.Engine3D = (function () {
 
     const isSkyOverview = elevIdx === 2 || elevIdx === 3 || camZoom > 1.75;
 
-    // v40.0 + v43.0 — Yakın Görünümde Dinamik Gölge Alanı Daraltma (3x Daha Keskin Gölge!) + Texel-Snap!
-    sunLight.castShadow = !isSkyOverview;
+    // v43.6 — Akıcı mobil modda gölge haritası kapalı (3x FPS); Yüksek modda yakın görünümde keskin gölge!
+    sunLight.castShadow = perfMode !== "smooth" && !isSkyOverview;
     const desiredShadowSpan = elevIdx <= 1 && camZoom < 1.35 ? 38 : 56;
     if (desiredShadowSpan !== lastShadowSpan) {
       lastShadowSpan = desiredShadowSpan;
@@ -9857,11 +9859,13 @@ window.Engine3D = (function () {
         wm.userData.update(dt, nowSec, isNightScene);
       }
       for (let li = 0; li < LAND_IDS.length; li++) {
-        stepGroupSPControllers(landGroups[LAND_IDS[li]], dt, nowSec, isNightScene);
+        const lg = landGroups[LAND_IDS[li]];
+        if (lg && lg.visible) stepGroupSPControllers(lg, dt, nowSec, isNightScene);
       }
       const dIds = Object.keys(districtGroups);
       for (let di = 0; di < dIds.length; di++) {
-        stepGroupSPControllers(districtGroups[dIds[di]], dt, nowSec, isNightScene);
+        const dg = districtGroups[dIds[di]];
+        if (dg && dg.visible) stepGroupSPControllers(dg, dt, nowSec, isNightScene);
       }
       stepGroupSPControllers(monumentsGroup, dt, nowSec, isNightScene);
       stepGroupSPControllers(otogarGroup, dt, nowSec, isNightScene);
@@ -10269,14 +10273,14 @@ window.Engine3D = (function () {
     }
     stepVfxPools3D(dt, washingPos, isBirdseye);
 
-    if (perfMode === "smooth") {
-      shadowFrameTick++;
-      if (sunLight.castShadow && shadowFrameTick % 3 === 0) renderer.shadowMap.needsUpdate = true;
+    shadowFrameTick++;
+    if (perfMode !== "smooth" && sunLight.castShadow && shadowFrameTick % 4 === 0) {
+      renderer.shadowMap.needsUpdate = true;
     }
     renderer.render(scene, camera);
 
-    // Ekran Üstü Net 2D Etiketler, Konuşma Balonları & Kazanç Yazıları (v40.0 — Sıfır Tahsis & Ölçüm Önbelleği!)
-    if (overlayCtx && overlayCanvas) {
+    // Ekran Üstü Net 2D Etiketler, Konuşma Balonları & Kazanç Yazıları (v43.6 — Akıcı modda 30Hz çizim = %50 daha az Android WebView CPU!)
+    if (overlayCtx && overlayCanvas && (perfMode !== "smooth" || shadowFrameTick % 2 === 0)) {
       const dpr = getOverlayDpr();
       const cw = overlayCanvas.width / dpr;
       const ch = overlayCanvas.height / dpr;

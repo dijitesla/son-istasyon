@@ -2633,6 +2633,38 @@ html, body {
 #holdingHubBody > .v32-card:only-child {
   grid-column: 1 / -1;
 }
+
+/* v43.6 Mobil WebView Akıcılık: Canlı 3B WebGL üstündeki ağır backdrop-filter blur okuma takılmasını kaldır! */
+@media (pointer: coarse), (max-width: 640px) {
+  .hud-bar,
+  .map-fab-stack .fab-btn,
+  .cam-ctrl-bar,
+  .cam-ctrl-btn,
+  .bottom-dock,
+  .mini-radar-box,
+  .boss-drive-hud,
+  .live-hint-pill,
+  .quick-settings-popover {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+.splash-reset-btn {
+  margin-top: 8px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(248, 113, 113, 0.5);
+  color: #fca5a5;
+  border-radius: 12px;
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  width: 100%;
+}
+.splash-reset-btn.hidden {
+  display: none !important;
+}
 .live-map-event-bar.hidden {
   display: none !important;
 }
