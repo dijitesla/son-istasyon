@@ -566,12 +566,12 @@ window.Engine3D = (function () {
 
   function getActiveDpr() {
     const raw = window.devicePixelRatio || 1;
-    return perfMode === "smooth" ? Math.min(raw, 0.92) : Math.min(raw, 1.5);
+    return perfMode === "smooth" ? Math.min(raw, 1.5) : Math.min(raw, 2.0);
   }
 
   function getOverlayDpr() {
     const raw = window.devicePixelRatio || 1;
-    return perfMode === "smooth" ? Math.min(raw, 0.85) : Math.min(raw, 1.3);
+    return perfMode === "smooth" ? Math.min(raw, 2.0) : Math.min(raw, 2.0);
   }
 
   function markCached(obj) {
@@ -581,7 +581,7 @@ window.Engine3D = (function () {
 
   function applyAniso(tex) {
     if (renderer && renderer.capabilities && renderer.capabilities.getMaxAnisotropy) {
-      const cap = perfMode === "smooth" ? 2 : 4;
+      const cap = perfMode === "smooth" ? 4 : 8;
       tex.anisotropy = Math.min(cap, renderer.capabilities.getMaxAnisotropy() || 1);
     }
     return tex;
@@ -972,7 +972,7 @@ window.Engine3D = (function () {
     try {
       renderer = new THREE.WebGLRenderer({
         canvas: canvasEl,
-        antialias: perfMode !== "smooth",
+        antialias: true,
         powerPreference: "high-performance",
         alpha: false
       });

@@ -11,6 +11,12 @@ class SoundEngine {
     this.radioStep = 0;
     this.lastPumpTick = 0;
     this.lastCashSound = 0;
+    this._hasGesture = false;
+    if (typeof window !== "undefined" && window.addEventListener) {
+      const unlock = () => { this._hasGesture = true; };
+      window.addEventListener("pointerdown", unlock, { once: true, passive: true });
+      window.addEventListener("keydown", unlock, { once: true, passive: true });
+    }
   }
 
   init() {
@@ -41,8 +47,7 @@ class SoundEngine {
 
   vibrate(ms = 15) {
     try {
-      if (typeof navigator === "undefined" || !navigator.vibrate || this.muted) return;
-      if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+      if (!this._hasGesture || typeof navigator === "undefined" || !navigator.vibrate || this.muted) return;
       navigator.vibrate(ms);
     } catch (_) {}
   }
