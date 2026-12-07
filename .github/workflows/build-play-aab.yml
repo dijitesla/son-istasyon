@@ -1,0 +1,155 @@
+name: Build Google Play AAB (Şehir Patronu)
+
+on:
+  push:
+    paths:
+      - ".github/workflows/build-play-aab.yml"
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: "Android versionCode (integer)"
+        required: false
+        default: "438"
+      version_name:
+        description: "Android versionName"
+        required: false
+        default: "43.8"
+
+jobs:
+  build-aab:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Stage clean web assets into www/
+        run: |
+          mkdir -p www
+          cp -r index.html privacy.html style.css manifest.json icon.svg *.js models assets lib www/
+          rm -rf www/node_modules www/.git
+
+      - name: Install Capacitor 7 & add Android platform
+        run: |
+          npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npx cap add android
+          npx cap sync android
+
+      - name: Generate Android launcher icons from assets/app-icon.png
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          import os
+          from PIL import Image
+
+          src = Image.open("assets/app-icon.png").convert("RGBA")
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          res_dir = "android/app/src/main/res"
+          for folder, sz in sizes.items():
+              out_dir = os.path.join(res_dir, folder)
+              os.makedirs(out_dir, exist_ok=True)
+              resized = src.resize((sz, sz), Image.LANCZOS)
+              resized.save(os.path.join(out_dir, "ic_launcher.png"))
+              resized.save(os.path.join(out_dir, "ic_launcher_round.png"))
+              fg_sz = int(sz * 108 / 48)
+              canvas = Image.new("RGBA", (fg_sz, fg_sz), (15, 23, 42, 255))
+              inner = int(fg_sz * 0.72)
+              fg_img = src.resize((inner, inner), Image.LANCZOS)
+              off = (fg_sz - inner) // 2
+              canvas.paste(fg_img, (off, off), fg_img)
+              canvas.save(os.path.join(out_dir, "ic_launcher_foreground.png"))
+          print("Launcher icons generated OK")
+          PY
+
+      - name: Configure portrait lock, allowBackup=false, version & signing
+        env:
+          VCODE: ${{ github.event.inputs.version_code || '438' }}
+          VNAME: ${{ github.event.inputs.version_name || '43.8' }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 --decode > android/app/release-upload.jks
+          python3 - <<'PY'
+          import os, re
+
+          vcode = int(os.environ.get("VCODE", "438"))
+          vname = os.environ.get("VNAME", "43.8")
+
+          # 1. Patch AndroidManifest.xml (portrait + allowBackup=false)
+          mf_path = "android/app/src/main/AndroidManifest.xml"
+          mf = open(mf_path, "r", encoding="utf-8").read()
+          if 'android:allowBackup=' in mf:
+              mf = re.sub(r'android:allowBackup="[^"]*"', 'android:allowBackup="false"', mf)
+          else:
+              mf = mf.replace("<application", '<application android:allowBackup="false"', 1)
+          if 'android:screenOrientation=' not in mf:
+              mf = mf.replace('android:name=".MainActivity"', 'android:name=".MainActivity" android:screenOrientation="portrait"', 1)
+          open(mf_path, "w", encoding="utf-8").write(mf)
+
+          # 2. Patch android/app/build.gradle (versionCode, versionName, signingConfigs)
+          bg_path = "android/app/build.gradle"
+          bg = open(bg_path, "r", encoding="utf-8").read()
+          bg = re.sub(r'versionCode\s+\d+', f'versionCode {vcode}', bg)
+          bg = re.sub(r'versionName\s+"[^"]*"', f'versionName "{vname}"', bg)
+
+          signing_block = """
+              signingConfigs {
+                  release {
+                      storeFile file("release-upload.jks")
+                      storePassword System.getenv("KEYSTORE_PASS")
+                      keyAlias System.getenv("KEY_ALIAS")
+                      keyPassword System.getenv("KEY_PASS")
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+          """
+          bg = re.sub(r'buildTypes\s*\{\s*release\s*\{', signing_block, bg, count=1)
+          open(bg_path, "w", encoding="utf-8").write(bg)
+          print(f"Patched manifest & build.gradle (versionCode={vcode}, versionName={vname})")
+          PY
+
+      - name: Build Signed Google Play AAB & Release APK
+        env:
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew bundleRelease assembleRelease
+
+      - name: Copy & verify outputs
+        env:
+          VNAME: ${{ github.event.inputs.version_name || '43.8' }}
+        run: |
+          mkdir -p release-out
+          cp android/app/build/outputs/bundle/release/app-release.aab "release-out/Sehir-Patronu-v${VNAME}-play.aab"
+          cp android/app/build/outputs/apk/release/app-release.apk "release-out/Sehir-Patronu-v${VNAME}-release.apk"
+          ls -lh release-out/
+
+      - name: Upload Play Store AAB & APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sehir-patronu-play-release
+          path: release-out/*
+          retention-days: 30
