@@ -9,11 +9,11 @@ on:
       version_code:
         description: "Android versionCode (integer)"
         required: false
-        default: "438"
+        default: "439"
       version_name:
         description: "Android versionName"
         required: false
-        default: "43.8"
+        default: "43.9"
 
 jobs:
   build-aab:
@@ -79,8 +79,8 @@ jobs:
 
       - name: Configure portrait lock, allowBackup=false, version & signing
         env:
-          VCODE: ${{ github.event.inputs.version_code || '438' }}
-          VNAME: ${{ github.event.inputs.version_name || '43.8' }}
+          VCODE: ${{ github.event.inputs.version_code || '439' }}
+          VNAME: ${{ github.event.inputs.version_name || '43.9' }}
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -90,8 +90,16 @@ jobs:
           python3 - <<'PY'
           import os, re
 
-          vcode = int(os.environ.get("VCODE", "438"))
-          vname = os.environ.get("VNAME", "43.8")
+          vcode = int(os.environ.get("VCODE", "439"))
+          vname = os.environ.get("VNAME", "43.9")
+
+          # 0. Patch android/variables.gradle -> API 36 (Android 16, Google Play requirement)
+          vg_path = "android/variables.gradle"
+          if os.path.exists(vg_path):
+              vg = open(vg_path, "r", encoding="utf-8").read()
+              vg = re.sub(r'compileSdkVersion\s*=\s*\d+', 'compileSdkVersion = 36', vg)
+              vg = re.sub(r'targetSdkVersion\s*=\s*\d+', 'targetSdkVersion = 36', vg)
+              open(vg_path, "w", encoding="utf-8").write(vg)
 
           # 1. Patch AndroidManifest.xml (portrait + allowBackup=false)
           mf_path = "android/app/src/main/AndroidManifest.xml"
@@ -140,7 +148,7 @@ jobs:
 
       - name: Copy & verify outputs
         env:
-          VNAME: ${{ github.event.inputs.version_name || '43.8' }}
+          VNAME: ${{ github.event.inputs.version_name || '43.9' }}
         run: |
           mkdir -p release-out
           cp android/app/build/outputs/bundle/release/app-release.aab "release-out/Sehir-Patronu-v${VNAME}-play.aab"
