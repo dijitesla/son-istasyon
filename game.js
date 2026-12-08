@@ -2008,9 +2008,40 @@
           Şirket Kasası: ${fmtTR(data.cash)} ₺ • ⭐ İtibar: ${fmtTR(data.reputation)} • 🛡️ Güvenlik: ${fmtTR(data.security)}
         </div>
       </div>
+      ${
+        isDayEnd && window.AdMobV44 && window.AdMobV44.isAvailable()
+          ? `<button id="dayReportRewardAdBtn" class="v32-btn gold" style="width:100%; margin-top:10px; padding:12px; font-size:13px; font-weight:900;">🎬 REKLAM İZLE → +%25 GÜNLÜK BONUS (+${fmtTR(Math.max(500, Math.round(totalRev * 0.25)))} ₺)</button>`
+          : ""
+      }
     `;
 
     el.dayReportModal.dataset.isDayEnd = isDayEnd ? "1" : "0";
+    el.dayReportModal.dataset.rewardedClaimed = "0";
+    const rewardAdBtn = document.getElementById("dayReportRewardAdBtn");
+    if (rewardAdBtn && window.AdMobV44) {
+      const adBonusAmt = Math.max(500, Math.round(totalRev * 0.25));
+      rewardAdBtn.addEventListener("click", () => {
+        if (rewardAdBtn.disabled) return;
+        rewardAdBtn.disabled = true;
+        rewardAdBtn.textContent = "⏳ Reklam hazırlanıyor...";
+        window.AdMobV44.showRewarded(
+          () => {
+            data.cash += adBonusAmt;
+            el.dayReportModal.dataset.rewardedClaimed = "1";
+            rewardAdBtn.textContent = `✅ +${fmtTR(adBonusAmt)} ₺ Reklam Bonusu Kasaya Eklendi!`;
+            if (sfx && sfx.cash) sfx.cash();
+            showToast(`🎬 Ödüllü Reklam Bonusu: +${fmtTR(adBonusAmt)} ₺ şirket kasasına eklendi!`);
+            saveGame();
+            updateHUD();
+          },
+          (errMsg) => {
+            rewardAdBtn.disabled = false;
+            rewardAdBtn.textContent = `🎬 REKLAM İZLE → +%25 GÜNLÜK BONUS (+${fmtTR(adBonusAmt)} ₺)`;
+            showToast(`⚠️ ${errMsg}`);
+          }
+        );
+      });
+    }
     el.dayReportModal.classList.remove("hidden");
     updateHUD();
   }
@@ -2023,6 +2054,8 @@
   el.closeDayReportBtn.addEventListener("click", () => {
     sfx.tap();
     const wasDayEnd = el.dayReportModal.dataset.isDayEnd === "1";
+    const rewardedClaimed = el.dayReportModal.dataset.rewardedClaimed === "1";
+    const finishedDay = data.dayNumber;
     el.dayReportModal.classList.add("hidden");
     if (wasDayEnd) {
       data.dayNumber += 1;
@@ -2033,6 +2066,9 @@
         pendingNextSpecialDayTitle = null;
       } else {
         showToast(`🌅 Gün ${data.dayNumber} başladı! Bol kazançlı vardiyalar!`);
+      }
+      if (window.AdMobV44 && window.AdMobV44.maybeShowInterstitial) {
+        window.AdMobV44.maybeShowInterstitial(finishedDay, rewardedClaimed);
       }
     }
     reportPaused = false;
